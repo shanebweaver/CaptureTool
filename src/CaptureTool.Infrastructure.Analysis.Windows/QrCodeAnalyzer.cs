@@ -11,7 +11,7 @@ namespace CaptureTool.Infrastructure.Analysis.Windows;
 internal sealed class QrCodeAnalyzer(string id, AnalysisMediaKind mediaKind, WindowsAnalysisMedia media) : IMediaAnalyzer
 {
     private const int MaximumCodes = 50000;
-    public MediaAnalyzerDescriptor Descriptor { get; } = new(id, AnalysisCapability.QrCodeDetection, [mediaKind]);
+    public MediaAnalyzerDescriptor Descriptor { get; } = new(id, AnalysisCapability.QrCodeDetection, (AnalysisMediaKind[])[mediaKind]);
 
     public ValueTask<AnalyzerAvailability> GetAvailabilityAsync(AnalysisMediaKind kind, string? language, CancellationToken ct)
     {

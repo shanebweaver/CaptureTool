@@ -14,7 +14,7 @@ internal sealed class FoundrySpeechAnalyzer(string id, string alias, bool stream
     private const int MaximumSegments = 50000;
     private const int MaximumCharacters = 2 * 1024 * 1024;
     private IModel? _model;
-    public MediaAnalyzerDescriptor Descriptor { get; } = new(id, AnalysisCapability.Transcription, [AnalysisMediaKind.Audio, AnalysisMediaKind.Video]);
+    public MediaAnalyzerDescriptor Descriptor { get; } = new(id, AnalysisCapability.Transcription, (AnalysisMediaKind[])[AnalysisMediaKind.Audio, AnalysisMediaKind.Video]);
 
     public async ValueTask<AnalyzerAvailability> GetAvailabilityAsync(AnalysisMediaKind mediaKind, string? language, CancellationToken cancellationToken)
     {
