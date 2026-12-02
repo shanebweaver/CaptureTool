@@ -18,7 +18,7 @@ internal sealed class FoundryImageDescriptionAnalyzer(
 {
     internal const int MaximumVisionDimension = 1024;
     private IModel? _model;
-    public MediaAnalyzerDescriptor Descriptor { get; } = new(id, AnalysisCapability.Description, [AnalysisMediaKind.Image, AnalysisMediaKind.Video]);
+    public MediaAnalyzerDescriptor Descriptor { get; } = new(id, AnalysisCapability.Description, (AnalysisMediaKind[])[AnalysisMediaKind.Image, AnalysisMediaKind.Video]);
 
     public async ValueTask<AnalyzerAvailability> GetAvailabilityAsync(AnalysisMediaKind kind, string? language, CancellationToken ct)
     {
