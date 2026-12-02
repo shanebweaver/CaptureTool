@@ -7,7 +7,7 @@ namespace CaptureTool.Infrastructure.Analysis.Windows;
 internal sealed class FileDetailsAnalyzer(CaptureTool.Application.Abstractions.Library.CaptureDetails.IMediaFileDetailsReader? files = null) : IMediaAnalyzer
 {
     public MediaAnalyzerDescriptor Descriptor { get; } = new("windows-file-details", AnalysisCapability.FileDetails,
-        [AnalysisMediaKind.Image, AnalysisMediaKind.Audio, AnalysisMediaKind.Video]);
+        (AnalysisMediaKind[])[AnalysisMediaKind.Image, AnalysisMediaKind.Audio, AnalysisMediaKind.Video]);
 
     public ValueTask<AnalyzerAvailability> GetAvailabilityAsync(AnalysisMediaKind kind, string? language, CancellationToken ct)
     {
