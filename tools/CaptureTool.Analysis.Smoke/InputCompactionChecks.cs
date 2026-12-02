@@ -64,7 +64,7 @@ internal static class InputCompactionChecks
                 {
                     List<AnalysisResult> sources = [];
                     if (fixture.Description != null)
-                        sources.Add(new(new DescriptionMetadata([new(fixture.Description)]), producer, DateTimeOffset.UtcNow, "compaction-check"));
+                        sources.Add(new(new DescriptionMetadata((MediaDescription[])[new(fixture.Description)]), producer, DateTimeOffset.UtcNow, "compaction-check"));
                     if (fixture.Text.Length != 0)
                         sources.Add(new(new TextRecognitionMetadata(fixture.Text.Select(text => new RecognizedText(text))), producer, DateTimeOffset.UtcNow, "compaction-check"));
                     var record = new CaptureAnalysisRecord(CaptureId.New(), AnalysisMediaKind.Image, new(new string('a', 64)), "compaction-check", Guid.NewGuid(), sources);

@@ -59,8 +59,8 @@ internal static class ScreenshotChecks
                 var revision = new SourceRevision(Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(path, lifetime.Token))));
                 var capture = new CaptureAnalysisRecord(CaptureId.New(), AnalysisMediaKind.Image, revision, plan.Version, Guid.NewGuid(), []);
                 IReadOnlyList<AnalysisCapability> capabilities = classificationOnly
-                    ? [AnalysisCapability.TextRecognition, AnalysisCapability.Description, AnalysisCapability.CaptureClassification]
-                    : [AnalysisCapability.TextRecognition, AnalysisCapability.Description, AnalysisCapability.CaptureName,
+                    ? (AnalysisCapability[])[AnalysisCapability.TextRecognition, AnalysisCapability.Description, AnalysisCapability.CaptureClassification]
+                    : (AnalysisCapability[])[AnalysisCapability.TextRecognition, AnalysisCapability.Description, AnalysisCapability.CaptureName,
                         AnalysisCapability.CaptureSynopsis, AnalysisCapability.ImageAltText, AnalysisCapability.CaptureClassification];
                 foreach (var capability in capabilities)
                 {

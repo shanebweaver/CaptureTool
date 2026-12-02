@@ -36,8 +36,8 @@ internal static class MetadataStabilityChecks
             foreach (var capability in new[] { AnalysisCapability.CaptureSynopsis, AnalysisCapability.ImageAltText })
             {
                 var producer = new AnalyzerProvenance("fixture", "synthetic", "fixture", "1");
-                var record = new CaptureAnalysisRecord(CaptureId.New(), AnalysisMediaKind.Image, new(new string('a', 64)), "probe", Guid.NewGuid(), [
-                    new(new DescriptionMetadata([new(descriptions[fixture])]), producer, DateTimeOffset.UtcNow, "probe"),
+                var record = new CaptureAnalysisRecord(CaptureId.New(), AnalysisMediaKind.Image, new(new string('a', 64)), "probe", Guid.NewGuid(), (AnalysisResult[])[
+                    new(new DescriptionMetadata((MediaDescription[])[new(descriptions[fixture])]), producer, DateTimeOffset.UtcNow, "probe"),
                     new(new TextRecognitionMetadata(text[fixture].Select(value => new RecognizedText(value))), producer, DateTimeOffset.UtcNow, "probe")
                 ]);
                 var input = MetadataProcessorInput.Create(record, MetadataEnrichmentConfiguration.CreateSemantic("probe", capability));

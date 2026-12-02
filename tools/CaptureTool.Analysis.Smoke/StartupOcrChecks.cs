@@ -140,14 +140,14 @@ internal static class StartupOcrChecks
         public App(SmokeStorage storage, WindowsUserDataProtector protector)
         {
             var plan = CaptureAnalysisConfiguration.CreateDefault().SelectPlan(AnalysisMediaKind.Image,
-                [AnalysisCapability.QrCodeDetection, AnalysisCapability.TextRecognition]);
+                (AnalysisCapability[])[AnalysisCapability.QrCodeDetection, AnalysisCapability.TextRecognition]);
             _providers = new ServiceCollection().AddGenericServices().AddApplicationServices()
                 .AddSingleton<CaptureTool.Application.Abstractions.Storage.IStorageService>(storage)
                 .AddSingleton<IUserDataProtector>(protector)
                 .AddSingleton<IRecentCaptureCatalog>(new NoRecents())
                 .AddSingleton<IRecentCapturesChangeNotifier>(new Notifier())
                 .AddSingleton<ICaptureMemoryPrompts>(new Prompts())
-                .AddSingleton(new CaptureAnalysisConfiguration([plan]))
+                .AddSingleton(new CaptureAnalysisConfiguration((MediaAnalysisPlan[])[plan]))
                 .AddWindowsAnalysisProviders().BuildServiceProvider();
             Store = _providers.GetRequiredService<IAnalysisExecutionStore>();
             Catalog = _providers.GetRequiredService<ICaptureAssetCatalog>();
