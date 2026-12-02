@@ -25,7 +25,7 @@ internal sealed class WindowsImageAnalyzer(string id, WindowsImageModel model, A
         : (device ?? CaptureTool.Infrastructure.Ai.WindowsAiDeviceSupport.Current).WindowsAi;
     private const int MaximumRegions = 50000;
     public MediaAnalyzerDescriptor Descriptor { get; } = new(id,
-        model == WindowsImageModel.Description ? AnalysisCapability.Description : AnalysisCapability.TextRecognition, [mediaKind]);
+        model == WindowsImageModel.Description ? AnalysisCapability.Description : AnalysisCapability.TextRecognition, (AnalysisMediaKind[])[mediaKind]);
 
     public ValueTask<AnalyzerAvailability> GetAvailabilityAsync(AnalysisMediaKind kind, string? language, CancellationToken cancellationToken)
     {
