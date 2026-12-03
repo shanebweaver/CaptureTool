@@ -44,6 +44,10 @@ public sealed partial class ImageEditTextExtractionUiTests
 
             if (launch == 0)
             {
+                // UI Automation observes the state before the navigation and
+                // toggle animations have necessarily reached the compositor.
+                window.Focus();
+                Thread.Sleep(500);
                 string screenshot = Path.Combine(isolated, "settings-cursor-enabled.png");
                 CaptureWindowScreenshot(app.ProcessId, window, screenshot);
                 TestContext.AddResultFile(screenshot);
