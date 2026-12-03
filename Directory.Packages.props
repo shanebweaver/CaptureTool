@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <CaptureKitPackageVersion>1.0.6</CaptureKitPackageVersion>
+    <CaptureKitPackageVersion>2.0.0</CaptureKitPackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="CaptureKit.Abstractions" Version="$(CaptureKitPackageVersion)" />
