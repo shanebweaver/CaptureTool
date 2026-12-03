@@ -4,7 +4,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
       
-    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
       
     <RootNamespace>CaptureTool.Presentation.Windows.WinUI</RootNamespace>
@@ -134,6 +134,7 @@
            Text="Could not determine the CaptureKit runtime identifier for $(Platform)/$(RuntimeIdentifier)." />
 
     <ItemGroup>
+      <!-- CaptureKit 1.0.6 ships net10.0 assets, which are also consumed by net11.0. -->
       <_CaptureToolCaptureKitAsset Include="$(_CaptureToolCaptureKitAbstractionsRoot)lib\net10.0\CaptureKit.Abstractions.dll" />
       <_CaptureToolCaptureKitAsset Include="$(_CaptureToolCaptureKitWindowsRoot)lib\net10.0-windows10.0.26100\CaptureKit.Windows.dll" />
       <_CaptureToolCaptureKitAsset Include="$(_CaptureToolCaptureKitWindowsRoot)runtimes\$(_CaptureToolCaptureKitRuntimeIdentifier)\native\CaptureKit.Windows.Native.Recording.dll" />
@@ -203,6 +204,20 @@
     <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
     <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
   </PropertyGroup>
+
+  <!-- .NET 11 exposes both managed and native app PDBs to MSIX. Select the native
+       PDB before payload de-duplication, as both have the same package path. -->
+  <Target Name="UseNativeAotPdbForAppxPayload"
+          BeforeTargets="_ComputeAppxPackagePayload"
+          Condition="'$(PublishAot)' == 'true' and Exists('$(OutDir)native\$(AssemblyName).pdb')">
+    <PropertyGroup>
+      <_CaptureToolManagedAppPdbPath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(OutDir)', '$(AssemblyName).pdb'))</_CaptureToolManagedAppPdbPath>
+    </PropertyGroup>
+    <ItemGroup>
+      <PackagingOutputs Remove="@(PackagingOutputs)"
+                        Condition="'%(PackagingOutputs.FullPath)' == '$(_CaptureToolManagedAppPdbPath)'" />
+    </ItemGroup>
+  </Target>
 
   <!-- Use the Native AOT PDB that matches the packaged app executable for Store symbol packages. -->
   <Target Name="UseNativeAotPdbForAppxSymbolPackage"

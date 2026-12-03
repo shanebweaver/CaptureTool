@@ -44,7 +44,7 @@ internal static class DeviceChecks
             if (!manager.DiscoverEps().Any(candidate => candidate.Name == ep))
                 throw new ArgumentException("Request an execution provider returned by discovery.");
             int lastPercent = -1;
-            var result = await manager.DownloadAndRegisterEpsAsync([ep], (name, percent) =>
+            var result = await manager.DownloadAndRegisterEpsAsync((string[])[ep], (name, percent) =>
             {
                 if ((int)percent == lastPercent) return;
                 lastPercent = (int)percent;
@@ -100,8 +100,8 @@ internal static class DeviceChecks
                     string text = dense ? string.Join(" ", Enumerable.Repeat("Project CaptureTool Program.cs README.md Run Debug using System.Text.Json; var builder = WebApplication.CreateBuilder(args); dotnet build error E1042 Missing configuration file appsettings.json Build FAILED 2 problems Branch main", 3)) :
                         "Northwind invoice INV-1042 Total USD 125.00 Due date 2026-10-15";
                     var producer = new AnalyzerProvenance("fixture", "synthetic", "fixture", "1");
-                    var record = new CaptureAnalysisRecord(CaptureId.New(), AnalysisMediaKind.Image, new(new string('a', 64)), "device-check", Guid.NewGuid(), [
-                        new(new DescriptionMetadata([new(description)]), producer, DateTimeOffset.UtcNow, "device-check"),
+                    var record = new CaptureAnalysisRecord(CaptureId.New(), AnalysisMediaKind.Image, new(new string('a', 64)), "device-check", Guid.NewGuid(), (AnalysisResult[])[
+                        new(new DescriptionMetadata((MediaDescription[])[new(description)]), producer, DateTimeOffset.UtcNow, "device-check"),
                         new(new TextRecognitionMetadata(text.Split(' ').Select(word => new RecognizedText(word))), producer, DateTimeOffset.UtcNow, "device-check")
                     ]);
                     foreach (var capability in new[] { AnalysisCapability.CaptureName, AnalysisCapability.CaptureSynopsis, AnalysisCapability.ImageAltText })

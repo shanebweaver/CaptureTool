@@ -42,10 +42,10 @@ internal static class MetadataChecks
                 using var budget = new CancellationTokenSource(TimeSpan.FromMinutes(3));
                 var producer = new AnalyzerProvenance("synthetic", "fixture", "none", "1");
                 AnalysisPayload sourcePayload = fixture.Kind == AnalysisMediaKind.Audio
-                    ? new TranscriptMetadata(null, [new(fixture.Text, TimeSpan.Zero, TimeSpan.FromSeconds(5))])
-                    : new TextRecognitionMetadata(fixture.Extra == null ? [new(fixture.Text)] : [new(fixture.Text), new(fixture.Extra)]);
+                    ? new TranscriptMetadata(null, (TranscriptSegment[])[new(fixture.Text, TimeSpan.Zero, TimeSpan.FromSeconds(5))])
+                    : new TextRecognitionMetadata(fixture.Extra == null ? (RecognizedText[])[new(fixture.Text)] : (RecognizedText[])[new(fixture.Text), new(fixture.Extra)]);
                 var source = new AnalysisResult(sourcePayload, producer, DateTimeOffset.UtcNow, "smoke-v1");
-                var record = new CaptureAnalysisRecord(CaptureId.New(), fixture.Kind, new(new string('a', 64)), "smoke-v1", Guid.NewGuid(), [source]);
+                var record = new CaptureAnalysisRecord(CaptureId.New(), fixture.Kind, new(new string('a', 64)), "smoke-v1", Guid.NewGuid(), (AnalysisResult[])[source]);
                 MetadataProcessorInput input = MetadataProcessorInput.Create(record, processor.Descriptor, budget.Token);
                 string status = availability.ToString();
                 bool meetsFixture = false;

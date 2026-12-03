@@ -16,9 +16,9 @@ internal static class MetadataProbe
         using var budget = new CancellationTokenSource(TimeSpan.FromMinutes(15));
         var model = await runtime.ResolveAsync(alias, budget.Token) ?? throw new InvalidOperationException("No CPU model.");
         if (!await model.IsCachedAsync(budget.Token)) await model.DownloadAsync(null, budget.Token);
-        var source = new AnalysisResult(new TextRecognitionMetadata([new("Northwind invoice INV-1042. Total USD 125.00. Due date 2026-10-15.")]),
+        var source = new AnalysisResult(new TextRecognitionMetadata((RecognizedText[])[new("Northwind invoice INV-1042. Total USD 125.00. Due date 2026-10-15.")]),
             new("fixture", "synthetic", "fixture", "1"), DateTimeOffset.UtcNow, "probe");
-        var record = new CaptureAnalysisRecord(CaptureId.New(), AnalysisMediaKind.Image, new(new string('a', 64)), "probe", Guid.NewGuid(), [source]);
+        var record = new CaptureAnalysisRecord(CaptureId.New(), AnalysisMediaKind.Image, new(new string('a', 64)), "probe", Guid.NewGuid(), (AnalysisResult[])[source]);
         foreach (var capability in new[] { AnalysisCapability.CaptureSynopsis, AnalysisCapability.CaptureClassification })
         {
             var input = MetadataProcessorInput.Create(record, MetadataEnrichmentConfiguration.CreateSemantic("probe", capability));

@@ -93,17 +93,17 @@ internal static class RecoveryChecks
             var storage = new SmokeStorage(root);
             var protector = new WindowsUserDataProtector();
             var faults = new CheckpointFiles(root, resume ? null : stage, protector);
-            var plan = new MediaAnalysisPlan(AnalysisMediaKind.Image, "recovery-v1", [
-                new(AnalysisCapability.Description, ["description"], TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)),
-                new(AnalysisCapability.TextRecognition, ["text"], TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)),
-                new(AnalysisCapability.CaptureSynopsis, ["synopsis"], TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1)),
+            var plan = new MediaAnalysisPlan(AnalysisMediaKind.Image, "recovery-v1", (AnalysisStep[])[
+                new(AnalysisCapability.Description, (string[])["description"], TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)),
+                new(AnalysisCapability.TextRecognition, (string[])["text"], TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)),
+                new(AnalysisCapability.CaptureSynopsis, (string[])["synopsis"], TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1)),
             ]);
             var services = new ServiceCollection().AddGenericServices().AddApplicationServices()
                 .AddSingleton<IStorageService>(storage).AddSingleton<IUserDataProtector>(protector)
                 .AddSingleton(new LocalCaptureAnalysisStore(storage, protector, faults))
                 .AddSingleton<IRecentCaptureCatalog>(new NoRecents()).AddSingleton<ICaptureMemoryPrompts>(new Prompts())
                 .AddSingleton<IRecentCapturesChangeNotifier>(new Notifier())
-                .AddSingleton(new CaptureAnalysisConfiguration([plan]))
+                .AddSingleton(new CaptureAnalysisConfiguration((MediaAnalysisPlan[])[plan]))
                 .AddSingleton<IMediaAnalyzer>(new Analyzer("description", AnalysisCapability.Description, faults))
                 .AddSingleton<IMediaAnalyzer>(new Analyzer("text", AnalysisCapability.TextRecognition, faults))
                 .AddSingleton<IMetadataProcessor>(new Processor(faults));
@@ -142,7 +142,7 @@ internal static class RecoveryChecks
                     Require((await store.ReadPendingAsync(ct)).Count == 0, "Cleared history must not be rescheduled.");
                     var stale = new AnalysisRunToken(Id, checkpoint.Generation, checkpoint.RunId);
                     Require(!await store.CommitStepAsync(stale, new(AnalysisCapability.Description, AnalyzerOutcomeKind.Succeeded, null),
-                        new(new DescriptionMetadata([new(Derived)]), Producer("description"), DateTimeOffset.UtcNow, plan.Version, stale.RunId), ct),
+                        new(new DescriptionMetadata((MediaDescription[])[new(Derived)]), Producer("description"), DateTimeOffset.UtcNow, plan.Version, stale.RunId), ct),
                         "An old process cannot publish after clear.");
                     Require((await catalog.ReadAllAsync(ct)).Count == 1 && memory.State.Policy.IsAllowed, "Clear must keep catalog and policy.");
                     await RequestMissingAsync();
@@ -213,7 +213,7 @@ internal static class RecoveryChecks
 
     private sealed class Analyzer(string id, AnalysisCapability capability, CheckpointFiles faults) : IMediaAnalyzer
     {
-        public MediaAnalyzerDescriptor Descriptor { get; } = new(id, capability, [AnalysisMediaKind.Image]);
+        public MediaAnalyzerDescriptor Descriptor { get; } = new(id, capability, (AnalysisMediaKind[])[AnalysisMediaKind.Image]);
         public ValueTask<AnalyzerAvailability> GetAvailabilityAsync(AnalysisMediaKind kind, string? language, CancellationToken ct) =>
             ValueTask.FromResult(faults.Stage == "preparation" ? AnalyzerAvailability.PreparationRequired : AnalyzerAvailability.Ready);
         public async Task<AnalyzerAvailability> PrepareAsync(IProgress<AnalysisProgress>? progress, CancellationToken ct)
@@ -226,7 +226,7 @@ internal static class RecoveryChecks
             await File.AppendAllTextAsync(Path.Combine(faults.Root, id + "-calls.txt"), "called\n", ct);
             await faults.PauseAsync("execution", ct);
             AnalysisPayload payload = capability == AnalysisCapability.Description
-                ? new DescriptionMetadata([new(Derived)]) : new TextRecognitionMetadata([new(Derived)]);
+                ? new DescriptionMetadata((MediaDescription[])[new(Derived)]) : new TextRecognitionMetadata((RecognizedText[])[new(Derived)]);
             return AnalyzerOutcome.Success(payload, Producer(id));
         }
     }
@@ -288,13 +288,13 @@ internal static class RecoveryChecks
     private sealed class Processor(CheckpointFiles faults) : IMetadataProcessor
     {
         public MetadataProcessorDescriptor Descriptor { get; } = new("synopsis", "1", AnalysisCapability.CaptureSynopsis,
-            [AnalysisCapability.TextRecognition], new(10, 1000, 1000, TimeSpan.FromMinutes(1)));
+            (AnalysisCapability[])[AnalysisCapability.TextRecognition], new(10, 1000, 1000, TimeSpan.FromMinutes(1)));
         public async Task<AnalyzerOutcome> ProcessAsync(MetadataProcessorInput input, CancellationToken ct)
         {
             await File.AppendAllTextAsync(Path.Combine(faults.Root, "synopsis-calls.txt"), "called\n", ct);
             await faults.PauseAsync("metadata-execution", ct);
             var entry = input.Entries[0];
-            return AnalyzerOutcome.Success(new CaptureSynopsisMetadata([new(Derived, [new(entry.ResultId, entry.EntryIndex, 0, entry.Text.Length)])], input.Coverage), Producer("synopsis"));
+            return AnalyzerOutcome.Success(new CaptureSynopsisMetadata((SuggestedText[])[new(Derived, (AnalysisEvidence[])[new(entry.ResultId, entry.EntryIndex, 0, entry.Text.Length)])], input.Coverage), Producer("synopsis"));
         }
     }
     private sealed class Prompts : ICaptureMemoryPrompts
