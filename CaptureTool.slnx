@@ -5,9 +5,9 @@
   </Configurations>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />
-    <File Path="Directory.Build.targets" />
     <File Path="Directory.Packages.props" />
     <File Path="Directory.Version.props" />
+    <File Path="global.json" />
     <File Path="LICENSE.md" />
     <File Path="NuGet.config" />
     <File Path="README.md" />

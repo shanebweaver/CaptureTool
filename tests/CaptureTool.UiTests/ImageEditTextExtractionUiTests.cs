@@ -562,7 +562,7 @@ public sealed partial class ImageEditTextExtractionUiTests
             platform,
             configuration,
             "unpackaged",
-            "net10.0-windows10.0.26100.0",
+            "net11.0-windows10.0.26100.0",
             runtimeIdentifier,
             "CaptureTool.Presentation.Windows.WinUI.exe");
     }

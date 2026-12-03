@@ -42,7 +42,7 @@ internal static class ScaleChecks
             var id = CaptureId.New();
             var run = Guid.NewGuid();
             var result = new AnalysisResult(payload, producer, DateTimeOffset.UtcNow, "scale-v1", run);
-            var record = new CaptureAnalysisRecord(id, AnalysisMediaKind.Image, revision, "scale-v1", run, [result]);
+            var record = new CaptureAnalysisRecord(id, AnalysisMediaKind.Image, revision, "scale-v1", run, (AnalysisResult[])[result]);
             string source = Path.Combine(root, "sources", id + ".png");
             bool queued = index == 10000;
             var document = AnalysisDocumentMapper.ToDocument(record) with
@@ -75,7 +75,7 @@ internal static class ScaleChecks
             // Measure contention against a bounded current-session batch, independent
             // of the number of completed or interrupted historical documents.
             var plan = new MediaAnalysisPlan(AnalysisMediaKind.Image, "scale-v1",
-                [new(AnalysisCapability.TextRecognition, ["scale-fixture"], TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))]);
+                (AnalysisStep[])[new(AnalysisCapability.TextRecognition, (string[])["scale-fixture"], TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))]);
             foreach (var entry in assets.Take(32))
             {
                 var current = (await store.GetWorkAsync(new CaptureId(entry.Id), ct))!;
