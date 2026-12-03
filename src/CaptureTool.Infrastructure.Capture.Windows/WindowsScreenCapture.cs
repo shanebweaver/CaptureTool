@@ -1,5 +1,6 @@
 using CaptureKit.Abstractions;
 using CaptureTool.Application.Abstractions.Capture;
+using CaptureTool.Application.Abstractions.Settings;
 using CaptureTool.Domain.Capture;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -9,10 +10,20 @@ namespace CaptureTool.Infrastructure.Capture.Windows;
 public class WindowsScreenCapture : IScreenCapture
 {
     private readonly IDisplayCaptureService _displayCaptureService;
+    private readonly ISettingsService _settingsService;
+    private readonly Func<IScreenshotCursor?> _captureCursor;
 
-    public WindowsScreenCapture(IDisplayCaptureService displayCaptureService)
+    public WindowsScreenCapture(IDisplayCaptureService displayCaptureService, ISettingsService settingsService)
+        : this(displayCaptureService, settingsService, WindowsScreenshotCursor.Capture)
+    {
+    }
+
+    internal WindowsScreenCapture(IDisplayCaptureService displayCaptureService, ISettingsService settingsService,
+        Func<IScreenshotCursor?> captureCursor)
     {
         _displayCaptureService = displayCaptureService;
+        _settingsService = settingsService;
+        _captureCursor = captureCursor;
     }
 
     public Bitmap CombineMonitors(IList<MonitorCaptureResult> monitors)
@@ -26,7 +37,23 @@ public class WindowsScreenCapture : IScreenCapture
     }
 
     public MonitorCaptureResult[] CaptureAllMonitors()
-        => [.. _displayCaptureService.CaptureDisplays().Select(ToMonitorCaptureResult)];
+    {
+        // Freeze the pointer before capturing the desktop or opening selection
+        // overlays. Crops and combined-monitor images then use the same pixels.
+        using IScreenshotCursor? cursor = _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_IncludeCursor)
+            ? _captureCursor()
+            : null;
+        MonitorCaptureResult[] monitors = [.. _displayCaptureService.CaptureDisplays().Select(ToMonitorCaptureResult)];
+        if (cursor is not null)
+        {
+            foreach (MonitorCaptureResult monitor in monitors)
+            {
+                cursor.Draw(monitor);
+            }
+        }
+
+        return monitors;
+    }
 
     public void SaveImageToFile(Image image, string filePath)
     {

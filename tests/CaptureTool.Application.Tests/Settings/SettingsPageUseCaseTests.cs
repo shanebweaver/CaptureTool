@@ -21,6 +21,7 @@ using CaptureTool.Application.Abstractions.Settings.UpdateCaptureWarnBeforeDisca
 using CaptureTool.Application.Abstractions.Settings.UpdateEditWarnBeforeDiscard;
 using CaptureTool.Application.Abstractions.Settings.UpdateImageAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateImageAutoSave;
+using CaptureTool.Application.Abstractions.Settings.UpdateImageCaptureCursor;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureAutoSave;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureDefaultLocalAudio;
@@ -47,6 +48,7 @@ using CaptureTool.Application.Settings.UpdateCaptureWarnBeforeDiscard;
 using CaptureTool.Application.Settings.UpdateEditWarnBeforeDiscard;
 using CaptureTool.Application.Settings.UpdateImageAutoCopy;
 using CaptureTool.Application.Settings.UpdateImageAutoSave;
+using CaptureTool.Application.Settings.UpdateImageCaptureCursor;
 using CaptureTool.Application.Settings.UpdateVideoCaptureAutoCopy;
 using CaptureTool.Application.Settings.UpdateVideoCaptureAutoSave;
 using CaptureTool.Application.Settings.UpdateVideoCaptureDefaultLocalAudio;
@@ -410,6 +412,25 @@ public sealed class SettingsPageUseCaseTests
             TestContext.CancellationToken)).Value!;
 
         Assert.IsFalse(response.Succeeded);
+    }
+
+    [TestMethod]
+    [DataRow(true, SettingsMutationStatus.Saved)]
+    [DataRow(false, SettingsMutationStatus.Saved)]
+    [DataRow(true, SettingsMutationStatus.PersistenceFailed)]
+    public async Task UpdateImageCaptureCursor_PersistsPreferenceAndReportsFailure(bool enabled, SettingsMutationStatus status)
+    {
+        var settings = new Mock<ISettingsService>();
+        settings.Setup(service => service.TrySetAndSaveAsync(
+            CaptureToolSettings.Settings_ImageCapture_IncludeCursor, enabled, TestContext.CancellationToken))
+            .ReturnsAsync(new SettingsMutationResult(status));
+        var useCase = new UpdateImageCaptureCursorUseCase(settings.Object, TestUseCaseExecutor.Instance);
+
+        var response = await useCase.ExecuteAsync(new UpdateImageCaptureCursorRequest(enabled), TestContext.CancellationToken);
+
+        Assert.AreEqual(status == SettingsMutationStatus.Saved, response.Value?.Succeeded);
+        settings.Verify(service => service.TrySetAndSaveAsync(
+            CaptureToolSettings.Settings_ImageCapture_IncludeCursor, enabled, TestContext.CancellationToken), Times.Once);
     }
 
     private static string CreateTestFolder()

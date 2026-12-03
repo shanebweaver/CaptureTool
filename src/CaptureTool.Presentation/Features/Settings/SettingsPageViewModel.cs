@@ -21,6 +21,7 @@ using CaptureTool.Application.Abstractions.Settings.UpdateCaptureWarnBeforeDisca
 using CaptureTool.Application.Abstractions.Settings.UpdateEditWarnBeforeDiscard;
 using CaptureTool.Application.Abstractions.Settings.UpdateImageAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateImageAutoSave;
+using CaptureTool.Application.Abstractions.Settings.UpdateImageCaptureCursor;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureAutoSave;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureDefaultLocalAudio;
@@ -41,6 +42,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
     private readonly IRestartSettingsApplicationUseCase _restartAppAction;
     private readonly IUpdateImageAutoCopyUseCase _updateImageAutoCopyAction;
     private readonly IUpdateImageAutoSaveUseCase _updateImageAutoSaveAction;
+    private readonly IUpdateImageCaptureCursorUseCase _updateImageCaptureCursorAction;
     private readonly IUpdateAudioCaptureAutoCopyUseCase _updateAudioCaptureAutoCopyAction;
     private readonly IUpdateAudioCaptureAutoSaveUseCase _updateAudioCaptureAutoSaveAction;
     private readonly IUpdateAudioCaptureDefaultLocalAudioUseCase _updateAudioCaptureDefaultLocalAudioAction;
@@ -86,6 +88,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
     public IAsyncRelayCommand GoBackCommand { get; }
     public IAsyncRelayCommand<bool> UpdateImageCaptureAutoCopyCommand { get; }
     public IAsyncRelayCommand<bool> UpdateImageCaptureAutoSaveCommand { get; }
+    public IAsyncRelayCommand<bool> UpdateImageCaptureCursorCommand { get; }
     public IAsyncRelayCommand<bool> UpdateAudioCaptureAutoCopyCommand { get; }
     public IAsyncRelayCommand<bool> UpdateAudioCaptureAutoSaveCommand { get; }
     public IAsyncRelayCommand<bool> UpdateAudioCaptureDefaultLocalAudioCommand { get; }
@@ -146,6 +149,12 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
     }
 
     public bool ImageCaptureAutoSave
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    public bool ImageCaptureIncludeCursor
     {
         get;
         private set => Set(ref field, value);
@@ -240,6 +249,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
         IRestartSettingsApplicationUseCase restartAppAction,
         IUpdateImageAutoCopyUseCase updateImageAutoCopyAction,
         IUpdateImageAutoSaveUseCase updateImageAutoSaveAction,
+        IUpdateImageCaptureCursorUseCase updateImageCaptureCursorAction,
         IUpdateAudioCaptureAutoCopyUseCase updateAudioCaptureAutoCopyAction,
         IUpdateAudioCaptureAutoSaveUseCase updateAudioCaptureAutoSaveAction,
         IUpdateAudioCaptureDefaultLocalAudioUseCase updateAudioCaptureDefaultLocalAudioAction,
@@ -273,6 +283,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
         _restartAppAction = restartAppAction;
         _updateImageAutoCopyAction = updateImageAutoCopyAction;
         _updateImageAutoSaveAction = updateImageAutoSaveAction;
+        _updateImageCaptureCursorAction = updateImageCaptureCursorAction;
         _updateAudioCaptureAutoCopyAction = updateAudioCaptureAutoCopyAction;
         _updateAudioCaptureAutoSaveAction = updateAudioCaptureAutoSaveAction;
         _updateAudioCaptureDefaultLocalAudioAction = updateAudioCaptureDefaultLocalAudioAction;
@@ -319,6 +330,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
         GoBackCommand = new AsyncRelayCommand(GoBackAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateImageCaptureAutoCopyCommand = new AsyncRelayCommand<bool>(UpdateImageCaptureAutoCopyAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateImageCaptureAutoSaveCommand = new AsyncRelayCommand<bool>(UpdateImageCaptureAutoSaveAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
+        UpdateImageCaptureCursorCommand = new AsyncRelayCommand<bool>(UpdateImageCaptureCursorAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateAudioCaptureAutoCopyCommand = new AsyncRelayCommand<bool>(UpdateAudioCaptureAutoCopyAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateAudioCaptureAutoSaveCommand = new AsyncRelayCommand<bool>(UpdateAudioCaptureAutoSaveAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateAudioCaptureDefaultLocalAudioCommand = new AsyncRelayCommand<bool>(UpdateAudioCaptureDefaultLocalAudioAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
@@ -394,6 +406,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
 
         ImageCaptureAutoCopy = _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_AutoCopy);
         ImageCaptureAutoSave = _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_AutoSave);
+        ImageCaptureIncludeCursor = _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_IncludeCursor);
 
         VideoCaptureAutoCopy = _settingsService.Get(CaptureToolSettings.Settings_VideoCapture_AutoCopy);
         VideoCaptureAutoSave = _settingsService.Get(CaptureToolSettings.Settings_VideoCapture_AutoSave);
@@ -534,6 +547,16 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
         ImageCaptureAutoCopy = response.Value?.Succeeded == true
             ? value
             : _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_AutoCopy);
+    }
+
+    private async Task UpdateImageCaptureCursorAsync(bool value)
+    {
+        var response = await _updateImageCaptureCursorAction.ExecuteAsync(
+            new UpdateImageCaptureCursorRequest(value),
+            CancellationToken.None);
+        ImageCaptureIncludeCursor = response.Value?.Succeeded == true
+            ? value
+            : _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_IncludeCursor);
     }
 
     private async Task UpdateVideoCaptureAutoSaveAsync(bool value)
@@ -744,6 +767,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
 
         ImageCaptureAutoCopy = _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_AutoCopy);
         ImageCaptureAutoSave = _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_AutoSave);
+        ImageCaptureIncludeCursor = _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_IncludeCursor);
 
         VideoCaptureAutoCopy = _settingsService.Get(CaptureToolSettings.Settings_VideoCapture_AutoCopy);
         VideoCaptureAutoSave = _settingsService.Get(CaptureToolSettings.Settings_VideoCapture_AutoSave);

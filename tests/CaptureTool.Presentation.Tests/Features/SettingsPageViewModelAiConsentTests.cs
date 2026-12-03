@@ -21,6 +21,7 @@ using CaptureTool.Application.Abstractions.Settings.UpdateCaptureWarnBeforeDisca
 using CaptureTool.Application.Abstractions.Settings.UpdateEditWarnBeforeDiscard;
 using CaptureTool.Application.Abstractions.Settings.UpdateImageAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateImageAutoSave;
+using CaptureTool.Application.Abstractions.Settings.UpdateImageCaptureCursor;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureAutoSave;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureDefaultLocalAudio;
@@ -118,12 +119,72 @@ public sealed class SettingsPageViewModelAiConsentTests
         viewModel.SelectedAppThemeIndex.Should().Be(selectedThemeIndex);
     }
 
+    [TestMethod]
+    public async Task ScreenshotCursor_DefaultsToOff()
+    {
+        SettingsPageViewModel viewModel = CreateViewModel();
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        Assert.IsFalse(viewModel.ImageCaptureIncludeCursor);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ScreenshotCursor_LoadsPersistedPreference(bool enabled)
+    {
+        SettingsPageViewModel viewModel = CreateViewModel(includeCursor: () => enabled);
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(enabled, viewModel.ImageCaptureIncludeCursor);
+    }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(false, false)]
+    public async Task ScreenshotCursor_ToggleReflectsPersistenceResult(bool enabled, bool saved)
+    {
+        var action = new Mock<IUpdateImageCaptureCursorUseCase>();
+        action.Setup(value => value.ExecuteAsync(new UpdateImageCaptureCursorRequest(enabled), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UseCaseResponse<UpdateImageCaptureCursorResponse>.Success(new(saved)));
+        SettingsPageViewModel viewModel = CreateViewModel(updateImageCaptureCursorAction: action.Object, includeCursor: () => !enabled);
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        await viewModel.UpdateImageCaptureCursorCommand.ExecuteAsync(enabled);
+
+        Assert.AreEqual(saved ? enabled : !enabled, viewModel.ImageCaptureIncludeCursor);
+        action.Verify(value => value.ExecuteAsync(new UpdateImageCaptureCursorRequest(enabled), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task ScreenshotCursor_RestoreDefaultsRefreshesDisplayedPreference()
+    {
+        bool enabled = true;
+        var restore = new Mock<IRestoreDefaultsUseCase>();
+        restore.Setup(value => value.ExecuteAsync(It.IsAny<RestoreDefaultsRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                enabled = false;
+                return UseCaseResponse<RestoreDefaultsResponse>.Success(new RestoreDefaultsResponse());
+            });
+        SettingsPageViewModel viewModel = CreateViewModel(restoreDefaultsUseCase: restore.Object, includeCursor: () => enabled);
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        await viewModel.RestoreDefaultSettingsCommand.ExecuteAsync(null);
+
+        Assert.IsFalse(viewModel.ImageCaptureIncludeCursor);
+    }
+
     private static SettingsPageViewModel CreateViewModel(
         string telemetryConsentValue = TelemetryConsentSettingValues.Unknown,
         ITelemetryConsentService? telemetryConsentService = null,
         SettingsMutationStatus settingsMutationStatus = SettingsMutationStatus.Saved,
         IUpdateImageAutoSaveUseCase? updateImageAutoSaveAction = null,
-        IRestoreDefaultsUseCase? restoreDefaultsUseCase = null)
+        IRestoreDefaultsUseCase? restoreDefaultsUseCase = null,
+        IUpdateImageCaptureCursorUseCase? updateImageCaptureCursorAction = null,
+        Func<bool>? includeCursor = null)
     {
         var localization = new Mock<ILocalizationService>();
         localization
@@ -143,6 +204,8 @@ public sealed class SettingsPageViewModelAiConsentTests
         settings
             .Setup(service => service.Get(CaptureToolSettings.Settings_TelemetryConsent))
             .Returns(telemetryConsentValue);
+        settings.Setup(service => service.Get(CaptureToolSettings.Settings_ImageCapture_IncludeCursor))
+            .Returns(() => includeCursor?.Invoke() ?? CaptureToolSettings.Settings_ImageCapture_IncludeCursor.Value);
         settings
             .Setup(service => service.TrySetAndSaveAsync(
                 It.IsAny<IStringSettingDefinition>(),
@@ -179,6 +242,7 @@ public sealed class SettingsPageViewModelAiConsentTests
             Mock.Of<IRestartSettingsApplicationUseCase>(),
             Mock.Of<IUpdateImageAutoCopyUseCase>(),
             updateImageAutoSaveAction ?? Mock.Of<IUpdateImageAutoSaveUseCase>(),
+            updateImageCaptureCursorAction ?? Mock.Of<IUpdateImageCaptureCursorUseCase>(),
             Mock.Of<IUpdateAudioCaptureAutoCopyUseCase>(),
             Mock.Of<IUpdateAudioCaptureAutoSaveUseCase>(),
             Mock.Of<IUpdateAudioCaptureDefaultLocalAudioUseCase>(),
