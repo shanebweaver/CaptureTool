@@ -53,6 +53,20 @@ public sealed partial class SettingsPage : SettingsPageBase
         }
     }
 
+    private async void ImageCaptureCursorToggleSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleSwitch toggleSwitch && toggleSwitch.IsOn != ViewModel.ImageCaptureIncludeCursor)
+        {
+            toggleSwitch.IsEnabled = false;
+            try
+            {
+                await ViewModel.UpdateImageCaptureCursorCommand.ExecuteAsync(toggleSwitch.IsOn);
+                toggleSwitch.IsOn = ViewModel.ImageCaptureIncludeCursor;
+            }
+            finally { toggleSwitch.IsEnabled = true; }
+        }
+    }
+
     private void VideoAutoCopyToggleSwitch_Toggled(object sender, RoutedEventArgs e)
     {
         if (sender is ToggleSwitch toggleSwitch)

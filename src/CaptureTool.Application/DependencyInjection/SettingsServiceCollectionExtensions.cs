@@ -19,6 +19,7 @@ using CaptureTool.Application.Abstractions.Settings.UpdateCaptureWarnBeforeDisca
 using CaptureTool.Application.Abstractions.Settings.UpdateEditWarnBeforeDiscard;
 using CaptureTool.Application.Abstractions.Settings.UpdateImageAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateImageAutoSave;
+using CaptureTool.Application.Abstractions.Settings.UpdateImageCaptureCursor;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureAutoSave;
 using CaptureTool.Application.Abstractions.Settings.UpdateVideoCaptureDefaultLocalAudio;
@@ -43,6 +44,7 @@ using CaptureTool.Application.Settings.UpdateCaptureWarnBeforeDiscard;
 using CaptureTool.Application.Settings.UpdateEditWarnBeforeDiscard;
 using CaptureTool.Application.Settings.UpdateImageAutoCopy;
 using CaptureTool.Application.Settings.UpdateImageAutoSave;
+using CaptureTool.Application.Settings.UpdateImageCaptureCursor;
 using CaptureTool.Application.Settings.UpdateVideoCaptureAutoCopy;
 using CaptureTool.Application.Settings.UpdateVideoCaptureAutoSave;
 using CaptureTool.Application.Settings.UpdateVideoCaptureDefaultLocalAudio;
@@ -58,6 +60,7 @@ internal static class SettingsServiceCollectionExtensions
         services.AddTransient<IRestartSettingsApplicationUseCase, RestartSettingsApplicationUseCase>();
         services.AddTransient<IUpdateImageAutoCopyUseCase, UpdateImageAutoCopyUseCase>();
         services.AddTransient<IUpdateImageAutoSaveUseCase, UpdateImageAutoSaveUseCase>();
+        services.AddTransient<IUpdateImageCaptureCursorUseCase, UpdateImageCaptureCursorUseCase>();
         services.AddTransient<IUpdateAudioCaptureAutoCopyUseCase, UpdateAudioCaptureAutoCopyUseCase>();
         services.AddTransient<IUpdateAudioCaptureAutoSaveUseCase, UpdateAudioCaptureAutoSaveUseCase>();
         services.AddTransient<IUpdateAudioCaptureDefaultLocalAudioUseCase, UpdateAudioCaptureDefaultLocalAudioUseCase>();

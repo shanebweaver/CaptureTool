@@ -2286,4 +2286,19 @@ SOFTWARE.
   <data name="MicrophoneAccess_OpenSettings" xml:space="preserve">
     <value>Open microphone settings</value>
   </data>
+  <data name="Settings_ImageCaptureCursor_Header.Text" xml:space="preserve">
+    <value>Include mouse cursor</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Subtitle.Text" xml:space="preserve">
+    <value>Show the mouse pointer in screenshots.</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OnContent" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OffContent" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Include mouse cursor</value>
+  </data>
 </root>

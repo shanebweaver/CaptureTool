@@ -1,3 +1,4 @@
+using CaptureTool.Application.Abstractions.Capture;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Infrastructure.Capture.Windows;
 using CaptureTool.Presentation.Features.SelectionOverlay;
@@ -17,12 +18,14 @@ internal sealed partial class SelectionOverlayHost : IDisposable
     private readonly HashSet<SelectionOverlayWindow> _windows = [];
     private readonly HashSet<nint> _windowHandles = [];
     private readonly SelectionOverlayHostLifetime _lifetime;
+    private readonly IScreenCapture _screenCapture;
     private SelectionOverlayHostViewModel? _viewModel;
     private DispatcherTimer? _foregroundTimer;
     private SelectionOverlayWindow? _primaryWindow;
 
-    public SelectionOverlayHost()
+    public SelectionOverlayHost(IScreenCapture screenCapture)
     {
+        _screenCapture = screenCapture;
         _lifetime = new SelectionOverlayHostLifetime(CloseCore);
     }
 
@@ -48,7 +51,7 @@ internal sealed partial class SelectionOverlayHost : IDisposable
         _viewModel.AllScreensCaptureRequested += OnAllScreensCaptureRequested;
 
         var allWindows = WindowInfoHelper.GetAllWindows();
-        var monitors = MonitorCaptureHelper.CaptureAllMonitors();
+        var monitors = _screenCapture.CaptureAllMonitors();
 
         foreach (var monitor in monitors)
         {

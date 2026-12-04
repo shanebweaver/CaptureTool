@@ -2018,4 +2018,19 @@ SOFTWARE.
   <data name="MicrophoneAccess_OpenSettings" xml:space="preserve">
     <value>打开麦克风设置</value>
   </data>
+  <data name="Settings_ImageCaptureCursor_Header.Text" xml:space="preserve">
+    <value>包含鼠标光标</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Subtitle.Text" xml:space="preserve">
+    <value>在屏幕截图中显示鼠标指针。</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OnContent" xml:space="preserve">
+    <value>开启</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OffContent" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>包含鼠标光标</value>
+  </data>
 </root>

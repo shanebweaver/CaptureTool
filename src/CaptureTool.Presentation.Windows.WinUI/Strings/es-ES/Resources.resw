@@ -2018,4 +2018,19 @@ SOFTWARE.
   <data name="MicrophoneAccess_OpenSettings" xml:space="preserve">
     <value>Abrir configuración del micrófono</value>
   </data>
+  <data name="Settings_ImageCaptureCursor_Header.Text" xml:space="preserve">
+    <value>Incluir el cursor del mouse</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Subtitle.Text" xml:space="preserve">
+    <value>Mostrar el puntero del mouse en las capturas de pantalla.</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OnContent" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OffContent" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Incluir el cursor del mouse</value>
+  </data>
 </root>

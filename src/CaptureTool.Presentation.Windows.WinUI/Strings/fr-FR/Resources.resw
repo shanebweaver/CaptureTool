@@ -2018,4 +2018,19 @@ SOFTWARE.
   <data name="MicrophoneAccess_OpenSettings" xml:space="preserve">
     <value>Ouvrir les paramètres du microphone</value>
   </data>
+  <data name="Settings_ImageCaptureCursor_Header.Text" xml:space="preserve">
+    <value>Inclure le curseur de la souris</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Subtitle.Text" xml:space="preserve">
+    <value>Afficher le pointeur de la souris dans les captures d’écran.</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OnContent" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OffContent" xml:space="preserve">
+    <value>Désactivé</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Inclure le curseur de la souris</value>
+  </data>
 </root>

@@ -160,6 +160,34 @@
                     <StackPanel Spacing="4">
                         <TextBlock x:Uid="Settings_ImageCaptureHeaderLabel" Margin="0,4" />
 
+                        <Grid
+                            Padding="16,12"
+                            Background="{ThemeResource CardBackgroundFillColorDefault}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefault}"
+                            BorderThickness="1"
+                            ColumnSpacing="16"
+                            CornerRadius="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="28" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE962;" />
+                            <StackPanel Grid.Column="1">
+                                <TextBlock x:Uid="Settings_ImageCaptureCursor_Header" TextWrapping="WrapWholeWords" />
+                                <TextBlock x:Uid="Settings_ImageCaptureCursor_Subtitle" FontSize="12" Opacity=".75" TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                x:Uid="Settings_ImageCaptureCursor_Toggle"
+                                Grid.Column="2"
+                                MinWidth="0"
+                                HorizontalAlignment="Right"
+                                AutomationProperties.AutomationId="ImageCaptureIncludeCursor"
+                                IsOn="{x:Bind ViewModel.ImageCaptureIncludeCursor, Mode=OneWay}"
+                                Toggled="ImageCaptureCursorToggleSwitch_Toggled" />
+                        </Grid>
+
                         <!--  Auto copy  -->
                         <Grid
                             Padding="16,12"

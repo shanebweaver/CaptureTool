@@ -2012,4 +2012,19 @@ SOFTWARE.
   <data name="MicrophoneAccess_OpenSettings" xml:space="preserve">
     <value>Mikrofoneinstellungen öffnen</value>
   </data>
+  <data name="Settings_ImageCaptureCursor_Header.Text" xml:space="preserve">
+    <value>Mauszeiger einschließen</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Subtitle.Text" xml:space="preserve">
+    <value>Den Mauszeiger in Screenshots anzeigen.</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OnContent" xml:space="preserve">
+    <value>Ein</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.OffContent" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="Settings_ImageCaptureCursor_Toggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Mauszeiger einschließen</value>
+  </data>
 </root>

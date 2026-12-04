@@ -1,3 +1,4 @@
+using CaptureTool.Application.Abstractions.Capture;
 using CaptureTool.Application.Abstractions.Capture.Video.CancelVideoCapture;
 using CaptureTool.Application.Abstractions.Navigation;
 using CaptureTool.Application.Abstractions.Shutdown;
@@ -21,6 +22,7 @@ internal partial class AppNavigationHandler : INavigationHandler, IWindowHandleP
     private readonly IShutdownHandler _shutdownHandler;
     private readonly ICancelVideoCaptureUseCase _cancelVideoCaptureCommand;
     private readonly IShowMainWindowUseCase _showMainWindowCommand;
+    private readonly IScreenCapture _screenCapture;
 
     private readonly SemaphoreSlim _semaphoreNavigation = new(1, 1);
     private SelectionOverlayHost? _selectionOverlayHost;
@@ -32,11 +34,13 @@ internal partial class AppNavigationHandler : INavigationHandler, IWindowHandleP
     public AppNavigationHandler(
         IShutdownHandler shutdownHandler,
         ICancelVideoCaptureUseCase cancelVideoCaptureCommand,
-        IShowMainWindowUseCase showMainWindowCommand)
+        IShowMainWindowUseCase showMainWindowCommand,
+        IScreenCapture screenCapture)
     {
         _shutdownHandler = shutdownHandler;
         _cancelVideoCaptureCommand = cancelVideoCaptureCommand;
         _showMainWindowCommand = showMainWindowCommand;
+        _screenCapture = screenCapture;
     }
 
     public async Task<NavigationResult> HandleNavigationRequestAsync(
@@ -168,7 +172,7 @@ internal partial class AppNavigationHandler : INavigationHandler, IWindowHandleP
         await DisposeSelectionOverlayHostAsync();
 
         // Create fresh instance
-        _selectionOverlayHost = new SelectionOverlayHost();
+        _selectionOverlayHost = new SelectionOverlayHost(_screenCapture);
         _selectionOverlayHost.LostFocus += OnSelectionOverlayHostLostFocus;
         _selectionOverlayHost.Initialize(options);
         _selectionOverlayHost.Activate();
