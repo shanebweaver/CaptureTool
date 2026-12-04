@@ -142,13 +142,13 @@
     <value>最近使用的文件</value>
   </data>
   <data name="HomePage_ClearRecentCapturesButton.Text" xml:space="preserve">
-    <value>全部清除</value>
+    <value>清除历史记录</value>
   </data>
   <data name="HomePage_RecentCaptureOpenMenuItem.Text" xml:space="preserve">
     <value>打开</value>
   </data>
   <data name="HomePage_RecentCaptureRemoveMenuItem.Text" xml:space="preserve">
-    <value>从最近项目中移除</value>
+    <value>从历史记录中移除</value>
   </data>
   <data name="HomePage_EmptyRecentCapturesLabel.Text" xml:space="preserve">
     <value>没有最近使用的文件</value>
@@ -2032,5 +2032,56 @@ SOFTWARE.
   </data>
   <data name="Settings_ImageCaptureCursor_Toggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>包含鼠标光标</value>
+  </data>
+  <data name="HomePage_SortCapturesToolTipFormat" xml:space="preserve">
+    <value>排序方式：{0}</value>
+  </data>
+  <data name="HomePage_SortDateNewest.Text" xml:space="preserve">
+    <value>捕获日期（从新到旧）</value>
+  </data>
+  <data name="HomePage_SortDateOldest.Text" xml:space="preserve">
+    <value>捕获日期（从旧到新）</value>
+  </data>
+  <data name="HomePage_SortNameAscending.Text" xml:space="preserve">
+    <value>文件名（升序）</value>
+  </data>
+  <data name="HomePage_SortNameDescending.Text" xml:space="preserve">
+    <value>文件名（降序）</value>
+  </data>
+  <data name="HomePage_FilterCapturesToolTipFormat" xml:space="preserve">
+    <value>媒体类型：{0}</value>
+  </data>
+  <data name="HomePage_FilterAll.Text" xml:space="preserve">
+    <value>所有媒体</value>
+  </data>
+  <data name="HomePage_FilterImages.Text" xml:space="preserve">
+    <value>图像</value>
+  </data>
+  <data name="HomePage_FilterVideo.Text" xml:space="preserve">
+    <value>视频</value>
+  </data>
+  <data name="HomePage_FilterAudio.Text" xml:space="preserve">
+    <value>音频</value>
+  </data>
+  <data name="HomePage_NoMatchingCaptures.Text" xml:space="preserve">
+    <value>没有符合此媒体类型的捕获内容。</value>
+  </data>
+  <data name="HomePage_ClearHistoryButton.AutomationProperties.Name" xml:space="preserve">
+    <value>清除最近历史记录</value>
+  </data>
+  <data name="HomePage_ClearHistoryButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>清除最近历史记录。不会删除文件。</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.Title" xml:space="preserve">
+    <value>清除所有最近历史记录？</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.PrimaryButtonText" xml:space="preserve">
+    <value>清除历史记录</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.CloseButtonText" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="HomePage_ClearHistoryExplanation.Text" xml:space="preserve">
+    <value>这会从历史记录中移除所有最近捕获或打开的文件，包括被筛选条件隐藏的文件。文件本身不会被删除。</value>
   </data>
 </root>

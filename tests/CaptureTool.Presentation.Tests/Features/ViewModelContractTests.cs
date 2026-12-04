@@ -334,6 +334,99 @@ public sealed class ViewModelContractTests
         Assert.AreEqual(secondCapture.FilePath, viewModel.RecentCaptures[0].FilePath);
     }
 
+    [TestMethod]
+    [DataRow(0, RecentCaptureSortOrder.DateCapturedDescending)]
+    [DataRow(1, RecentCaptureSortOrder.DateCapturedAscending)]
+    [DataRow(2, RecentCaptureSortOrder.FileNameAscending)]
+    [DataRow(3, RecentCaptureSortOrder.FileNameDescending)]
+    public async Task HomePageViewModel_SortSelection_ResetsPagingAndRetainsFilter(int index, RecentCaptureSortOrder expected)
+    {
+        var requests = new List<GetRecentCapturesRequest>();
+        var query = new Mock<IGetRecentCapturesUseCase>();
+        query.Setup(value => value.ExecuteAsync(It.IsAny<GetRecentCapturesRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<GetRecentCapturesRequest, CancellationToken>((request, _) => requests.Add(request))
+            .ReturnsAsync(UseCaseResponse<GetRecentCapturesResponse>.Success(new([
+                new(@"C:\Temp\capture.mp4", "capture.mp4", CaptureFileType.Video)], HasMore: true)));
+        using var viewModel = CreateHomePageViewModel(getRecentCapturesUseCase: query.Object);
+        viewModel.SelectedSortOrderIndex = (index + 1) % 4;
+        viewModel.SelectedMediaTypeIndex = 2;
+        Assert.IsEmpty(requests, "Selections before load must not start an extra request.");
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+        await viewModel.LoadMoreRecentCapturesCommand.ExecuteAsync(null);
+        Assert.HasCount(2, viewModel.RecentCaptures);
+
+        viewModel.SelectedSortOrderIndex = index;
+
+        Assert.AreEqual(new GetRecentCapturesRequest(0, 24, expected, CaptureFileType.Video), requests[^1]);
+        Assert.HasCount(1, viewModel.RecentCaptures);
+        await viewModel.LoadMoreRecentCapturesCommand.ExecuteAsync(null);
+        Assert.AreEqual(new GetRecentCapturesRequest(1, 24, expected, CaptureFileType.Video), requests[^1]);
+    }
+
+    [TestMethod]
+    [DataRow(0, null)]
+    [DataRow(1, CaptureFileType.Image)]
+    [DataRow(2, CaptureFileType.Video)]
+    [DataRow(3, CaptureFileType.Audio)]
+    public async Task HomePageViewModel_FilterSelection_ResetsPagingAndUpdatesEmptyState(int index, CaptureFileType? expected)
+    {
+        var requests = new List<GetRecentCapturesRequest>();
+        var query = new Mock<IGetRecentCapturesUseCase>();
+        query.Setup(value => value.ExecuteAsync(It.IsAny<GetRecentCapturesRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<GetRecentCapturesRequest, CancellationToken>((request, _) => requests.Add(request))
+            .ReturnsAsync(UseCaseResponse<GetRecentCapturesResponse>.Success(new([])));
+        using var viewModel = CreateHomePageViewModel(getRecentCapturesUseCase: query.Object);
+        viewModel.SelectedMediaTypeIndex = (index + 1) % 4;
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        viewModel.SelectedMediaTypeIndex = index;
+
+        Assert.AreEqual(new GetRecentCapturesRequest(0, 24, RecentCaptureSortOrder.DateCapturedDescending, expected), requests[^1]);
+        Assert.IsTrue(viewModel.IsRecentCapturesEmpty);
+        Assert.AreEqual(index == 0, viewModel.IsUnfilteredRecentCapturesEmpty);
+        Assert.AreEqual(index != 0, viewModel.IsFilteredRecentCapturesEmpty);
+        Assert.IsFalse(viewModel.LoadMoreRecentCapturesCommand.CanExecute(null));
+    }
+
+    [TestMethod]
+    public async Task HomePageViewModel_OptionsChangeDuringLoadMore_DiscardsStalePageAndUsesLatestSelection()
+    {
+        var completion = new TaskCompletionSource<UseCaseResponse<GetRecentCapturesResponse>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var requests = new List<GetRecentCapturesRequest>();
+        var query = new Mock<IGetRecentCapturesUseCase>();
+        var image = new RecentCapture(@"C:\Temp\image.png", "image.png", CaptureFileType.Image);
+        var audio = new RecentCapture(@"C:\Temp\audio.wav", "audio.wav", CaptureFileType.Audio);
+        query.Setup(value => value.ExecuteAsync(It.IsAny<GetRecentCapturesRequest>(), It.IsAny<CancellationToken>()))
+            .Returns<GetRecentCapturesRequest, CancellationToken>((request, _) =>
+            {
+                requests.Add(request);
+                return requests.Count == 2 ? completion.Task : Task.FromResult(
+                    UseCaseResponse<GetRecentCapturesResponse>.Success(new(
+                        requests.Count == 1 ? [image] : [audio], HasMore: requests.Count == 1)));
+            });
+        using var viewModel = CreateHomePageViewModel(getRecentCapturesUseCase: query.Object);
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+        var addedPaths = new List<string>();
+        viewModel.RecentCaptures.CollectionChanged += (_, args) =>
+        {
+            if (args.NewItems != null)
+                addedPaths.AddRange(args.NewItems.Cast<RecentCaptureViewModel>().Select(item => item.FilePath));
+        };
+        Task loadMore = viewModel.LoadMoreRecentCapturesCommand.ExecuteAsync(null);
+        viewModel.SelectedSortOrderIndex = 2;
+        viewModel.SelectedMediaTypeIndex = 1;
+        viewModel.SelectedMediaTypeIndex = 3;
+        completion.SetResult(UseCaseResponse<GetRecentCapturesResponse>.Success(new([image])));
+        await loadMore;
+
+        Assert.HasCount(3, requests);
+        Assert.AreEqual(new GetRecentCapturesRequest(0, 24, RecentCaptureSortOrder.FileNameAscending, CaptureFileType.Audio), requests[^1]);
+        CollectionAssert.AreEqual(new[] { audio.FilePath }, addedPaths);
+        Assert.AreEqual(audio.FilePath, viewModel.RecentCaptures.Single().FilePath);
+        Assert.IsFalse(viewModel.IsLoadingRecentCaptures);
+    }
+
     private static HomePageViewModel CreateHomePageViewModel(
         IOpenSelectionOverlayUseCase? openSelectionOverlayUseCase = null,
         IOpenAudioCapturePageUseCase? openAudioCapturePageUseCase = null,

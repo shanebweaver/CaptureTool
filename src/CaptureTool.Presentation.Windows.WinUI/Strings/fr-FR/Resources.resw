@@ -142,13 +142,13 @@
     <value>Fichiers récents</value>
   </data>
   <data name="HomePage_ClearRecentCapturesButton.Text" xml:space="preserve">
-    <value>Tout effacer</value>
+    <value>Effacer l’historique</value>
   </data>
   <data name="HomePage_RecentCaptureOpenMenuItem.Text" xml:space="preserve">
     <value>Ouvrir</value>
   </data>
   <data name="HomePage_RecentCaptureRemoveMenuItem.Text" xml:space="preserve">
-    <value>Retirer des éléments récents</value>
+    <value>Retirer de l’historique</value>
   </data>
   <data name="HomePage_EmptyRecentCapturesLabel.Text" xml:space="preserve">
     <value>Aucun fichier récent</value>
@@ -2032,5 +2032,56 @@ SOFTWARE.
   </data>
   <data name="Settings_ImageCaptureCursor_Toggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Inclure le curseur de la souris</value>
+  </data>
+  <data name="HomePage_SortCapturesToolTipFormat" xml:space="preserve">
+    <value>Trier par : {0}</value>
+  </data>
+  <data name="HomePage_SortDateNewest.Text" xml:space="preserve">
+    <value>Date de capture (plus récentes)</value>
+  </data>
+  <data name="HomePage_SortDateOldest.Text" xml:space="preserve">
+    <value>Date de capture (plus anciennes)</value>
+  </data>
+  <data name="HomePage_SortNameAscending.Text" xml:space="preserve">
+    <value>Nom de fichier (A–Z)</value>
+  </data>
+  <data name="HomePage_SortNameDescending.Text" xml:space="preserve">
+    <value>Nom de fichier (Z–A)</value>
+  </data>
+  <data name="HomePage_FilterCapturesToolTipFormat" xml:space="preserve">
+    <value>Type de média : {0}</value>
+  </data>
+  <data name="HomePage_FilterAll.Text" xml:space="preserve">
+    <value>Tous les médias</value>
+  </data>
+  <data name="HomePage_FilterImages.Text" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="HomePage_FilterVideo.Text" xml:space="preserve">
+    <value>Vidéo</value>
+  </data>
+  <data name="HomePage_FilterAudio.Text" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="HomePage_NoMatchingCaptures.Text" xml:space="preserve">
+    <value>Aucune capture de ce type de média.</value>
+  </data>
+  <data name="HomePage_ClearHistoryButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Effacer l’historique récent</value>
+  </data>
+  <data name="HomePage_ClearHistoryButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Effacer l’historique récent. Vos fichiers ne seront pas supprimés.</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.Title" xml:space="preserve">
+    <value>Effacer tout l’historique récent ?</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Effacer l’historique</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.CloseButtonText" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="HomePage_ClearHistoryExplanation.Text" xml:space="preserve">
+    <value>Tous les fichiers récemment capturés ou ouverts seront retirés de l’historique, y compris ceux masqués par les filtres. Les fichiers eux-mêmes ne seront pas supprimés.</value>
   </data>
 </root>

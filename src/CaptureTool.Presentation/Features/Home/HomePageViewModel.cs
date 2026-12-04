@@ -57,6 +57,35 @@ public sealed partial class HomePageViewModel : AsyncLoadableViewModelBase
 
     public bool IsRecentCapturesEmpty => HasLoadedRecentCaptures && !IsLoadingRecentCaptures && !HasRecentCaptures;
 
+    public bool IsUnfilteredRecentCapturesEmpty => IsRecentCapturesEmpty && SelectedMediaTypeIndex == 0;
+
+    public bool IsFilteredRecentCapturesEmpty => IsRecentCapturesEmpty && SelectedMediaTypeIndex != 0;
+
+    public int SelectedSortOrderIndex
+    {
+        get;
+        set
+        {
+            if (value is >= 0 and <= 3 && Set(ref field, value))
+            {
+                RefreshRecentCaptureOptions();
+            }
+        }
+    }
+
+    public int SelectedMediaTypeIndex
+    {
+        get;
+        set
+        {
+            if (value is >= 0 and <= 3 && Set(ref field, value))
+            {
+                RefreshRecentCaptureOptions();
+                RaiseRecentCaptureStateChanged();
+            }
+        }
+    }
+
     public bool ShowRecentCapturesLoading => IsLoadingRecentCaptures && HasRecentCaptures;
 
     public bool HasLoadedRecentCaptures
@@ -93,6 +122,8 @@ public sealed partial class HomePageViewModel : AsyncLoadableViewModelBase
                 LoadMoreRecentCapturesCommand.NotifyCanExecuteChanged();
                 ClearRecentCapturesCommand.NotifyCanExecuteChanged();
                 RaisePropertyChanged(nameof(IsRecentCapturesEmpty));
+                RaisePropertyChanged(nameof(IsUnfilteredRecentCapturesEmpty));
+                RaisePropertyChanged(nameof(IsFilteredRecentCapturesEmpty));
                 RaisePropertyChanged(nameof(ShowRecentCapturesLoading));
             }
         }
@@ -280,6 +311,33 @@ public sealed partial class HomePageViewModel : AsyncLoadableViewModelBase
         return LoadRecentCapturesPageAsync(reset: true, cancellationToken);
     }
 
+    private void RefreshRecentCaptureOptions()
+    {
+        if (HasLoadedRecentCaptures || IsLoadingRecentCaptures)
+        {
+            _ = RefreshRecentCapturesAsync(CancellationToken.None);
+        }
+    }
+
+    private GetRecentCapturesRequest CreateRecentCapturesRequest()
+    {
+        RecentCaptureSortOrder sortOrder = SelectedSortOrderIndex switch
+        {
+            1 => RecentCaptureSortOrder.DateCapturedAscending,
+            2 => RecentCaptureSortOrder.FileNameAscending,
+            3 => RecentCaptureSortOrder.FileNameDescending,
+            _ => RecentCaptureSortOrder.DateCapturedDescending,
+        };
+        CaptureFileType? mediaType = SelectedMediaTypeIndex switch
+        {
+            1 => CaptureFileType.Image,
+            2 => CaptureFileType.Video,
+            3 => CaptureFileType.Audio,
+            _ => null,
+        };
+        return new GetRecentCapturesRequest(_recentCaptures.Count, RecentCapturesPageSize, sortOrder, mediaType);
+    }
+
     private async Task LoadRecentCapturesPageAsync(bool reset, CancellationToken cancellationToken)
     {
         if (IsLoadingRecentCaptures)
@@ -313,8 +371,14 @@ public sealed partial class HomePageViewModel : AsyncLoadableViewModelBase
                 }
 
                 var response = await _getRecentCapturesQuery.ExecuteAsync(
-                    new GetRecentCapturesRequest(_recentCaptures.Count, RecentCapturesPageSize),
+                    CreateRecentCapturesRequest(),
                     cancellationToken);
+
+                if (_recentCapturesRefreshPending)
+                {
+                    shouldReset = true;
+                    continue;
+                }
 
                 var recentCaptures = response.Value?.Captures ?? [];
                 foreach (var recentCapture in recentCaptures)
@@ -342,6 +406,8 @@ public sealed partial class HomePageViewModel : AsyncLoadableViewModelBase
         RaisePropertyChanged(nameof(RecentCaptures));
         RaisePropertyChanged(nameof(HasRecentCaptures));
         RaisePropertyChanged(nameof(IsRecentCapturesEmpty));
+        RaisePropertyChanged(nameof(IsUnfilteredRecentCapturesEmpty));
+        RaisePropertyChanged(nameof(IsFilteredRecentCapturesEmpty));
         RaisePropertyChanged(nameof(ShowRecentCapturesLoading));
         ClearRecentCapturesCommand.NotifyCanExecuteChanged();
     }

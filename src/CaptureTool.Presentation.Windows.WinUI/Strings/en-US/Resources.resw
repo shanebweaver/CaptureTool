@@ -150,7 +150,7 @@
     <comment>The header for files captured by or opened in Capture Tool.</comment>
   </data>
   <data name="HomePage_ClearRecentCapturesButton.Text" xml:space="preserve">
-    <value>Clear all</value>
+    <value>Clear history</value>
     <comment>The label for the button that removes every item from recents without deleting any files.</comment>
   </data>
   <data name="HomePage_RecentCaptureOpenMenuItem.Text" xml:space="preserve">
@@ -158,7 +158,7 @@
     <comment>The context menu option that opens a recent capture in the editor.</comment>
   </data>
   <data name="HomePage_RecentCaptureRemoveMenuItem.Text" xml:space="preserve">
-    <value>Remove from recents</value>
+    <value>Remove from history</value>
     <comment>The context menu option that removes an item from recents without deleting the file.</comment>
   </data>
   <data name="HomePage_EmptyRecentCapturesLabel.Text" xml:space="preserve">
@@ -2300,5 +2300,56 @@ SOFTWARE.
   </data>
   <data name="Settings_ImageCaptureCursor_Toggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Include mouse cursor</value>
+  </data>
+  <data name="HomePage_SortCapturesToolTipFormat" xml:space="preserve">
+    <value>Sort by: {0}</value>
+  </data>
+  <data name="HomePage_SortDateNewest.Text" xml:space="preserve">
+    <value>Date captured (newest first)</value>
+  </data>
+  <data name="HomePage_SortDateOldest.Text" xml:space="preserve">
+    <value>Date captured (oldest first)</value>
+  </data>
+  <data name="HomePage_SortNameAscending.Text" xml:space="preserve">
+    <value>File name (A–Z)</value>
+  </data>
+  <data name="HomePage_SortNameDescending.Text" xml:space="preserve">
+    <value>File name (Z–A)</value>
+  </data>
+  <data name="HomePage_FilterCapturesToolTipFormat" xml:space="preserve">
+    <value>Media type: {0}</value>
+  </data>
+  <data name="HomePage_FilterAll.Text" xml:space="preserve">
+    <value>All media</value>
+  </data>
+  <data name="HomePage_FilterImages.Text" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="HomePage_FilterVideo.Text" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="HomePage_FilterAudio.Text" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="HomePage_NoMatchingCaptures.Text" xml:space="preserve">
+    <value>No captures match this media type.</value>
+  </data>
+  <data name="HomePage_ClearHistoryButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Clear recent history</value>
+  </data>
+  <data name="HomePage_ClearHistoryButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Clear recent history. Your files will not be deleted.</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.Title" xml:space="preserve">
+    <value>Clear all recent history?</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Clear history</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.CloseButtonText" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="HomePage_ClearHistoryExplanation.Text" xml:space="preserve">
+    <value>This removes all recently captured or opened files from your history, including files hidden by filters. The files themselves will not be deleted.</value>
   </data>
 </root>

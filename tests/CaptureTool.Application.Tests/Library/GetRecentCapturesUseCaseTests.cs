@@ -120,6 +120,108 @@ public sealed class GetRecentCapturesUseCaseTests
             It.Is<IEnumerable<string>>(paths => paths.SequenceEqual(new[] { missingPath }))), Times.Once);
     }
 
+    [TestMethod]
+    [DataRow(RecentCaptureSortOrder.FileNameAscending)]
+    [DataRow(RecentCaptureSortOrder.FileNameDescending)]
+    public async Task FileNameSort_FiltersAndSortsBeforePaging(RecentCaptureSortOrder sortOrder)
+    {
+        string[] paths =
+        [
+            await CreateFileAsync("Pictures", "zebra.png"),
+            await CreateFileAsync("Pictures", "Apple.png"),
+            await CreateFileAsync("Pictures", "banana.png"),
+            await CreateFileAsync("Videos", "aardvark.mp4"),
+            await CreateFileAsync("Music", "avocado.wav"),
+        ];
+        var catalog = new Mock<IRecentCaptureCatalog>();
+        catalog.Setup(value => value.GetEntries()).Returns(paths.Select((path, index) =>
+            Entry(path, CaptureFileTypeDetector.DetectFileType(path), RecentCaptureOrigin.Captured, index)).ToArray());
+        var useCase = new GetRecentCapturesUseCase(catalog.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        string[] expected = sortOrder == RecentCaptureSortOrder.FileNameAscending
+            ? [paths[1], paths[2], paths[0]] : [paths[0], paths[2], paths[1]];
+
+        for (int index = 0; index < expected.Length; index++)
+        {
+            var response = (await useCase.ExecuteAsync(new(Skip: index, Take: 1,
+                SortOrder: sortOrder, MediaType: CaptureFileType.Image), TestContext.CancellationToken)).Value!;
+            Assert.AreEqual(expected[index], response.Captures.Single().FilePath);
+            Assert.AreEqual(index < expected.Length - 1, response.HasMore);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(CaptureFileType.Image)]
+    [DataRow(CaptureFileType.Video)]
+    [DataRow(CaptureFileType.Audio)]
+    public async Task MediaFilter_OnlyReturnsMatchingFiles(CaptureFileType mediaType)
+    {
+        string[] paths = [await CreateFileAsync("Media", "one.png"),
+            await CreateFileAsync("Media", "two.mp4"), await CreateFileAsync("Media", "three.wav")];
+        var catalog = new Mock<IRecentCaptureCatalog>();
+        catalog.Setup(value => value.GetEntries()).Returns(paths.Select((path, index) =>
+            Entry(path, CaptureFileTypeDetector.DetectFileType(path), RecentCaptureOrigin.Captured, index)).ToArray());
+        var useCase = new GetRecentCapturesUseCase(catalog.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        var response = (await useCase.ExecuteAsync(new(MediaType: mediaType), TestContext.CancellationToken)).Value!;
+        Assert.AreEqual(mediaType, response.Captures.Single().CaptureFileType);
+        Assert.IsFalse(response.HasMore);
+
+        response = (await useCase.ExecuteAsync(new(Skip: 1, MediaType: mediaType), TestContext.CancellationToken)).Value!;
+        Assert.IsEmpty(response.Captures);
+        Assert.IsFalse(response.HasMore);
+    }
+
+    [TestMethod]
+    [DataRow(RecentCaptureSortOrder.DateCapturedAscending)]
+    [DataRow(RecentCaptureSortOrder.DateCapturedDescending)]
+    public async Task CaptureDateSort_UsesCaptureIdentityAndKeepsUnknownDatesLast(RecentCaptureSortOrder sortOrder)
+    {
+        string older = await CreateFileAsync("Media", "older.png");
+        string newer = await CreateFileAsync("Media", "newer.mp4");
+        string unknown = await CreateFileAsync("Media", "unknown.wav");
+        string ambiguous = await CreateFileAsync("Media", "ambiguous.png");
+        var catalog = new Mock<IRecentCaptureCatalog>();
+        catalog.Setup(value => value.GetEntries()).Returns([
+            Entry(older, CaptureFileType.Image, RecentCaptureOrigin.Captured, 4),
+            Entry(newer, CaptureFileType.Video, RecentCaptureOrigin.Captured, 1),
+            Entry(unknown, CaptureFileType.Audio, RecentCaptureOrigin.Opened, 3),
+            Entry(ambiguous, CaptureFileType.Image, RecentCaptureOrigin.Captured, 2),
+        ]);
+        var assets = new Mock<ICaptureAssetCatalog>();
+        DateTimeOffset date = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        assets.Setup(value => value.ReadAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
+            new(CaptureId.New(), CaptureFileType.Image, date, older, CaptureSourceOwnership.Application),
+            new(CaptureId.New(), CaptureFileType.Video, date.AddDays(1), newer + ".source", CaptureSourceOwnership.Application, newer),
+            new(CaptureId.New(), CaptureFileType.Audio, null, unknown, CaptureSourceOwnership.External),
+            new(CaptureId.New(), CaptureFileType.Image, date.AddDays(2), ambiguous, CaptureSourceOwnership.Application),
+            new(CaptureId.New(), CaptureFileType.Image, date.AddDays(3), ambiguous + ".source", CaptureSourceOwnership.Application, ambiguous),
+        ]);
+        var useCase = new GetRecentCapturesUseCase(catalog.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance, assets.Object);
+        var response = (await useCase.ExecuteAsync(new(SortOrder: sortOrder), TestContext.CancellationToken)).Value!;
+        string[] expected = sortOrder == RecentCaptureSortOrder.DateCapturedAscending
+            ? [older, newer, unknown, ambiguous] : [newer, older, unknown, ambiguous];
+        CollectionAssert.AreEqual(expected, response.Captures.Select(item => item.FilePath).ToArray());
+    }
+
+    [TestMethod]
+    public async Task EqualSortKeys_UseStablePathOrderAcrossPages()
+    {
+        string second = await CreateFileAsync("B", "same.png");
+        string first = await CreateFileAsync("A", "same.png");
+        string[] expected = new[] { first, second }.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        var catalog = new Mock<IRecentCaptureCatalog>();
+        catalog.Setup(value => value.GetEntries()).Returns(expected.Reverse().Select(path =>
+            Entry(path, CaptureFileType.Image, RecentCaptureOrigin.Captured, 1)).ToArray());
+        var useCase = new GetRecentCapturesUseCase(catalog.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        foreach (var sortOrder in Enum.GetValues<RecentCaptureSortOrder>())
+        {
+            var pageOne = (await useCase.ExecuteAsync(new(Take: 1, SortOrder: sortOrder), TestContext.CancellationToken)).Value!;
+            var pageTwo = (await useCase.ExecuteAsync(new(Skip: 1, Take: 1, SortOrder: sortOrder), TestContext.CancellationToken)).Value!;
+            CollectionAssert.AreEqual(expected, pageOne.Captures.Concat(pageTwo.Captures).Select(item => item.FilePath).ToArray());
+            Assert.IsTrue(pageOne.HasMore);
+            Assert.IsFalse(pageTwo.HasMore);
+        }
+    }
+
     private static RecentCaptureCatalogEntry Entry(
         string filePath,
         CaptureFileType fileType,

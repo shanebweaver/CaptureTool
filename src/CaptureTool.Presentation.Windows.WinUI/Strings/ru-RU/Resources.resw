@@ -142,13 +142,13 @@
     <value>Недавние файлы</value>
   </data>
   <data name="HomePage_ClearRecentCapturesButton.Text" xml:space="preserve">
-    <value>Очистить все</value>
+    <value>Очистить историю</value>
   </data>
   <data name="HomePage_RecentCaptureOpenMenuItem.Text" xml:space="preserve">
     <value>Открыть</value>
   </data>
   <data name="HomePage_RecentCaptureRemoveMenuItem.Text" xml:space="preserve">
-    <value>Убрать из недавних</value>
+    <value>Убрать из истории</value>
   </data>
   <data name="HomePage_EmptyRecentCapturesLabel.Text" xml:space="preserve">
     <value>Нет недавних файлов</value>
@@ -2032,5 +2032,56 @@ SOFTWARE.
   </data>
   <data name="Settings_ImageCaptureCursor_Toggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Включать курсор мыши</value>
+  </data>
+  <data name="HomePage_SortCapturesToolTipFormat" xml:space="preserve">
+    <value>Сортировать по: {0}</value>
+  </data>
+  <data name="HomePage_SortDateNewest.Text" xml:space="preserve">
+    <value>Дата захвата (сначала новые)</value>
+  </data>
+  <data name="HomePage_SortDateOldest.Text" xml:space="preserve">
+    <value>Дата захвата (сначала старые)</value>
+  </data>
+  <data name="HomePage_SortNameAscending.Text" xml:space="preserve">
+    <value>Имя файла (А–Я)</value>
+  </data>
+  <data name="HomePage_SortNameDescending.Text" xml:space="preserve">
+    <value>Имя файла (Я–А)</value>
+  </data>
+  <data name="HomePage_FilterCapturesToolTipFormat" xml:space="preserve">
+    <value>Тип медиа: {0}</value>
+  </data>
+  <data name="HomePage_FilterAll.Text" xml:space="preserve">
+    <value>Все типы</value>
+  </data>
+  <data name="HomePage_FilterImages.Text" xml:space="preserve">
+    <value>Изображения</value>
+  </data>
+  <data name="HomePage_FilterVideo.Text" xml:space="preserve">
+    <value>Видео</value>
+  </data>
+  <data name="HomePage_FilterAudio.Text" xml:space="preserve">
+    <value>Аудио</value>
+  </data>
+  <data name="HomePage_NoMatchingCaptures.Text" xml:space="preserve">
+    <value>Нет снимков или записей этого типа.</value>
+  </data>
+  <data name="HomePage_ClearHistoryButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Очистить недавнюю историю</value>
+  </data>
+  <data name="HomePage_ClearHistoryButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Очистить недавнюю историю. Файлы не будут удалены.</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.Title" xml:space="preserve">
+    <value>Очистить всю недавнюю историю?</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Очистить историю</value>
+  </data>
+  <data name="HomePage_ClearHistoryDialog.CloseButtonText" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="HomePage_ClearHistoryExplanation.Text" xml:space="preserve">
+    <value>Все недавно созданные или открытые файлы будут убраны из истории, включая скрытые фильтрами. Сами файлы не будут удалены.</value>
   </data>
 </root>
