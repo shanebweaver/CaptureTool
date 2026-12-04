@@ -42,7 +42,8 @@ public sealed partial class HomePage : HomePageBase
 
     private void HomePage_Loaded(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
-        AmbientMotionStoryboard.Begin();
+        if (!UiTests.UiTestLaunchOptions.ScreenshotMode)
+            AmbientMotionStoryboard.Begin();
         DispatcherQueue.TryEnqueue(() => UpdateRecentCaptureGridItemSize(RecentCapturesGridView.ActualWidth));
 
         if (!_storeReviewPromptPending)
@@ -295,6 +296,8 @@ public sealed partial class HomePage : HomePageBase
         previewImage.Opacity = 0;
         previewImage.Source = null;
         fallback.Visibility = Visibility.Visible;
+        if (UiTests.UiTestLaunchOptions.ScreenshotMode)
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(itemContainer, string.Empty);
 
         if (!recentCapture.CanLoadThumbnail)
         {
@@ -314,6 +317,8 @@ public sealed partial class HomePage : HomePageBase
             previewImage.Source = thumbnail;
             previewImage.Opacity = 1;
             fallback.Visibility = Visibility.Collapsed;
+            if (UiTests.UiTestLaunchOptions.ScreenshotMode)
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(itemContainer, "screenshot:thumbnail-ready");
         }
         catch (Exception ex)
         {

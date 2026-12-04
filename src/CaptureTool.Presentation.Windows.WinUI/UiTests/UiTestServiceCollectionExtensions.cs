@@ -21,15 +21,19 @@ internal static class UiTestServiceCollectionExtensions
         UiTestLaunchOptions options)
     {
         services.AddSingleton(options);
-        if (UiTestLaunchOptions.MediaTabs)
-            services.AddSingleton<IFeatureManager, UiTestMediaTabsFeatureManager>();
+        // Screenshot runs reuse isolation and process-local appearance, but retain
+        // the real renderer, editing services, AI availability, and feature flags.
         services.AddSingleton<ILocalizationService, UiTestLocalizationService>();
-        services.AddSingleton<IImageCanvasExporter, UiTestImageCanvasExporter>();
         services.AddSingleton<IStorageService, UiTestStorageService>();
         services.AddSingleton<IThemeService, UiTestThemeService>();
+        services.AddSingleton<ILogService, UiTestFileLogService>();
+        if (UiTestLaunchOptions.ScreenshotMode) return services;
+
+        if (UiTestLaunchOptions.MediaTabs)
+            services.AddSingleton<IFeatureManager, UiTestMediaTabsFeatureManager>();
+        services.AddSingleton<IImageCanvasExporter, UiTestImageCanvasExporter>();
         services.AddSingleton<ITextExtractionFeatureAvailability, UiTestTextExtractionFeatureAvailability>();
         services.AddSingleton<ITextExtractionService, UiTestTextExtractionService>();
-        services.AddSingleton<ILogService, UiTestFileLogService>();
         services.RemoveAll<IMediaAnalyzer>();
         services.RemoveAll<IMetadataProcessor>();
         services.AddSingleton<IMetadataProcessor, StructuredFactsProcessor>();
