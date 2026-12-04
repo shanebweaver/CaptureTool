@@ -30,11 +30,17 @@ winget install 9N7W6J13C4W0 --source msstore
 
 The static website lives in [`site/`](site/) and is published at
 [www.shanebweaver.com/CaptureTool/](https://www.shanebweaver.com/CaptureTool/).
-It uses plain HTML, CSS, and a JavaScript module with a native web component;
-there are no packages to install or build steps. The greeting remains readable
-when JavaScript is disabled.
+It uses plain HTML, CSS, and native web components for the theme selector and
+screenshot viewer. There are no packages to install or build steps. Content,
+download links, and links to full-size screenshots work without JavaScript.
+The Auto/Light/Dark selector shares the personal site's `shane-theme` preference.
+The styles keep a local copy of the personal site's color and typography tokens
+so deployment does not depend on loading its CSS.
 
-To preview locally, run this from the repository root and open
+Website images in `site/assets/` are copies of the repository's Store screenshots
+and application icon. Update them alongside future app screenshot refreshes.
+
+With Python 3 installed, run this from the repository root and open
 <http://localhost:8000/>:
 
 ```powershell
