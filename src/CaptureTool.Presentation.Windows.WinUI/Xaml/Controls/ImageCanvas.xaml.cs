@@ -1158,6 +1158,8 @@ public sealed partial class ImageCanvas : UserControlBase
         InvalidateCanvas();
     }
 
+    internal event EventHandler? FrameRendered;
+
     private void CanvasControl_Draw(CanvasControl sender, CanvasDrawEventArgs args)
     {
         lock (this)
@@ -1187,6 +1189,7 @@ public sealed partial class ImageCanvas : UserControlBase
             }
 
             Win2DImageCanvasRenderer.Render([.. drawablesToRender], options, args.DrawingSession);
+            FrameRendered?.Invoke(this, EventArgs.Empty);
         }
     }
 

@@ -1,3 +1,5 @@
+using CaptureTool.Application.Abstractions.Themes;
+
 namespace CaptureTool.Presentation.Windows.WinUI.UiTests;
 
 internal sealed class UiTestLaunchOptions
@@ -40,10 +42,27 @@ internal sealed class UiTestLaunchOptions
     public static bool Onboarding { get; private set; }
     public static string? AiProfile { get; private set; }
     public static string? TextFixturePath { get; private set; }
+    public static bool ScreenshotMode { get; private set; }
+    public static string? ScreenshotScene { get; private set; }
+    public static AppTheme ScreenshotTheme { get; private set; }
 
     public static void Initialize(string[] args)
     {
-        bool isEnabled = args.Contains("--capturetool-ui-test", StringComparer.OrdinalIgnoreCase);
+        ScreenshotMode = args.Contains("--capturetool-screenshots", StringComparer.OrdinalIgnoreCase);
+        ScreenshotScene = ScreenshotMode ? GetOptionValue(args, "--screenshot-scene") : null;
+        ScreenshotTheme = AppTheme.SystemDefault;
+        if (ScreenshotMode)
+        {
+            if (ScreenshotScene is not ("home" or "crop" or "edit"))
+                throw new ArgumentException("Screenshot scene must be home, crop, or edit.");
+            ScreenshotTheme = GetOptionValue(args, "--screenshot-theme") switch
+            {
+                "light" => AppTheme.Light,
+                "dark" => AppTheme.Dark,
+                _ => throw new ArgumentException("Screenshot theme must be light or dark."),
+            };
+        }
+        bool isEnabled = ScreenshotMode || args.Contains("--capturetool-ui-test", StringComparer.OrdinalIgnoreCase);
         AiProfile = isEnabled ? GetOptionValue(args, "--ui-test-ai-profile") : null;
         Onboarding = isEnabled && args.Contains("--ui-test-onboarding", StringComparer.OrdinalIgnoreCase);
         TextFixturePath = isEnabled ? GetOptionValue(args, "--ui-test-text-fixture") : null;

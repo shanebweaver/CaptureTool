@@ -40,6 +40,18 @@ so deployment does not depend on loading its CSS.
 Website images in `site/assets/` are copies of the repository's Store screenshots
 and application icon. Update them alongside future app screenshot refreshes.
 
+Generate fresh Home, crop-selection, and edited-image screenshots in both themes,
+plus a contact sheet, from an unlocked Windows desktop:
+
+```powershell
+.\tools\Update-MarketingScreenshots.ps1
+```
+
+The command builds the app, prepares isolated sample data, and captures each scene
+from a separate process. See the [screenshot runner documentation](tools/CaptureTool.MarketingScreenshots/README.md)
+for prerequisites, output files, and options. Review the generated images before
+replacing website or Store assets.
+
 With Python 3 installed, run this from the repository root and open
 <http://localhost:8000/>:
 

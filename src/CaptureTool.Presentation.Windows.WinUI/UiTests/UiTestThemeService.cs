@@ -13,7 +13,8 @@ internal sealed class UiTestThemeService : IThemeService
     public void Initialize(AppTheme defualtTheme)
     {
         DefaultTheme = defualtTheme;
-        CurrentTheme = AppTheme.SystemDefault;
+        CurrentTheme = UiTestLaunchOptions.ScreenshotMode
+            ? UiTestLaunchOptions.ScreenshotTheme : AppTheme.SystemDefault;
         StartupTheme = CurrentTheme;
     }
 

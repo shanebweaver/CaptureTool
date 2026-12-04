@@ -392,6 +392,7 @@ public sealed partial class ImageEditPage : ImageEditPageBase
     {
         if (ViewModel.IsLoaded)
         {
+            PrepareScreenshotScene();
             ImageCanvas.ForceCanvasRedrawWithResources();
         }
     }
