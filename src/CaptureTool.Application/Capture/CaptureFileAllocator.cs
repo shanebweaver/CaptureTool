@@ -68,13 +68,11 @@ internal sealed class CaptureFileAllocator
                 createFile(filePath);
                 return filePath;
             }
-            catch (IOException exception)
+            catch (IOException exception) when (exception.HResult is
+                unchecked((int)0x80070050) or unchecked((int)0x800700B7))
             {
-                if (!_fileSystem.FileExists(filePath))
-                {
-                    throw;
-                }
-
+                // A failed copy can leave a partial destination. Its existence does not
+                // imply a collision: retry only ERROR_FILE_EXISTS / ERROR_ALREADY_EXISTS.
                 lastCollision = exception;
             }
         }

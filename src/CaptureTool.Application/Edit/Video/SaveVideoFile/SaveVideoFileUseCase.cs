@@ -1,3 +1,5 @@
+using CaptureTool.Application.Abstractions.Outputs;
+using CaptureTool.Application.Abstractions.Telemetry;
 using CaptureTool.Application.Abstractions.Capture.Assets;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
 using CaptureTool.Application.Abstractions.Files;
@@ -18,17 +20,19 @@ internal sealed class SaveVideoFileUseCase : ISaveVideoFileUseCase
     private readonly IVideoFileTrimmer _videoFileTrimmer;
     private readonly IFileSystem _fileSystem;
     private readonly ICaptureNamingService? _names;
+    private readonly IOutputFileWriter _fileWriter;
 
     public SaveVideoFileUseCase(IFilePickerService filePickerService,
         IVideoFileTrimmer videoFileTrimmer,
         IFileSystem fileSystem,
-        IUseCaseExecutor useCaseExecutor, ICaptureNamingService? names = null)
+        IUseCaseExecutor useCaseExecutor, IOutputFileWriter fileWriter, ICaptureNamingService? names = null)
     {
         _useCaseExecutor = useCaseExecutor;
         _filePickerService = filePickerService;
         _videoFileTrimmer = videoFileTrimmer;
         _fileSystem = fileSystem;
         _names = names;
+        _fileWriter = fileWriter;
     }
 
     public bool CanExecute(SaveVideoFileRequest request)
@@ -42,38 +46,34 @@ internal sealed class SaveVideoFileUseCase : ISaveVideoFileUseCase
             activityId: ActivityId,
             useCase: async _ =>
             {
-                if (string.IsNullOrEmpty(request.VideoPath) || !_fileSystem.FileExists(request.VideoPath))
+                string stage = TelemetryFailureStages.Prepare;
+                try
                 {
-                    return new SaveVideoFileResponse(false);
-                }
+                    if (string.IsNullOrEmpty(request.VideoPath) || !_fileSystem.FileExists(request.VideoPath))
+                        throw new FileNotFoundException("The source video is unavailable.");
+                    var name = _names == null ? null : await _names.GetNameAsync(request.SourcePath ?? request.VideoPath, cancellationToken);
+                    stage = TelemetryFailureStages.PickDestination;
+                    FileReference? file = await _filePickerService.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos, name?.SuggestedFileName());
+                    if (file is null) throw new OperationCanceledException("The save picker was dismissed.");
+                    cancellationToken.ThrowIfCancellationRequested();
 
-                var name = _names == null ? null : await _names.GetNameAsync(request.SourcePath ?? request.VideoPath, cancellationToken);
-                FileReference? file = await _filePickerService.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos, name?.SuggestedFileName());
-                if (file is null)
-                {
-                    return new SaveVideoFileResponse(false);
+                    if (TryGetTrim(request, out TimeSpan trimStart, out TimeSpan trimEnd))
+                    {
+                        stage = TelemetryFailureStages.Render;
+                        await _videoFileTrimmer.TrimAsync(request.VideoPath, file.FilePath, trimStart, trimEnd, cancellationToken);
+                    }
+                    else if (!string.Equals(Path.GetFullPath(request.VideoPath), Path.GetFullPath(file.FilePath), StringComparison.OrdinalIgnoreCase))
+                    {
+                        stage = TelemetryFailureStages.Write;
+                        using Stream contents = _fileSystem.OpenRead(request.VideoPath);
+                        await _fileWriter.WriteAsync(file.FilePath, contents, cancellationToken);
+                    }
+                    return new SaveVideoFileResponse();
                 }
-
-                if (cancellationToken.IsCancellationRequested)
+                catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    return new SaveVideoFileResponse(false);
+                    throw OutputOperationException.Wrap(exception, stage);
                 }
-
-                if (TryGetTrim(request, out TimeSpan trimStart, out TimeSpan trimEnd))
-                {
-                    await _videoFileTrimmer.TrimAsync(
-                    request.VideoPath,
-                    file.FilePath,
-                    trimStart,
-                    trimEnd,
-                    cancellationToken);
-                }
-                else
-                {
-                    _fileSystem.CopyFile(request.VideoPath, file.FilePath, true);
-                }
-
-                return new SaveVideoFileResponse();
             },
             cancellationToken: cancellationToken);
     }

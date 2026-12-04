@@ -1,6 +1,9 @@
 using CaptureTool.Application.Abstractions.Clipboard;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
 using CaptureTool.Application.Abstractions.Files;
+using CaptureTool.Application.Abstractions.Logging;
+using CaptureTool.Application.Abstractions.Outputs;
+using CaptureTool.Application.Abstractions.Telemetry;
 using CaptureTool.Application.Abstractions.Media;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
@@ -17,18 +20,21 @@ internal sealed class CopyVideoFileUseCase : ICopyVideoFileUseCase
     private readonly IScratchArtifactStore _scratchArtifactStore;
     private readonly IVideoFileTrimmer _videoFileTrimmer;
     private readonly IFileSystem _fileSystem;
+    private readonly ILogService? _logService;
 
     public CopyVideoFileUseCase(IClipboardService clipboardService,
         IScratchArtifactStore scratchArtifactStore,
         IVideoFileTrimmer videoFileTrimmer,
         IFileSystem fileSystem,
-        IUseCaseExecutor useCaseExecutor)
+        IUseCaseExecutor useCaseExecutor,
+        ILogService? logService = null)
     {
         _useCaseExecutor = useCaseExecutor;
         _clipboardService = clipboardService;
         _scratchArtifactStore = scratchArtifactStore;
         _videoFileTrimmer = videoFileTrimmer;
         _fileSystem = fileSystem;
+        _logService = logService;
     }
 
     public bool CanExecute(CopyVideoFileRequest request)
@@ -44,7 +50,7 @@ internal sealed class CopyVideoFileUseCase : ICopyVideoFileUseCase
             {
                 if (string.IsNullOrEmpty(request.VideoPath) || !_fileSystem.FileExists(request.VideoPath))
                 {
-                    return new CopyVideoFileResponse(false);
+                    throw new OutputOperationException(new(TelemetryFailureStages.ClipboardPrepare, TelemetryFailureReasons.FileMissing));
                 }
 
                 string clipboardVideoPath = request.VideoPath;
@@ -63,7 +69,7 @@ internal sealed class CopyVideoFileUseCase : ICopyVideoFileUseCase
                     }
                     catch
                     {
-                        _scratchArtifactStore.DeleteArtifact(clipboardVideoPath);
+                        TryCleanUpArtifact(clipboardVideoPath, published: false);
                         throw;
                     }
                 }
@@ -75,24 +81,40 @@ internal sealed class CopyVideoFileUseCase : ICopyVideoFileUseCase
                 try
                 {
                     ClipboardFile clipboardVideo = new(clipboardVideoPath);
-                    Task task = _clipboardService.CopyFileAsync(clipboardVideo);
-                    await task.WaitAsync(cancellationToken);
-                    if (ownsScratchArtifact)
-                    {
-                        _scratchArtifactStore.RelinquishArtifact(clipboardVideoPath);
-                    }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    // Wait for the actual bounded clipboard operation. Canceling only the
+                    // wait could delete a trimmed file while it is still being published.
+                    await _clipboardService.CopyFileAsync(clipboardVideo);
                 }
                 catch
                 {
                     if (ownsScratchArtifact)
                     {
-                        _scratchArtifactStore.DeleteArtifact(clipboardVideoPath);
+                        TryCleanUpArtifact(clipboardVideoPath, published: false);
                     }
                     throw;
+                }
+                if (ownsScratchArtifact)
+                {
+                    // Once published, bookkeeping must never delete the clipboard file.
+                    TryCleanUpArtifact(clipboardVideoPath, published: true);
                 }
                 return new CopyVideoFileResponse();
             },
             cancellationToken: cancellationToken);
+    }
+
+    private void TryCleanUpArtifact(string path, bool published)
+    {
+        try
+        {
+            if (published) _scratchArtifactStore.RelinquishArtifact(path);
+            else _scratchArtifactStore.DeleteArtifact(path);
+        }
+        catch (Exception exception)
+        {
+            _logService?.LogException(exception, "Failed to update the clipboard video scratch lease.");
+        }
     }
 
     private static bool TryGetTrim(CopyVideoFileRequest request, out TimeSpan trimStart, out TimeSpan trimEnd)

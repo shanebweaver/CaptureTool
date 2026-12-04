@@ -617,7 +617,6 @@ public sealed class VideoCaptureWorkflowTests
             settings.Object,
             storage.Object,
             taskEnvironment.Object,
-            Mock.Of<IMainWindowActivationService>(),
             Mock.Of<ILogService>(),
             fileNameGenerator,
             recentCaptureCatalog.Object);

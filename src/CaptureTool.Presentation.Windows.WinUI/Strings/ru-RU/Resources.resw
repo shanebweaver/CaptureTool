@@ -2084,4 +2084,19 @@ SOFTWARE.
   <data name="HomePage_ClearHistoryExplanation.Text" xml:space="preserve">
     <value>Все недавно созданные или открытые файлы будут убраны из истории, включая скрытые фильтрами. Сами файлы не будут удалены.</value>
   </data>
+  <data name="OutputFailure_AutoSave" xml:space="preserve">
+    <value>Не удалось автоматически сохранить запись в выбранную папку. Запись по-прежнему доступна в приложении. Сохраните её в другую папку или измените папку автосохранения в настройках.</value>
+  </data>
+  <data name="OutputFailure_AutoCopy" xml:space="preserve">
+    <value>Не удалось скопировать запись в буфер обмена. Откройте её в редакторе и попробуйте скопировать снова.</value>
+  </data>
+  <data name="OutputFailure_Save" xml:space="preserve">
+    <value>Не удалось завершить сохранение. Ваши изменения по-прежнему доступны. Повторите попытку или сохраните в другую папку.</value>
+  </data>
+  <data name="OutputFailure_Copy" xml:space="preserve">
+    <value>Не удалось обновить буфер обмена. Оставьте приложение открытым и попробуйте скопировать снова.</value>
+  </data>
+  <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
+    <value>Скопировано, но Windows не удалось сохранить содержимое буфера обмена после закрытия приложения. Оставьте приложение открытым для вставки или скопируйте снова.</value>
+  </data>
 </root>

@@ -1,9 +1,10 @@
 using CaptureTool.Application.Abstractions.Navigation;
+using CaptureTool.Presentation.Navigation;
 using CaptureTool.Presentation.Windows.WinUI.Utils;
 
 namespace CaptureTool.Presentation.Windows.WinUI.Xaml.Windows;
 
-internal sealed partial class MainWindowHost : IDisposable
+internal sealed partial class MainWindowHost : IMainWindowHost, IDisposable
 {
     private MainWindow? _mainWindow;
 
@@ -55,17 +56,12 @@ internal sealed partial class MainWindowHost : IDisposable
 
     public void Hide()
     {
-        App.Current.DispatcherQueue.TryEnqueue(() =>
-        {
-            if (_mainWindow == null)
-            {
-                return;
-            }
-
-            _mainWindow.NotifyHidden();
-            _mainWindow.SuspendMediaPlayback();
-            _mainWindow.AppWindow.Hide();
-        });
+        if (_mainWindow == null) return;
+        // Navigation runs on the UI thread. Do not leave a queued Hide that can
+        // execute after a canceled/failed launch has restored the main window.
+        _mainWindow.NotifyHidden();
+        _mainWindow.SuspendMediaPlayback();
+        _mainWindow.AppWindow.Hide();
     }
 
     public void Dispose()
@@ -73,7 +69,7 @@ internal sealed partial class MainWindowHost : IDisposable
         _mainWindow = null;
     }
 
-    internal Task PrepareForShutdownAsync() => _mainWindow?.PrepareForShutdownAsync() ?? Task.CompletedTask;
+    public Task PrepareForShutdownAsync() => _mainWindow?.PrepareForShutdownAsync() ?? Task.CompletedTask;
 
     public Task<NavigationResult> HandleNavigationRequestAsync(
         INavigationRequest request,

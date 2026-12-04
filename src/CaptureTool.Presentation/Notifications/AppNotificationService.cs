@@ -28,6 +28,13 @@ public sealed class AppNotificationService : IAppNotificationService
             return;
         }
 
+        // Repeated automatic failures should leave one recoverable notice, not a stack
+        // of identical messages that the user must dismiss after every capture.
+        if (_notifications.Any(notification => notification.Kind == kind && notification.Message == trimmedMessage))
+        {
+            return;
+        }
+
         _notifications.Insert(0, new AppNotification(
             Guid.NewGuid(),
             kind,

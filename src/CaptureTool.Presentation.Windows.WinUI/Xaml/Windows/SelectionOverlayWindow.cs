@@ -1,9 +1,11 @@
 using CaptureTool.Presentation.Features.SelectionOverlay;
+using CaptureTool.Application.Abstractions.Telemetry;
 using CaptureTool.Presentation.Windows.WinUI.Utils;
 using CaptureTool.Presentation.Windows.WinUI.Xaml.Views;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Hosting;
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using Windows.Win32;
@@ -20,7 +22,8 @@ public sealed partial class SelectionOverlayWindow : IDisposable
 
     private static readonly ConcurrentDictionary<nint, SelectionOverlayWindow> _windowInstances = new();
 
-    private readonly HWND _hwnd;
+    private HWND _hwnd;
+    private OverlayFailureStage _initializationStage = OverlayFailureStage.CreateWindow;
     private readonly Rectangle _monitorBounds;
     private readonly bool _isPrimary;
     private readonly SelectionOverlayWindowOptions _overlayOptions;
@@ -42,17 +45,18 @@ public sealed partial class SelectionOverlayWindow : IDisposable
         _monitorBounds = overlayOptions.Monitor.MonitorBounds;
         _isPrimary = overlayOptions.Monitor.IsPrimary;
 
-        // Create the Win32 window initially hidden with background image
-        _hwnd = CreateWindow();
-
-        // Register this instance for WindowProc callbacks
-        unsafe
+        try
         {
-            _windowInstances[(nint)_hwnd.Value] = this;
+            _hwnd = CreateWindow();
+            unsafe { _windowInstances[(nint)_hwnd.Value] = this; }
+            InitializeXamlContent(overlayOptions);
         }
-
-        // Initialize XAML content
-        InitializeXamlContent(overlayOptions);
+        catch (Exception exception)
+        {
+            // A throwing constructor never reaches the host's window collection.
+            Close();
+            throw OverlayFailureException.At(OverlaySurface.Selection, _initializationStage, exception);
+        }
     }
 
     private unsafe HWND CreateWindow()
@@ -105,6 +109,10 @@ public sealed partial class SelectionOverlayWindow : IDisposable
             null,
             null,
             null);
+
+        _hwnd = hwnd;
+        if (hwnd.IsNull)
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "Failed to create the selection window.");
 
         // Apply borderless styles without showing
         ApplyBorderlessStyles(hwnd);
@@ -231,12 +239,15 @@ public sealed partial class SelectionOverlayWindow : IDisposable
     private void InitializeXamlContent(SelectionOverlayWindowOptions overlayOptions)
     {
         // Create DesktopWindowXamlSource to host XAML content
+        _initializationStage = OverlayFailureStage.InitializeXaml;
         _xamlSource = new DesktopWindowXamlSource();
         WindowId windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
         _xamlSource.Initialize(windowId);
 
         // Create and set the view
+        _initializationStage = OverlayFailureStage.CreateView;
         _view = new SelectionOverlayWindowView();
+        _initializationStage = OverlayFailureStage.LoadView;
         _xamlSource.Content = _view;
 
         ViewModel?.Load(overlayOptions);
@@ -253,14 +264,20 @@ public sealed partial class SelectionOverlayWindow : IDisposable
         if (Interlocked.CompareExchange(ref _windowShownFlag, 1, 0) == 0)
         {
             // Show window using SetWindowPos for atomic operation - no jitter
-            PInvoke.SetWindowPos(
+            if (!PInvoke.SetWindowPos(
                 _hwnd,
                 new HWND(-1), // HWND_TOPMOST
                 0, 0, 0, 0,
                 SET_WINDOW_POS_FLAGS.SWP_NOMOVE |
                 SET_WINDOW_POS_FLAGS.SWP_NOSIZE |
                 SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW |
-                SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+                SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE))
+            {
+                int error = Marshal.GetLastWin32Error();
+                Interlocked.Exchange(ref _windowShownFlag, 0);
+                throw new OverlayFailureException(OverlaySurface.Selection, OverlayFailureStage.Activate,
+                    new Win32Exception(error, "Failed to show the selection window."));
+            }
 
             Win32WindowHelpers.SetActiveWindow(GetWindowHandle());
             Win32WindowHelpers.SetForegroundWindow(GetWindowHandle());

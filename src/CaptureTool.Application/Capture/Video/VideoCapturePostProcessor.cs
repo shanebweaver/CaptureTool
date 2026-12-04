@@ -1,3 +1,4 @@
+using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Application.Abstractions.Clipboard;
 using CaptureTool.Application.Abstractions.Library.RecentCaptures;
 using CaptureTool.Application.Abstractions.Logging;
@@ -5,7 +6,6 @@ using CaptureTool.Application.Abstractions.Settings;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.TaskEnvironment;
 using CaptureTool.Application.Abstractions.Telemetry;
-using CaptureTool.Application.Abstractions.Windowing;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
 
@@ -18,12 +18,12 @@ internal sealed class VideoCapturePostProcessor
     private readonly ISettingsService _settingsService;
     private readonly IStorageService _storageService;
     private readonly ITaskEnvironment _taskEnvironment;
-    private readonly IMainWindowActivationService _mainWindowActivationService;
     private readonly ILogService _logService;
     private readonly VideoCaptureFileNameGenerator _fileNameGenerator;
     private readonly IRecentCaptureCatalog _recentCaptureCatalog;
     private readonly ITelemetryService? _telemetryService;
     private readonly CaptureAnalysisIntake? _analysis;
+    private readonly IOutputFailureNotifier? _outputFailures;
 
     public VideoCapturePostProcessor(
         IClipboardService clipboardService,
@@ -31,24 +31,24 @@ internal sealed class VideoCapturePostProcessor
         ISettingsService settingsService,
         IStorageService storageService,
         ITaskEnvironment taskEnvironment,
-        IMainWindowActivationService mainWindowActivationService,
         ILogService logService,
         VideoCaptureFileNameGenerator fileNameGenerator,
         IRecentCaptureCatalog recentCaptureCatalog,
         ITelemetryService? telemetryService = null,
-        CaptureAnalysisIntake? analysis = null)
+        CaptureAnalysisIntake? analysis = null,
+        IOutputFailureNotifier? outputFailures = null)
     {
         _clipboardService = clipboardService;
         _fileAllocator = fileAllocator;
         _settingsService = settingsService;
         _storageService = storageService;
         _taskEnvironment = taskEnvironment;
-        _mainWindowActivationService = mainWindowActivationService;
         _logService = logService;
         _fileNameGenerator = fileNameGenerator;
         _recentCaptureCatalog = recentCaptureCatalog;
         _telemetryService = telemetryService;
         _analysis = analysis;
+        _outputFailures = outputFailures;
     }
 
     public void Process(VideoFile videoFile)
@@ -71,15 +71,20 @@ internal sealed class VideoCapturePostProcessor
                     return;
                 }
 
-                await _mainWindowActivationService.WaitUntilActivatedAsync();
                 ClipboardFile clipboardFile = new(videoFile.FilePath);
                 await _clipboardService.CopyFileAsync(clipboardFile);
                 TrackOutput("auto_copy", TelemetryOutcomes.Succeeded);
+            }
+            catch (OperationCanceledException)
+            {
+                TrackOutput("auto_copy", TelemetryOutcomes.Canceled);
             }
             catch (Exception e)
             {
                 _logService.LogException(e, "Activity error: AutoCopyVideo");
                 TrackOutput("auto_copy", TelemetryOutcomes.Failed);
+                OutputTelemetry.TrackFailure(_telemetryService, "video", "auto_copy", OutputFailure.FromException(e, TelemetryFailureStages.ClipboardPrepare));
+                _outputFailures?.Notify(OutputOperation.AutoCopy);
             }
         });
     }
@@ -104,18 +109,28 @@ internal sealed class VideoCapturePostProcessor
                 videoFile.FilePath,
                 videosFolder,
                 _fileNameGenerator.GetNewCaptureFileName);
-            if (_analysis != null)
-            {
-                await _analysis.SavedAsync(registration, videoFile.FilePath, newFilePath).ConfigureAwait(false);
-            }
-
-            _recentCaptureCatalog.ReplacePath(videoFile.FilePath, newFilePath);
             TrackOutput("auto_save", TelemetryOutcomes.Succeeded);
+            try
+            {
+                if (_analysis != null)
+                {
+                    await _analysis.SavedAsync(registration, videoFile.FilePath, newFilePath).ConfigureAwait(false);
+                }
+
+                _recentCaptureCatalog.ReplacePath(videoFile.FilePath, newFilePath);
+            }
+            catch (Exception exception)
+            {
+                _logService.LogException(exception, "Capture saved, but metadata could not be updated.");
+                OutputTelemetry.TrackFailure(_telemetryService, "video", "auto_save", OutputFailure.FromException(exception, TelemetryFailureStages.Metadata));
+            }
         }
         catch (Exception e)
         {
             _logService.LogException(e, "Activity error: AutoSaveVideo");
             TrackOutput("auto_save", TelemetryOutcomes.Failed);
+            OutputTelemetry.TrackFailure(_telemetryService, "video", "auto_save", OutputFailure.FromException(e, TelemetryFailureStages.Write));
+            _outputFailures?.Notify(OutputOperation.AutoSave);
         }
     }
 

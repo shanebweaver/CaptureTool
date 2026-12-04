@@ -1,3 +1,6 @@
+using CaptureTool.Application.Abstractions.Outputs;
+using CaptureTool.Application.Abstractions.Storage;
+using CaptureTool.Application.Abstractions.Telemetry;
 using CaptureTool.Application.Abstractions.Clipboard;
 using CaptureTool.Application.Abstractions.Edit.Image.Rendering;
 using CaptureTool.Domain.Edit.Drawable;
@@ -9,10 +12,12 @@ namespace CaptureTool.Infrastructure.Edit.Windows;
 public sealed partial class Win2DImageCanvasExporter : IImageCanvasExporter
 {
     private readonly IClipboardService _clipboardService;
+    private readonly IOutputFileWriter _fileWriter;
 
-    public Win2DImageCanvasExporter(IClipboardService clipboardService)
+    public Win2DImageCanvasExporter(IClipboardService clipboardService, IOutputFileWriter fileWriter)
     {
         _clipboardService = clipboardService;
+        _fileWriter = fileWriter;
     }
 
     public async Task CopyImageToClipboardAsync(IDrawable[] drawables, ImageCanvasRenderOptions options)
@@ -37,23 +42,19 @@ public sealed partial class Win2DImageCanvasExporter : IImageCanvasExporter
         return memoryStream;
     }
 
-    public async Task SaveImageAsync(string filePath, IDrawable[] drawables, ImageCanvasRenderOptions options)
+    public async Task<string> SaveImageAsync(string filePath, IDrawable[] drawables, ImageCanvasRenderOptions options)
     {
-        using InMemoryRandomAccessStream stream = await RenderToRandomAccessStreamAsync(
-            drawables,
-            options,
-            GetFileFormat(filePath));
-
-        await SaveStreamAtomicallyAsync(filePath, stream);
-    }
-
-    private static async Task SaveStreamAtomicallyAsync(string filePath, IRandomAccessStream stream)
-    {
-        await AtomicImageFileWriter.WriteAsync(filePath, async fileStream =>
+        string stage = TelemetryFailureStages.Render;
+        try
         {
-            stream.Seek(0);
-            await RandomAccessStream.CopyAsync(stream, fileStream);
-        });
+            using InMemoryRandomAccessStream stream = await RenderToRandomAccessStreamAsync(drawables, options, GetFileFormat(filePath));
+            stage = TelemetryFailureStages.Write;
+            return await _fileWriter.WriteAsync(filePath, stream.AsStreamForRead());
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            throw OutputOperationException.Wrap(exception, stage);
+        }
     }
 
     private static async Task<InMemoryRandomAccessStream> RenderToRandomAccessStreamAsync(
@@ -74,9 +75,16 @@ public sealed partial class Win2DImageCanvasExporter : IImageCanvasExporter
         drawingSession.Flush();
 
         var stream = new InMemoryRandomAccessStream();
-        await renderTarget.SaveAsync(stream, fileFormat);
-
-        return stream;
+        try
+        {
+            await renderTarget.SaveAsync(stream, fileFormat);
+            return stream;
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
     }
 
     private static CanvasBitmapFileFormat GetFileFormat(string filePath)

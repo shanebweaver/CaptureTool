@@ -16,6 +16,8 @@ public static class TelemetryEvents
     public const string FeedbackOpened = "feedback.opened";
     public const string NavigationCompleted = "navigation.completed";
     public const string OutputCompleted = "output.completed";
+    public const string OutputDiagnostic = "output.diagnostic";
+    public const string UseCaseDiagnostic = "use_case.diagnostic";
     public const string SettingsChanged = "settings.changed";
     public const string StoreOpened = "store.opened";
     public const string StorePurchaseCompleted = "store.purchase_completed";

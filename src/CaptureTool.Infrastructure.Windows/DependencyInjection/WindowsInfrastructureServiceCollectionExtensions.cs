@@ -53,6 +53,7 @@ public static class WindowsInfrastructureServiceCollectionExtensions
         services.AddSingleton<ITaskEnvironment>(_ => new WinUITaskEnvironment(dispatcherQueue));
         services.AddSingleton<IShutdownHandler, WindowsShutdownHandler>();
         services.AddSingleton<IFilePickerService, WindowsFilePickerService>();
+        services.AddSingleton<IOutputFileWriter, WindowsOutputFileWriter>();
         services.AddSingleton<IImageMetadataService, WindowsImageMetadataService>();
         services.AddSingleton<IVideoFileTrimmer, WindowsVideoFileTrimmer>();
         services.AddSingleton<IAudioInputDetectionService, WindowsAudioInputDetectionService>();

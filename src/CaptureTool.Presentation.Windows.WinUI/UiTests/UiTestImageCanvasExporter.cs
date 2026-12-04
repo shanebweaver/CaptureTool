@@ -28,7 +28,7 @@ internal sealed class UiTestImageCanvasExporter : IImageCanvasExporter
         return Task.FromResult(new MemoryStream(TransparentPng, writable: false));
     }
 
-    public async Task SaveImageAsync(string filePath, IDrawable[] drawables, ImageCanvasRenderOptions options)
+    public async Task<string> SaveImageAsync(string filePath, IDrawable[] drawables, ImageCanvasRenderOptions options)
     {
         string? directoryPath = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrWhiteSpace(directoryPath))
@@ -37,5 +37,6 @@ internal sealed class UiTestImageCanvasExporter : IImageCanvasExporter
         }
 
         await File.WriteAllBytesAsync(filePath, TransparentPng);
+        return filePath;
     }
 }

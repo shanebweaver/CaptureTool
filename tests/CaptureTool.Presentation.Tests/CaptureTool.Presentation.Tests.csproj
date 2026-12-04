@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CaptureTool.Domain\CaptureTool.Domain.csproj" />
     <ProjectReference Include="..\..\src\CaptureTool.Presentation\CaptureTool.Presentation.csproj" />
+    <ProjectReference Include="..\..\src\CaptureTool.Infrastructure\CaptureTool.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

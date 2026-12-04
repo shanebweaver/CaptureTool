@@ -8,6 +8,22 @@ namespace CaptureTool.Application.Tests.Capture;
 public sealed class CaptureFileAllocatorTests
 {
     [TestMethod]
+    public void CopyToUniqueFile_WhenDiskFailureLeavesPartialDestination_DoesNotRetryOrMaskFailure()
+    {
+        var fileSystem = new Mock<IFileSystem>();
+        var diskFull = new IOException("Disk full", unchecked((int)0x80070070));
+        fileSystem.Setup(x => x.CopyFile(It.IsAny<string>(), It.IsAny<string>(), false)).Throws(diskFull);
+        fileSystem.Setup(x => x.FileExists(It.IsAny<string>())).Returns(true);
+        var allocator = new CaptureFileAllocator(fileSystem.Object);
+
+        var actual = Assert.ThrowsExactly<IOException>(() => allocator.CopyToUniqueFile("source.png", "captures", () => "partial.png"));
+
+        Assert.AreSame(diskFull, actual);
+        fileSystem.Verify(x => x.CopyFile(It.IsAny<string>(), It.IsAny<string>(), false), Times.Once);
+        fileSystem.Verify(x => x.DeleteFile(It.IsAny<string>()), Times.Never);
+    }
+
+    [TestMethod]
     public void ReserveUniqueFile_WhenFirstNameExists_RetriesWithNextName()
     {
         const string FolderPath = @"C:\Temp";
@@ -16,7 +32,7 @@ public sealed class CaptureFileAllocatorTests
         var fileSystem = new Mock<IFileSystem>();
         fileSystem
             .Setup(service => service.CreateEmptyFile(existingPath))
-            .Throws(new IOException("File exists."));
+            .Throws(new IOException("File exists.", unchecked((int)0x80070050)));
         fileSystem.Setup(service => service.FileExists(existingPath)).Returns(true);
         var names = new Queue<string>(["existing.png", "unique.png"]);
         var allocator = new CaptureFileAllocator(fileSystem.Object);
@@ -38,7 +54,7 @@ public sealed class CaptureFileAllocatorTests
         var fileSystem = new Mock<IFileSystem>();
         fileSystem
             .Setup(service => service.CopyFile(SourcePath, existingPath, false))
-            .Throws(new IOException("File exists."));
+            .Throws(new IOException("File exists.", unchecked((int)0x80070050)));
         fileSystem.Setup(service => service.FileExists(existingPath)).Returns(true);
         var names = new Queue<string>(["existing.png", "unique.png"]);
         var allocator = new CaptureFileAllocator(fileSystem.Object);
@@ -76,7 +92,7 @@ public sealed class CaptureFileAllocatorTests
         var fileSystem = new Mock<IFileSystem>();
         fileSystem
             .Setup(service => service.CreateEmptyFile(path))
-            .Throws(new IOException("File exists."));
+            .Throws(new IOException("File exists.", unchecked((int)0x80070050)));
         fileSystem.Setup(service => service.FileExists(path)).Returns(true);
         var allocator = new CaptureFileAllocator(fileSystem.Object);
 

@@ -1,3 +1,5 @@
+using CaptureTool.Infrastructure.Storage;
+using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.Media;
 using System.Runtime.InteropServices;
 using Windows.Media.Editing;
@@ -6,7 +8,7 @@ using Windows.Storage;
 
 namespace CaptureTool.Infrastructure.Windows.Media;
 
-public sealed class WindowsVideoFileTrimmer : IVideoFileTrimmer
+public sealed class WindowsVideoFileTrimmer(IScratchArtifactStore scratch, IOutputFileWriter writer) : IVideoFileTrimmer
 {
     public async Task TrimAsync(
         string sourcePath,
@@ -33,27 +35,15 @@ public sealed class WindowsVideoFileTrimmer : IVideoFileTrimmer
         var composition = new MediaComposition();
         composition.Clips.Add(clip);
 
-        string renderDestinationPath = GetRenderDestinationPath(sourcePath, destinationPath);
-        EnsureOutputFileExists(renderDestinationPath);
-        StorageFile destinationFile = await StorageFile.GetFileFromPathAsync(renderDestinationPath);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        TranscodeFailureReason result = await RenderWithFallbackAsync(
-            composition,
-            destinationFile,
-            renderDestinationPath,
-            cancellationToken);
-
-        if (result != TranscodeFailureReason.None)
+        await new StagedFileWriter(scratch, writer).WriteAsync(destinationPath, async (renderPath, token) =>
         {
-            throw new InvalidOperationException($"Failed to trim video. Transcode failure: {result}.");
-        }
-
-        if (!string.Equals(renderDestinationPath, destinationPath, StringComparison.OrdinalIgnoreCase))
-        {
-            File.Copy(renderDestinationPath, destinationPath, true);
-            File.Delete(renderDestinationPath);
-        }
+            // The fallback may reset its own scratch file, never the user's destination.
+            EnsureOutputFileExists(renderPath);
+            StorageFile destinationFile = await StorageFile.GetFileFromPathAsync(renderPath);
+            TranscodeFailureReason result = await RenderWithFallbackAsync(composition, destinationFile, renderPath, token);
+            if (result != TranscodeFailureReason.None)
+                throw new InvalidOperationException($"Failed to trim video. Transcode failure: {result}.");
+        }, cancellationToken);
     }
 
     private static async Task<TranscodeFailureReason> RenderWithFallbackAsync(
@@ -86,18 +76,6 @@ public sealed class WindowsVideoFileTrimmer : IVideoFileTrimmer
         }
 
         EnsureOutputFileExists(destinationPath);
-    }
-
-    private static string GetRenderDestinationPath(string sourcePath, string destinationPath)
-    {
-        if (!string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(destinationPath), StringComparison.OrdinalIgnoreCase))
-        {
-            return destinationPath;
-        }
-
-        string directoryPath = Path.GetDirectoryName(destinationPath) ?? Path.GetTempPath();
-        string fileName = $"{Path.GetFileNameWithoutExtension(destinationPath)}-{Guid.NewGuid():N}.mp4";
-        return Path.Combine(directoryPath, fileName);
     }
 
     private static TimeSpan Max(TimeSpan left, TimeSpan right)

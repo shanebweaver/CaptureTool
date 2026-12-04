@@ -2084,4 +2084,19 @@ SOFTWARE.
   <data name="HomePage_ClearHistoryExplanation.Text" xml:space="preserve">
     <value>Tous les fichiers récemment capturés ou ouverts seront retirés de l’historique, y compris ceux masqués par les filtres. Les fichiers eux-mêmes ne seront pas supprimés.</value>
   </data>
+  <data name="OutputFailure_AutoSave" xml:space="preserve">
+    <value>L’enregistrement automatique dans le dossier choisi a échoué. Votre capture reste disponible dans l’application. Enregistrez-la dans un autre dossier ou modifiez le dossier d’enregistrement automatique dans les paramètres.</value>
+  </data>
+  <data name="OutputFailure_AutoCopy" xml:space="preserve">
+    <value>La capture n’a pas pu être copiée dans le presse-papiers. Ouvrez-la dans l’éditeur et réessayez de la copier.</value>
+  </data>
+  <data name="OutputFailure_Save" xml:space="preserve">
+    <value>L’enregistrement n’a pas pu être terminé. Vos modifications sont toujours disponibles. Réessayez ou enregistrez dans un autre dossier.</value>
+  </data>
+  <data name="OutputFailure_Copy" xml:space="preserve">
+    <value>Le presse-papiers n’a pas pu être mis à jour. Gardez l’application ouverte et réessayez de copier.</value>
+  </data>
+  <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
+    <value>Le contenu a été copié, mais Windows n’a pas pu le conserver dans le presse-papiers après la fermeture de l’application. Gardez l’application ouverte pour coller ou copiez à nouveau.</value>
+  </data>
 </root>

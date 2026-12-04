@@ -1,5 +1,6 @@
 ﻿using CaptureTool.Application.Abstractions.Localization;
 using CaptureTool.Application.Abstractions.Themes;
+using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Presentation.Factories;
 using CaptureTool.Presentation.Features.About;
@@ -30,6 +31,7 @@ public static class PresentationServiceCollectionExtensions
     {
         services.AddSingleton<IAudioWaveformHistory, AudioWaveformHistory>();
         services.AddSingleton<IAppNotificationService, AppNotificationService>();
+        services.AddSingleton<IOutputFailureNotifier, OutputFailureNotifier>();
         services.AddSingleton<CaptureMemoryViewModel>();
 
         // ViewModels

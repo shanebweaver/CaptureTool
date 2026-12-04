@@ -2084,4 +2084,19 @@ SOFTWARE.
   <data name="HomePage_ClearHistoryExplanation.Text" xml:space="preserve">
     <value>Esto quita del historial todos los archivos capturados o abiertos recientemente, incluidos los ocultos por los filtros. Los archivos no se eliminarán.</value>
   </data>
+  <data name="OutputFailure_AutoSave" xml:space="preserve">
+    <value>No se pudo guardar automáticamente en la carpeta elegida. La captura sigue disponible en la aplicación. Guárdela en otra carpeta o cambie la carpeta de guardado automático en Configuración.</value>
+  </data>
+  <data name="OutputFailure_AutoCopy" xml:space="preserve">
+    <value>No se pudo copiar la captura al portapapeles. Ábrala en el editor e intente copiarla de nuevo.</value>
+  </data>
+  <data name="OutputFailure_Save" xml:space="preserve">
+    <value>No se pudo completar el guardado. Sus cambios siguen disponibles. Inténtelo de nuevo o guarde en otra carpeta.</value>
+  </data>
+  <data name="OutputFailure_Copy" xml:space="preserve">
+    <value>No se pudo actualizar el portapapeles. Mantenga la aplicación abierta e intente copiar de nuevo.</value>
+  </data>
+  <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
+    <value>Se copió el contenido, pero Windows no pudo conservarlo en el portapapeles para después de cerrar la aplicación. Mantenga la aplicación abierta para pegar o vuelva a copiar.</value>
+  </data>
 </root>

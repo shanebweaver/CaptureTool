@@ -2084,4 +2084,19 @@ SOFTWARE.
   <data name="HomePage_ClearHistoryExplanation.Text" xml:space="preserve">
     <value>这会从历史记录中移除所有最近捕获或打开的文件，包括被筛选条件隐藏的文件。文件本身不会被删除。</value>
   </data>
+  <data name="OutputFailure_AutoSave" xml:space="preserve">
+    <value>无法自动保存到所选文件夹。截图或录制内容仍可在应用中访问。请保存到其他文件夹，或在设置中更改自动保存文件夹。</value>
+  </data>
+  <data name="OutputFailure_AutoCopy" xml:space="preserve">
+    <value>无法将截图或录制内容复制到剪贴板。请在编辑器中打开，然后重试复制。</value>
+  </data>
+  <data name="OutputFailure_Save" xml:space="preserve">
+    <value>无法完成保存。您的编辑仍然保留。请重试或保存到其他文件夹。</value>
+  </data>
+  <data name="OutputFailure_Copy" xml:space="preserve">
+    <value>无法更新剪贴板。请保持应用打开，然后重试复制。</value>
+  </data>
+  <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
+    <value>已复制，但 Windows 无法在应用关闭后保留剪贴板内容。请保持应用打开以粘贴，或重试复制。</value>
+  </data>
 </root>

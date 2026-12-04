@@ -7,6 +7,29 @@ namespace CaptureTool.Infrastructure.Tests.Telemetry;
 public sealed class PartnerCenterTelemetryEventNameFormatterTests
 {
     [TestMethod]
+    public void OutputDiagnosticsRetainCategoriesWithoutChangingExistingCounters()
+    {
+        var properties = new Dictionary<string, object?>
+        {
+            [TelemetryProperties.MediaType] = "image",
+            [TelemetryProperties.Operation] = "auto_save",
+            [TelemetryProperties.Outcome] = TelemetryOutcomes.Failed,
+            [TelemetryProperties.FailureStage] = TelemetryFailureStages.Write,
+            [TelemetryProperties.FailureReason] = TelemetryFailureReasons.DiskFull,
+            ["exception"] = @"C:\private\capture.png",
+            ["hresult"] = "0x80070070"
+        };
+        Assert.AreEqual("ct1_output_completed_image_auto_save_failed",
+            PartnerCenterTelemetryEventNameFormatter.Format(TelemetryEvents.OutputCompleted, properties));
+        Assert.AreEqual("ct1_output_diagnostic_image_auto_save_write_disk_full",
+            PartnerCenterTelemetryEventNameFormatter.Format(TelemetryEvents.OutputDiagnostic, properties));
+        properties[TelemetryProperties.FailureStage] = @"C:\private";
+        properties[TelemetryProperties.FailureReason] = "unreviewed exception message";
+        Assert.AreEqual("ct1_output_diagnostic_image_auto_save",
+            PartnerCenterTelemetryEventNameFormatter.Format(TelemetryEvents.OutputDiagnostic, properties));
+    }
+
+    [TestMethod]
     public void Format_WithoutProperties_ShouldUseSchemaPrefixAndEventName()
     {
         string result = PartnerCenterTelemetryEventNameFormatter.Format(
