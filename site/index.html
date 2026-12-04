@@ -1,21 +1,147 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="auto">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Capture Tool, a screenshot utility for Windows by Shane Weaver.">
-    <title>Capture Tool</title>
+    <meta name="color-scheme" content="light dark">
+    <title>Capture Tool — Screenshots, made simple.</title>
+    <meta name="description" content="Capture, crop, and share screenshots on Windows. Get Capture Tool from the Microsoft Store. Built by Shane Weaver.">
+    <link rel="canonical" href="https://www.shanebweaver.com/CaptureTool/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Capture Tool — Screenshots, made simple.">
+    <meta property="og:description" content="Capture, crop, and share screenshots on Windows. A Windows app by Shane Weaver.">
+    <meta property="og:url" content="https://www.shanebweaver.com/CaptureTool/">
+    <meta property="og:image" content="https://www.shanebweaver.com/CaptureTool/assets/capture-crop.png">
+    <meta property="og:image:alt" content="The Capture Tool screenshot editor in crop mode.">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="./assets/capture-tool.png" type="image/png">
+    <script src="./theme.js"></script>
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./app.js"></script>
   </head>
   <body>
-    <main>
-      <p>Capture Tool</p>
-      <capture-tool-greeting>
-        <h1>Hello, world!</h1>
-        <p>The Capture Tool website is on its way.</p>
-      </capture-tool-greeting>
-      <p><a href="https://www.shanebweaver.com/">Shane Weaver</a></p>
-    </main>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="page-shell">
+      <header class="site-header">
+        <div class="site-identity">
+          <a class="wordmark" href="https://www.shanebweaver.com/">Shane Weaver</a>
+          <span class="identity-divider" aria-hidden="true">/</span>
+          <span class="project-name">Capture Tool</span>
+        </div>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="#how-it-works">How it works</a>
+          <a href="https://github.com/shanebweaver/CaptureTool">GitHub</a>
+        </nav>
+        <theme-switcher hidden>
+          <fieldset class="theme-control">
+            <legend class="visually-hidden">Color theme</legend>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="auto" checked>
+              <span class="theme-label">Auto</span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="light">
+              <span class="theme-label">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+                <span>Light</span>
+              </span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="dark">
+              <span class="theme-label">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 13.4A8.6 8.6 0 0 1 10.6 3.5a8.6 8.6 0 1 0 9.9 9.9Z"/></svg>
+                <span>Dark</span>
+              </span>
+            </label>
+          </fieldset>
+        </theme-switcher>
+      </header>
+
+      <screenshot-viewer>
+        <main id="main">
+          <section class="hero" aria-labelledby="hero-heading">
+            <div class="hero-copy">
+              <div class="app-identity">
+                <img src="./assets/capture-tool.png" width="256" height="256" alt="" class="app-icon">
+                <p>Capture Tool <span>A Windows app by Shane Weaver</span></p>
+              </div>
+              <h1 id="hero-heading">Screenshots,<br>made simple.</h1>
+              <p class="intro">Capture the moment. Keep the part that matters. Share it with a quick crop and a copy.</p>
+              <div class="hero-actions">
+                <a class="button button-primary" href="https://apps.microsoft.com/detail/9n7w6j13c4w0">Get it from Microsoft Store</a>
+                <a class="text-link" href="https://github.com/shanebweaver/CaptureTool">View on GitHub</a>
+              </div>
+              <p class="platform-note">Made for Windows desktop.</p>
+            </div>
+            <figure class="hero-preview">
+              <a class="screenshot-link preview-frame" href="./assets/capture-crop.png" data-screenshot data-caption="Keep just the part that matters." aria-label="Enlarge the Capture Tool crop editor screenshot">
+                <img src="./assets/capture-crop.png" width="739" height="576" alt="Capture Tool's crop editor with a selection highlighted in an image." fetchpriority="high">
+              </a>
+              <figcaption>Keep just the part that matters. <span>Click to explore.</span></figcaption>
+            </figure>
+          </section>
+
+          <section class="section walkthrough" id="how-it-works" aria-labelledby="walkthrough-heading">
+            <div class="section-intro">
+              <p class="eyebrow">A few simple steps</p>
+              <h2 id="walkthrough-heading">Capture. Refine. Share.</h2>
+              <p>From something on your screen to something you can use.</p>
+            </div>
+            <div class="steps">
+              <article class="step">
+                <a class="screenshot-link step-preview" href="./assets/capture-home.png" data-screenshot data-caption="Start with a new screenshot." aria-label="Enlarge the Capture Tool home screen screenshot">
+                  <img src="./assets/capture-home.png" width="738" height="568" alt="Capture Tool home screen with an option to start a screenshot." loading="lazy" decoding="async">
+                </a>
+                <h3>Capture what you need.</h3>
+                <p>Start a screenshot and select the area of your screen you want to keep.</p>
+              </article>
+              <article class="step">
+                <a class="screenshot-link step-preview" href="./assets/capture-crop.png" data-screenshot data-caption="Crop your screenshot down to the details." aria-label="Enlarge the screenshot cropping example">
+                  <img src="./assets/capture-crop.png" width="739" height="576" alt="A crop selection isolates a small detail from a larger image." loading="lazy" decoding="async">
+                </a>
+                <h3>Get the details right.</h3>
+                <p>Crop out distractions. Rotate, mirror, or flip your image to get it just right.</p>
+              </article>
+              <article class="step">
+                <a class="screenshot-link step-preview" href="./assets/capture-edit.png" data-screenshot data-caption="An edited image, ready for its next stop." aria-label="Enlarge the edited screenshot example">
+                  <img src="./assets/capture-edit.png" width="745" height="581" alt="The edited image after cropping, rotating, and mirroring." loading="lazy" decoding="async">
+                </a>
+                <h3>Put it to work.</h3>
+                <p>Save your image or copy it into a message, a document, or wherever it needs to go.</p>
+              </article>
+            </div>
+          </section>
+
+          <section class="section engineering" aria-labelledby="engineering-heading">
+            <div>
+              <p class="eyebrow">Behind the app</p>
+              <h2 id="engineering-heading">Built for Windows.<br>Built by Shane.</h2>
+              <p class="project-tech" aria-label="Built with C sharp, WinUI, and dot NET">C# <span aria-hidden="true">·</span> WinUI <span aria-hidden="true">·</span> .NET</p>
+            </div>
+            <div class="engineering-copy">
+              <p>Capture Tool is a personal project by <a class="text-link" href="https://www.shanebweaver.com/">Shane Weaver</a>, built with the same focus on thoughtful architecture and accessible experiences as the rest of my Windows work.</p>
+              <p>Curious about the engineering? Explore the application on GitHub, or take a look at <a class="text-link" href="https://github.com/shanebweaver/CaptureKit">CaptureKit</a>, the .NET library behind its screen capture.</p>
+              <a class="text-link" href="https://github.com/shanebweaver/CaptureTool">Explore the source</a>
+            </div>
+          </section>
+
+          <section class="section download" aria-labelledby="download-heading">
+            <div>
+              <h2 id="download-heading">Your next screenshot starts here.</h2>
+              <p>Get Capture Tool for Windows from the Microsoft Store.</p>
+            </div>
+            <a class="button button-primary" href="https://apps.microsoft.com/detail/9n7w6j13c4w0">Get Capture Tool</a>
+          </section>
+        </main>
+      </screenshot-viewer>
+
+      <footer class="site-footer">
+        <a class="footer-credit" href="https://www.shanebweaver.com/">A project by Shane Weaver</a>
+        <nav aria-label="Footer navigation">
+          <a class="text-link" href="https://apps.microsoft.com/detail/9n7w6j13c4w0">Microsoft Store</a>
+          <a class="text-link" href="https://github.com/shanebweaver/CaptureTool/issues">Report an issue</a>
+        </nav>
+      </footer>
+    </div>
   </body>
 </html>
