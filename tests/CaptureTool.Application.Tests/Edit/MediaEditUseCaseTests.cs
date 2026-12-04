@@ -39,7 +39,8 @@ public sealed class MediaEditUseCaseTests
         var picker = new Mock<IFilePickerService>();
         if (video)
         {
-            var useCase = new SaveVideoFileUseCase(picker.Object, Mock.Of<IVideoFileTrimmer>(), TestFileSystem.Instance, TestUseCaseExecutor.Instance, names.Object);
+            picker.Setup(x => x.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos, "Plan_ résumé")).ReturnsAsync(new FileReference(source));
+            var useCase = new SaveVideoFileUseCase(picker.Object, Mock.Of<IVideoFileTrimmer>(), TestFileSystem.Instance, TestUseCaseExecutor.Instance, CreateFileWriter(), names.Object);
             await useCase.ExecuteAsync(new(source, SourcePath: original), TestContext.CancellationToken);
             picker.Verify(service => service.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos, "Plan_ résumé"), Times.Once);
         }
@@ -207,7 +208,7 @@ public sealed class MediaEditUseCaseTests
         picker
             .Setup(service => service.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos))
             .ReturnsAsync(new FileReference(destinationPath));
-        var useCase = new SaveVideoFileUseCase(picker.Object, trimmer.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        var useCase = new SaveVideoFileUseCase(picker.Object, trimmer.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance, CreateFileWriter());
         var request = new SaveVideoFileRequest(videoPath, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4));
 
         SaveVideoFileResponse response = (await useCase.ExecuteAsync(request, TestContext.CancellationToken)).Value!;
@@ -226,13 +227,26 @@ public sealed class MediaEditUseCaseTests
         picker
             .Setup(service => service.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos))
             .ReturnsAsync(new FileReference(destinationPath));
-        var useCase = new SaveVideoFileUseCase(picker.Object, trimmer.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        var useCase = new SaveVideoFileUseCase(picker.Object, trimmer.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance, CreateFileWriter());
 
         SaveVideoFileResponse response = (await useCase.ExecuteAsync(new SaveVideoFileRequest(videoPath), TestContext.CancellationToken)).Value!;
 
         Assert.IsTrue(response.Saved);
         Assert.AreEqual("video", await File.ReadAllTextAsync(destinationPath, TestContext.CancellationToken));
         trimmer.Verify(service => service.TrimAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private static IOutputFileWriter CreateFileWriter()
+    {
+        var writer = new Mock<IOutputFileWriter>();
+        writer.Setup(value => value.WriteAsync(It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .Returns(async (string path, Stream stream, CancellationToken token) =>
+            {
+                using var destination = File.Create(path);
+                await stream.CopyToAsync(destination, token);
+                return path;
+            });
+        return writer.Object;
     }
 
     private static async Task<string> CreateTempFileAsync(string fileName, string contents)

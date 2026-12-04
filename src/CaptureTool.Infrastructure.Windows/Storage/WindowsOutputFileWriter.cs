@@ -1,16 +1,30 @@
+using CaptureTool.Application.Abstractions.Outputs;
+using CaptureTool.Application.Abstractions.Storage;
+using CaptureTool.Application.Abstractions.Telemetry;
 using Windows.Storage;
 using Windows.Storage.Provider;
 using Windows.Storage.Streams;
 
-namespace CaptureTool.Infrastructure.Edit.Windows;
+namespace CaptureTool.Infrastructure.Windows.Storage;
 
-internal static class AtomicImageFileWriter
+public sealed class WindowsOutputFileWriter : IOutputFileWriter
 {
-    public static async Task WriteAsync(string filePath, Func<IRandomAccessStream, Task> writeAsync)
+    public Task<string> WriteAsync(string destinationPath, Stream contents, CancellationToken cancellationToken = default) =>
+        WriteTransactionAsync(destinationPath, async stream =>
+        {
+            if (contents.CanSeek) contents.Position = 0;
+            Stream destination = stream.AsStreamForWrite();
+            await contents.CopyToAsync(destination, cancellationToken);
+            await destination.FlushAsync(cancellationToken);
+        }, cancellationToken);
+
+    internal static async Task<string> WriteTransactionAsync(string filePath, Func<IRandomAccessStream, Task> writeAsync,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(writeAsync);
 
+        cancellationToken.ThrowIfCancellationRequested();
         string destinationPath = Path.GetFullPath(filePath);
         StorageFile file;
         bool createdFile = false;
@@ -21,7 +35,7 @@ internal static class AtomicImageFileWriter
         catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             string directoryPath = Path.GetDirectoryName(destinationPath)
-                ?? throw new InvalidOperationException("The image destination does not have a parent directory.");
+                ?? throw new InvalidOperationException("The output destination does not have a parent directory.");
             Directory.CreateDirectory(directoryPath);
             StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(directoryPath);
             file = await folder.CreateFileAsync(Path.GetFileName(destinationPath), CreationCollisionOption.FailIfExists);
@@ -49,9 +63,10 @@ internal static class AtomicImageFileWriter
                 await writeAsync(stream);
                 if (!await stream.FlushAsync())
                 {
-                    throw new IOException($"Failed to flush image '{destinationPath}'.");
+                    throw new IOException($"Failed to flush output '{destinationPath}'.");
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 await transaction.CommitAsync();
                 committed = true;
             }
@@ -75,6 +90,7 @@ internal static class AtomicImageFileWriter
             {
                 await CompleteUpdatesAsync(file);
             }
+            return file.Path;
         }
         finally
         {
@@ -97,14 +113,19 @@ internal static class AtomicImageFileWriter
         try
         {
             FileUpdateStatus status = await CachedFileManager.CompleteUpdatesAsync(file);
-            if (status != FileUpdateStatus.Complete)
-            {
-                throw new IOException($"Failed to complete updates for image '{file.Path}': {status}.");
-            }
+            ValidateUpdateStatus(status);
         }
-        catch (System.Runtime.InteropServices.COMException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            throw new IOException($"Failed to complete updates for image '{file.Path}' (0x{exception.HResult:X8}).", exception);
+            throw OutputOperationException.Wrap(exception, TelemetryFailureStages.ProviderComplete);
         }
+    }
+    internal static void ValidateUpdateStatus(FileUpdateStatus status)
+    {
+        if (status is FileUpdateStatus.Complete or FileUpdateStatus.CompleteAndRenamed) return;
+        string reason = status == FileUpdateStatus.UserInputNeeded
+            ? TelemetryFailureReasons.ProviderInputNeeded
+            : TelemetryFailureReasons.ProviderUnavailable;
+        throw new OutputOperationException(new(TelemetryFailureStages.ProviderComplete, reason));
     }
 }

@@ -1,4 +1,4 @@
-using CaptureTool.Application.Abstractions.Telemetry;
+﻿using CaptureTool.Application.Abstractions.Telemetry;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -24,7 +24,16 @@ public static class PartnerCenterTelemetryEventNameFormatter
             [TelemetryProperties.FailureStage] = new(StringComparer.Ordinal)
             {
                 TelemetryFailureStages.FirstFrame,
-                TelemetryFailureStages.RecorderStart
+                TelemetryFailureStages.RecorderStart,
+                TelemetryFailureStages.Prepare,
+                TelemetryFailureStages.PickDestination,
+                TelemetryFailureStages.Render,
+                TelemetryFailureStages.Write,
+                TelemetryFailureStages.ProviderComplete,
+                TelemetryFailureStages.ClipboardPrepare,
+                TelemetryFailureStages.ClipboardPublish,
+                TelemetryFailureStages.ClipboardFlush,
+                TelemetryFailureStages.Metadata
             },
             [TelemetryProperties.FailureReason] = new(StringComparer.Ordinal)
             {
@@ -38,13 +47,24 @@ public static class PartnerCenterTelemetryEventNameFormatter
                 TelemetryFailureReasons.PlatformUnsupported,
                 TelemetryFailureReasons.ResourceExhausted,
                 TelemetryFailureReasons.StartTimeout,
-                TelemetryFailureReasons.TargetUnavailable
+                TelemetryFailureReasons.TargetUnavailable,
+                TelemetryFailureReasons.Unknown,
+                TelemetryFailureReasons.DiskFull,
+                TelemetryFailureReasons.FileBusy,
+                TelemetryFailureReasons.FileMissing,
+                TelemetryFailureReasons.InvalidPath,
+                TelemetryFailureReasons.ClipboardBusy,
+                TelemetryFailureReasons.FocusUnavailable,
+                TelemetryFailureReasons.ProviderUnavailable,
+                TelemetryFailureReasons.ProviderInputNeeded
             }
         };
 
     private static readonly IReadOnlyDictionary<string, string[]> DimensionsByEvent =
         new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
+            [OverlayTelemetry.Failed] =
+                [TelemetryProperties.Surface, TelemetryProperties.FailureStage, TelemetryProperties.FailureReason],
             [TelemetryEvents.AppActivated] =
                 [TelemetryProperties.ActivationKind, TelemetryProperties.Source],
             [TelemetryEvents.AppShutdownRequested] =
@@ -74,6 +94,10 @@ public static class PartnerCenterTelemetryEventNameFormatter
                 [TelemetryProperties.Outcome],
             [TelemetryEvents.NavigationCompleted] =
                 [TelemetryProperties.ToRoute],
+            [TelemetryEvents.OutputDiagnostic] =
+                [TelemetryProperties.MediaType, TelemetryProperties.Operation, TelemetryProperties.FailureStage, TelemetryProperties.FailureReason],
+            [TelemetryEvents.UseCaseDiagnostic] =
+                [TelemetryProperties.Action, TelemetryProperties.FailureStage, TelemetryProperties.FailureReason],
             [TelemetryEvents.OutputCompleted] =
                 [TelemetryProperties.MediaType, TelemetryProperties.Operation, TelemetryProperties.Outcome],
             [TelemetryEvents.SettingsChanged] =
@@ -110,7 +134,9 @@ public static class PartnerCenterTelemetryEventNameFormatter
                 if (properties.TryGetValue(dimension, out object? value) && value is not null)
                 {
                     string formattedValue = FormatValue(value);
-                    if (IsAllowedDimensionValue(dimension, formattedValue))
+                    if (eventName == OverlayTelemetry.Failed
+                        ? OverlayTelemetry.IsAllowedDimension(dimension, formattedValue)
+                        : IsAllowedDimensionValue(dimension, formattedValue))
                     {
                         AppendSegment(builder, formattedValue);
                     }

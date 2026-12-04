@@ -12,6 +12,8 @@ internal sealed class TestFileSystem : IFileSystem
 
     public bool FileExists(string filePath) => File.Exists(filePath);
 
+    public Stream OpenRead(string filePath) => File.OpenRead(filePath);
+
     public bool DirectoryExists(string folderPath) => Directory.Exists(folderPath);
 
     public IEnumerable<string> EnumerateFiles(string folderPath, string searchPattern) =>

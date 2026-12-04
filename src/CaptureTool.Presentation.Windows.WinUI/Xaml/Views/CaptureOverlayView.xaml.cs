@@ -29,6 +29,7 @@ public sealed partial class CaptureOverlayView : CaptureOverlayViewBase
 
     internal event EventHandler<CaptureOverlaySurfaceMetrics>? SurfaceMetricsChanged;
     internal event EventHandler? SurfaceMetricsInvalidated;
+    internal event EventHandler<Exception>? InitializationFailed;
 
     public CaptureOverlayView(NewCaptureArgs captureArgs)
     {
@@ -52,6 +53,13 @@ public sealed partial class CaptureOverlayView : CaptureOverlayViewBase
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (_isLoaded || _unloaded) return;
+        try { LoadView(); }
+        catch (Exception exception) { InitializationFailed?.Invoke(this, exception); }
+    }
+
+    private void LoadView()
     {
         _unloaded = false;
         _captureDiscardConfirmationService.XamlRoot = RootPanel.XamlRoot;

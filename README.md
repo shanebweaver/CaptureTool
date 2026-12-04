@@ -58,3 +58,51 @@ Use relative asset URLs so the page works under that project path and in local
 preview. Use `/CaptureTool/` as the canonical spelling; alternate capitalization
 should not be assumed to work. A lowercase alias can be added separately through
 the personal site's routing.
+
+## Save and clipboard diagnostics
+
+Existing `ct1_output_completed_*` and `ct1_use_case_completed_*` event names remain
+unchanged. Additional `ct1_output_diagnostic_{media}_{operation}_{stage}_{reason}`
+and `ct1_use_case_diagnostic_{action}_{stage}_{reason}` events distinguish preparation,
+destination selection, rendering, writing, provider completion, clipboard publication,
+and clipboard persistence failures. Stages and reasons are allow-listed; paths,
+exception messages, and raw HRESULTs are kept out of product telemetry. Detailed
+exceptions remain in the opt-in local diagnostic log.
+
+Use the existing completion events to calculate failure rates. Diagnostic events
+provide context and must not be added to failure totals: a clipboard flush warning
+can accompany a successful copy, and a metadata warning can accompany a successful
+save. Picker dismissal and superseded clipboard requests count as cancellation.
+
+Clipboard publication waits briefly for activation and retries temporary contention
+on the UI thread. A newer copy supersedes older work. Failure notices preserve the
+capture and edits and explain how to retry or choose another destination. Manual
+image and video writes use storage-provider transactions; video trimming finishes
+in an owned scratch file before committing the destination.
+
+For release validation, exercise the installed NativeAOT package without a debugger:
+switch focus during capture, hold the clipboard from another process, use an
+unavailable or read-only destination, and save through a cloud provider. Compare
+failure rates by package version. Keep the `List<IStorageItem>` clipboard projection
+and its WinRT registration: substituting an array caused a historical NativeAOT
+marshalling regression during the 2.16.1 development window.
+
+## Overlay launch diagnostics
+
+Existing `ct1_use_case_completed_open_capture_overlay_failed` events remain unchanged.
+Additional `ct1_overlay_failed_{surface}_{stage}_{reason}` events identify selection,
+toolbar, or border failures during screen capture, native window creation, display
+affinity, XAML initialization, view loading, and activation. For example,
+`ct1_overlay_failed_toolbar_initialize_xaml_wrong_thread` identifies the surface,
+operation, and classified native error. Exception details and HRESULTs stay in the
+local diagnostic log; event dimensions use a fixed allow-list.
+
+`ct1_overlay_failed_selection_focus_acquire_foreground_unavailable` means the
+selection did not acquire foreground focus within two seconds. The selection stays
+open so the user can activate it. This diagnostic can accompany a successful launch;
+do not add diagnostic counts to completion-event failure totals. Compare these events
+by package version to distinguish focus acquisition from initialization failures.
+
+The desktop regression `VideoOverlay_RepeatedOpenBackAndClose_KeepsNavigationUsable`
+is enabled with `CAPTURETOOL_RUN_UI_TESTS=1`. It uses isolated app data and exercises
+three selection/toolbar/Back/Close cycles without starting a recording.

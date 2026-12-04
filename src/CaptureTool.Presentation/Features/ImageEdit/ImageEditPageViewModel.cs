@@ -2,6 +2,7 @@
 using CaptureTool.Application.Abstractions.Cancellation;
 using CaptureTool.Application.Abstractions.Capture.Assets;
 using CaptureTool.Application.Abstractions.Clipboard;
+using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Edit.Image;
 using CaptureTool.Application.Abstractions.Edit.Image.Description;
@@ -1065,10 +1066,17 @@ public sealed partial class ImageEditPageViewModel : AsyncLoadableViewModelBase<
             await _imageCanvasExporter.CopyImageToClipboardAsync([.. Drawables], options);
             TrackOutput("copy", TelemetryOutcomes.Succeeded);
         }
-        catch
+        catch (OperationCanceledException)
         {
+            TrackOutput("copy", TelemetryOutcomes.Canceled);
+        }
+        catch (Exception exception)
+        {
+            _logService.LogException(exception, "Failed to copy image edits.");
             TrackOutput("copy", TelemetryOutcomes.Failed);
-            throw;
+            OutputTelemetry.TrackFailure(_telemetryService, "image", "copy",
+                OutputFailure.FromException(exception, TelemetryFailureStages.Render));
+            _notificationService.ShowError(OutputFailureNotifier.GetMessage(_localizationService, OutputOperation.Copy));
         }
     }
 
@@ -1442,9 +1450,12 @@ public sealed partial class ImageEditPageViewModel : AsyncLoadableViewModelBase<
 
     public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
     {
+        string stage = TelemetryFailureStages.Prepare;
         try
         {
-            var name = _captureNames == null || DetailsSourcePath == null ? null : await _captureNames.GetNameAsync(DetailsSourcePath);
+            cancellationToken.ThrowIfCancellationRequested();
+            var name = _captureNames == null || DetailsSourcePath == null ? null : await _captureNames.GetNameAsync(DetailsSourcePath, cancellationToken);
+            stage = TelemetryFailureStages.PickDestination;
             FileReference? file = await _filePickerService.PickSaveFileAsync(FilePickerType.Image, UserFolder.Pictures, name?.SuggestedFileName());
 
             if (file is null)
@@ -1453,16 +1464,25 @@ public sealed partial class ImageEditPageViewModel : AsyncLoadableViewModelBase<
                 return false;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            stage = TelemetryFailureStages.Render;
             ImageCanvasRenderOptions options = GetImageCanvasRenderOptions();
             await _imageCanvasExporter.SaveImageAsync(file.FilePath, [.. Drawables], options);
             MarkChangesSaved();
             TrackOutput("save", TelemetryOutcomes.Succeeded);
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            TrackOutput("save", TelemetryOutcomes.Canceled);
+            return false;
+        }
         catch (Exception ex)
         {
             _logService.LogException(ex, "Failed to save image edits.");
             TrackOutput("save", TelemetryOutcomes.Failed);
+            OutputTelemetry.TrackFailure(_telemetryService, "image", "save", OutputFailure.FromException(ex, stage));
+            _notificationService.ShowError(OutputFailureNotifier.GetMessage(_localizationService, OutputOperation.Save));
             return false;
         }
     }
@@ -1491,9 +1511,15 @@ public sealed partial class ImageEditPageViewModel : AsyncLoadableViewModelBase<
                 : _originalImageFile.FilePath;
 
             cancellationToken.ThrowIfCancellationRequested();
-            await _imageCanvasExporter.SaveImageAsync(destinationPath, drawables, options);
+            string savedPath = await _imageCanvasExporter.SaveImageAsync(destinationPath, drawables, options);
 
-            if (!hasDistinctPersistentFile)
+            if (!string.IsNullOrWhiteSpace(savedPath) && !AreSamePath(savedPath, destinationPath))
+            {
+                // Storage providers may resolve a conflict by saving under a new name.
+                _originalImageFile.PersistentFilePath = savedPath;
+                RaisePropertyChanged(nameof(DetailsSourcePath));
+            }
+            else if (!hasDistinctPersistentFile)
             {
                 RebaseToSavedSource(options.CropRect.Size);
             }
@@ -1503,10 +1529,17 @@ public sealed partial class ImageEditPageViewModel : AsyncLoadableViewModelBase<
             TrackOutput("save", TelemetryOutcomes.Succeeded);
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            TrackOutput("save", TelemetryOutcomes.Canceled);
+            return false;
+        }
         catch (Exception ex)
         {
             _logService.LogException(ex, "Failed to save image edits to the source files.");
             TrackOutput("save", TelemetryOutcomes.Failed);
+            OutputTelemetry.TrackFailure(_telemetryService, "image", "save", OutputFailure.FromException(ex, TelemetryFailureStages.Write));
+            _notificationService.ShowError(OutputFailureNotifier.GetMessage(_localizationService, OutputOperation.Save));
             return false;
         }
     }

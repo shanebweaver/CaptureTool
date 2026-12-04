@@ -1,14 +1,16 @@
 using CaptureTool.Application.Abstractions.Capture;
+using CaptureTool.Application.Abstractions.Telemetry;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Infrastructure.Capture.Windows;
 using CaptureTool.Presentation.Features.SelectionOverlay;
+using CaptureTool.Presentation.Navigation;
 using CaptureTool.Presentation.Windows.WinUI.Utils;
 using Microsoft.UI.Xaml;
 using Windows.Win32;
 
 namespace CaptureTool.Presentation.Windows.WinUI.Xaml.Windows;
 
-internal sealed partial class SelectionOverlayHost : IDisposable
+internal sealed partial class SelectionOverlayHost : ISelectionOverlayHost
 {
 #if DEBUG
     private static readonly bool SingleMonitorNoWindowWatcher = false;
@@ -19,13 +21,16 @@ internal sealed partial class SelectionOverlayHost : IDisposable
     private readonly HashSet<nint> _windowHandles = [];
     private readonly SelectionOverlayHostLifetime _lifetime;
     private readonly IScreenCapture _screenCapture;
+    private readonly OverlayFailureReporter _failures;
+    private readonly SelectionOverlayFocusTracker _focus = new();
     private SelectionOverlayHostViewModel? _viewModel;
     private DispatcherTimer? _foregroundTimer;
     private SelectionOverlayWindow? _primaryWindow;
 
-    public SelectionOverlayHost(IScreenCapture screenCapture)
+    public SelectionOverlayHost(IScreenCapture screenCapture, OverlayFailureReporter failures)
     {
         _screenCapture = screenCapture;
+        _failures = failures;
         _lifetime = new SelectionOverlayHostLifetime(CloseCore);
     }
 
@@ -43,6 +48,18 @@ internal sealed partial class SelectionOverlayHost : IDisposable
 
     public void Initialize(CaptureOptions options)
     {
+        try { InitializeCore(options); }
+        catch (Exception exception)
+        {
+            Close();
+            throw OverlayFailureException.At(OverlaySurface.Selection, _initializationStage, exception);
+        }
+    }
+
+    private OverlayFailureStage _initializationStage = OverlayFailureStage.Initialize;
+
+    private void InitializeCore(CaptureOptions options)
+    {
         if (_viewModel != null)
         {
             return;
@@ -50,8 +67,12 @@ internal sealed partial class SelectionOverlayHost : IDisposable
         _viewModel = ViewModelLocator.GetViewModel<SelectionOverlayHostViewModel>();
         _viewModel.AllScreensCaptureRequested += OnAllScreensCaptureRequested;
 
+        _initializationStage = OverlayFailureStage.EnumerateWindows;
         var allWindows = WindowInfoHelper.GetAllWindows();
+        _initializationStage = OverlayFailureStage.CaptureScreens;
         var monitors = _screenCapture.CaptureAllMonitors();
+        if (monitors.Length == 0)
+            throw new InvalidOperationException("No displays could be captured for selection.");
 
         foreach (var monitor in monitors)
         {
@@ -74,6 +95,7 @@ internal sealed partial class SelectionOverlayHost : IDisposable
             }
 
             SelectionOverlayWindowOptions overlayOptions = new(monitor, monitorWindows, options);
+            _initializationStage = OverlayFailureStage.CreateWindow;
             SelectionOverlayWindow window = new(overlayOptions);
             _windows.Add(window);
 
@@ -138,9 +160,13 @@ internal sealed partial class SelectionOverlayHost : IDisposable
             }
         }
 
-        // Start foreground monitor after activation
+        // Observe actual ownership rather than assuming SetForegroundWindow succeeded.
+        _focus.Reset();
+        ObserveForegroundWindow();
         StartForegroundWindowWatcher();
     }
+
+    public void SuspendFocusMonitoring() => StopForegroundMonitor();
 
     public void Close()
     {
@@ -210,11 +236,25 @@ internal sealed partial class SelectionOverlayHost : IDisposable
 
     private void OnForegroundTimerTick(object? sender, object e)
     {
+        if (_lifetime.IsClosed || !ReferenceEquals(sender, _foregroundTimer)) return;
+        ObserveForegroundWindow();
+    }
+
+    private void ObserveForegroundWindow()
+    {
         var foregroundHwnd = PInvoke.GetForegroundWindow();
-        if (!_windowHandles.Contains(foregroundHwnd))
+        var change = _focus.Observe(_windowHandles.Contains(foregroundHwnd), foregroundHwnd.IsNull);
+        if (change == OverlayFocusChange.AcquisitionFailed)
         {
+            _failures.Report(new OverlayFailureException(OverlaySurface.Selection,
+                OverlayFailureStage.FocusAcquire, new InvalidOperationException("Selection did not acquire foreground focus."),
+                OverlayFailureReason.ForegroundUnavailable), OverlaySurface.Selection, OverlayFailureStage.FocusAcquire);
+        }
+        else if (change == OverlayFocusChange.Lost)
+        {
+            // Navigation owns teardown. A queued event may be superseded by a new host.
+            SuspendFocusMonitoring();
             LostFocus?.Invoke(this, EventArgs.Empty);
-            Close();
         }
     }
 

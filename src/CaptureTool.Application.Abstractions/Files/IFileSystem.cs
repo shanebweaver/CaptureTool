@@ -3,6 +3,7 @@ namespace CaptureTool.Application.Abstractions.Files;
 public interface IFileSystem
 {
     bool FileExists(string filePath);
+    Stream OpenRead(string filePath);
     bool DirectoryExists(string folderPath);
     IEnumerable<string> EnumerateFiles(string folderPath, string searchPattern);
     IEnumerable<string> EnumerateFileSystemEntries(string folderPath);

@@ -7,6 +7,20 @@ namespace CaptureTool.Presentation.Tests.Notifications;
 public sealed class AppNotificationServiceTests
 {
     [TestMethod]
+    public void RepeatedFailuresAreDeduplicatedUntilDismissed()
+    {
+        var service = new AppNotificationService();
+        service.ShowError("Auto-save failed");
+        service.ShowError("Auto-copy failed");
+        service.ShowError("Auto-save failed");
+        Assert.AreEqual(2, service.NotificationCount);
+        service.DismissCurrent();
+        service.DismissCurrent();
+        service.ShowError("Auto-save failed");
+        Assert.AreEqual(1, service.NotificationCount);
+    }
+
+    [TestMethod]
     public void ShowError_ShouldPushNewestErrorToTopOfStack()
     {
         var service = new AppNotificationService();

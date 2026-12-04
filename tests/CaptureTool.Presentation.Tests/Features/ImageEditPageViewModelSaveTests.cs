@@ -51,7 +51,7 @@ public sealed class ImageEditPageViewModelSaveTests
                 It.IsAny<IDrawable[]>(),
                 It.IsAny<ImageCanvasRenderOptions>()))
             .Callback<string, IDrawable[], ImageCanvasRenderOptions>((path, _, _) => savedPaths.Add(path))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync((string path, IDrawable[] _, ImageCanvasRenderOptions _) => path);
         var imageFile = new ImageFile("working.png", "original.png");
         ImageEditPageViewModel viewModel = await CreateLoadedViewModelAsync(imageFile, exporter.Object, picker.Object);
         viewModel.RotateCommand.Execute(null);
@@ -78,7 +78,7 @@ public sealed class ImageEditPageViewModelSaveTests
                 It.IsAny<IDrawable[]>(),
                 It.IsAny<ImageCanvasRenderOptions>()))
             .Callback<string, IDrawable[], ImageCanvasRenderOptions>((path, _, _) => savedPaths.Add(path))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync((string path, IDrawable[] _, ImageCanvasRenderOptions _) => path);
         picker
             .Setup(service => service.PickSaveFileAsync(FilePickerType.Image, UserFolder.Pictures))
             .ReturnsAsync(new FileReference("save-as.png"));
@@ -128,7 +128,7 @@ public sealed class ImageEditPageViewModelSaveTests
                 It.IsAny<string>(),
                 It.IsAny<IDrawable[]>(),
                 It.IsAny<ImageCanvasRenderOptions>()))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync((string path, IDrawable[] _, ImageCanvasRenderOptions _) => path);
         var imageFile = new ImageFile("working.png", "original.png");
         ImageEditPageViewModel viewModel = await CreateLoadedViewModelAsync(imageFile, exporter.Object);
         viewModel.RotateCommand.Execute(null);
@@ -161,7 +161,7 @@ public sealed class ImageEditPageViewModelSaveTests
                 It.IsAny<ImageCanvasRenderOptions>()))
             .Callback<string, IDrawable[], ImageCanvasRenderOptions>(
                 (path, drawables, options) => saves.Add((path, drawables.Length, options)))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync((string path, IDrawable[] _, ImageCanvasRenderOptions _) => path);
         var imageFile = new ImageFile("working.png");
         ImageEditPageViewModel viewModel = await CreateLoadedViewModelAsync(imageFile, exporter.Object);
         viewModel.RotateCommand.Execute(null);
@@ -199,10 +199,66 @@ public sealed class ImageEditPageViewModelSaveTests
         viewModel.Drawables.Should().HaveCount(2);
     }
 
+    [TestMethod]
+    public async Task FailedSaveKeepsEditsAndShowsRecoveryMessage()
+    {
+        var exporter = new Mock<IImageCanvasExporter>();
+        exporter.Setup(x => x.SaveImageAsync(It.IsAny<string>(), It.IsAny<IDrawable[]>(), It.IsAny<ImageCanvasRenderOptions>()))
+            .ThrowsAsync(new IOException("disk full"));
+        var notifications = new Mock<IAppNotificationService>();
+        using var vm = await CreateLoadedViewModelAsync(new("working.png", "original.png"), exporter.Object, notifications: notifications.Object);
+        vm.RotateCommand.Execute(null);
+        Assert.IsFalse(await vm.SaveToSourceAsync());
+        Assert.IsTrue(vm.HasUnsavedChanges);
+        notifications.Verify(x => x.ShowError(It.Is<string>(s => s.Contains("another folder"))), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task CanceledSaveDoesNotShowFailureOrClearEdits()
+    {
+        var notifications = new Mock<IAppNotificationService>();
+        using var vm = await CreateLoadedViewModelAsync(new("working.png", "original.png"), Mock.Of<IImageCanvasExporter>(), notifications: notifications.Object);
+        vm.RotateCommand.Execute(null);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        Assert.IsFalse(await vm.SaveToSourceAsync(cancellation.Token));
+        Assert.IsTrue(vm.HasUnsavedChanges);
+        notifications.Verify(x => x.ShowError(It.IsAny<string>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task ProviderRenameUpdatesTheDestinationForSubsequentSaves()
+    {
+        var exporter = new Mock<IImageCanvasExporter>();
+        exporter.Setup(x => x.SaveImageAsync(It.IsAny<string>(), It.IsAny<IDrawable[]>(), It.IsAny<ImageCanvasRenderOptions>()))
+            .ReturnsAsync("renamed.png");
+        var source = new ImageFile("working.png", "original.png");
+        using var vm = await CreateLoadedViewModelAsync(source, exporter.Object);
+        vm.RotateCommand.Execute(null);
+        Assert.IsTrue(await vm.SaveToSourceAsync());
+        Assert.AreEqual("renamed.png", source.PersistentFilePath);
+        Assert.IsFalse(vm.HasUnsavedChanges);
+        vm.RotateCommand.Execute(null);
+        Assert.IsTrue(await vm.SaveToSourceAsync());
+        exporter.Verify(x => x.SaveImageAsync("renamed.png", It.IsAny<IDrawable[]>(), It.IsAny<ImageCanvasRenderOptions>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task CopyFailureShowsRecoveryWithoutFaultingCommand()
+    {
+        var exporter = new Mock<IImageCanvasExporter>();
+        exporter.Setup(x => x.CopyImageToClipboardAsync(It.IsAny<IDrawable[]>(), It.IsAny<ImageCanvasRenderOptions>()))
+            .ThrowsAsync(new IOException("clipboard busy"));
+        var notifications = new Mock<IAppNotificationService>();
+        using var vm = await CreateLoadedViewModelAsync(new("working.png"), exporter.Object, notifications: notifications.Object);
+        await vm.CopyCommand.ExecuteAsync(null);
+        notifications.Verify(x => x.ShowError(It.Is<string>(s => s.Contains("Copy again"))), Times.Once);
+    }
+
     private static async Task<ImageEditPageViewModel> CreateLoadedViewModelAsync(
         ImageFile imageFile,
         IImageCanvasExporter exporter,
-        IFilePickerService? filePicker = null, ICaptureNamingService? names = null)
+        IFilePickerService? filePicker = null, ICaptureNamingService? names = null, IAppNotificationService? notifications = null)
     {
         var cancellationService = new Mock<ICancellationService>();
         cancellationService
@@ -212,7 +268,7 @@ public sealed class ImageEditPageViewModelSaveTests
         imageMetadata
             .Setup(service => service.GetImageFileSize(imageFile))
             .Returns(new Size(100, 50));
-        IAppNotificationService notifications = Mock.Of<IAppNotificationService>();
+        notifications ??= Mock.Of<IAppNotificationService>();
 
         var viewModel = new ImageEditPageViewModel(
             Mock.Of<ILocalizationService>(),

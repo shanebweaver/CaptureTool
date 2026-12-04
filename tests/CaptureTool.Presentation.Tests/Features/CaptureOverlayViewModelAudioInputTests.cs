@@ -13,6 +13,7 @@ using CaptureTool.Application.Abstractions.Capture.Video.StopVideoCapture;
 using CaptureTool.Application.Abstractions.Capture.Video.ToggleVideoCaptureDesktopAudio;
 using CaptureTool.Application.Abstractions.Capture.Video.ToggleVideoCapturePauseResume;
 using CaptureTool.Application.Abstractions.Localization;
+using CaptureTool.Application.Abstractions.Navigation;
 using CaptureTool.Application.Abstractions.TaskEnvironment;
 using CaptureTool.Application.Abstractions.Themes;
 using CaptureTool.Application.Abstractions.UseCases;
@@ -499,7 +500,10 @@ public sealed partial class CaptureOverlayViewModelAudioInputTests
         IReadOnlyList<AudioInputSource> sources,
         TimeSpan? recordingStartTimeout = null,
         IMicrophoneAccessService? microphoneAccess = null,
-        IMicrophoneAccessPrompt? microphonePrompt = null)
+        IMicrophoneAccessPrompt? microphonePrompt = null,
+        INavigationService? navigationService = null,
+        ICloseCaptureOverlayUseCase? closeOverlay = null,
+        IGoBackFromCaptureOverlayUseCase? goBack = null)
     {
         Mock<IGetAudioInputSourcesUseCase> getAudioInputSources = new();
         getAudioInputSources
@@ -619,8 +623,8 @@ public sealed partial class CaptureOverlayViewModelAudioInputTests
             });
 
         CaptureOverlayViewModel viewModel = new(
-            Mock.Of<ICloseCaptureOverlayUseCase>(),
-            Mock.Of<IGoBackFromCaptureOverlayUseCase>(),
+            closeOverlay ?? Mock.Of<ICloseCaptureOverlayUseCase>(),
+            goBack ?? Mock.Of<IGoBackFromCaptureOverlayUseCase>(),
             startVideoCapture.Object,
             cancelVideoCapture.Object,
             stopVideoCapture.Object,
@@ -636,7 +640,7 @@ public sealed partial class CaptureOverlayViewModelAudioInputTests
             videoCaptureState.Object,
             taskEnvironment.Object,
             localizationService.Object,
-            recordingStartTimeout, microphoneAccess, microphonePrompt);
+            recordingStartTimeout, microphoneAccess, microphonePrompt, navigationService);
 
         return new TestContext(
             viewModel,

@@ -16,6 +16,7 @@ using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
 using CaptureTool.Presentation.Features.Media;
 using CaptureTool.Presentation.Notifications;
+using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Presentation.ViewModels;
 using CommunityToolkit.Mvvm.Input;
 
@@ -466,6 +467,12 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
             cancellationToken);
         bool saved = response?.Value?.Saved == true;
         TrackOutput("save", response?.Result ?? UseCaseResult.Failed, saved);
+        if (!saved && response?.Result != UseCaseResult.Cancelled)
+        {
+            _notificationService.ShowError(OutputFailureNotifier.GetMessage(_localizationService, OutputOperation.Save));
+            OutputTelemetry.TrackFailure(_telemetryService, "video", "save", response?.OutputFailure ??
+                new OutputFailure(TelemetryFailureStages.Write, TelemetryFailureReasons.Unknown));
+        }
         if (saved)
         {
             if (IsTrimmed)
@@ -500,6 +507,12 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
             "copy",
             response?.Result ?? UseCaseResult.Failed,
             response?.Value?.Copied == true);
+        if (response?.Value?.Copied != true && response?.Result != UseCaseResult.Cancelled)
+        {
+            _notificationService.ShowError(OutputFailureNotifier.GetMessage(_localizationService, OutputOperation.Copy));
+            OutputTelemetry.TrackFailure(_telemetryService, "video", "copy", response?.OutputFailure ??
+                new OutputFailure(TelemetryFailureStages.ClipboardPrepare, TelemetryFailureReasons.Unknown));
+        }
     }
 
     private async Task OpenVideosFolderAsync()

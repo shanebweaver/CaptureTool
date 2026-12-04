@@ -8,6 +8,7 @@ using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
 using CaptureTool.Domain.FileSystem;
 using CaptureTool.Presentation.Features.VideoEdit;
+using CaptureTool.Presentation.Notifications;
 using Moq;
 
 namespace CaptureTool.Presentation.Tests.Features;
@@ -272,19 +273,58 @@ public class VideoEditPageViewModelTrimTests
         Assert.IsFalse(viewModel.HasUnsavedChanges);
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task UnsuccessfulSaveKeepsEditsAndOnlyNotifiesForFailure(bool canceled)
+    {
+        var save = new Mock<ISaveVideoFileUseCase>();
+        save.Setup(x => x.ExecuteAsync(It.IsAny<SaveVideoFileRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(canceled ? UseCaseResponse<SaveVideoFileResponse>.Cancelled() : UseCaseResponse<SaveVideoFileResponse>.Failure());
+        var notifications = new AppNotificationService();
+        var viewModel = CreateViewModel(saveAction: save.Object, notifications: notifications);
+        viewModel.Load(new VideoFile("test.mp4"));
+        viewModel.SetVideoDuration(TimeSpan.FromSeconds(10));
+        viewModel.UpdateTrimStart(2);
+
+        Assert.IsFalse(await viewModel.SaveAsync(TestContext.CancellationToken));
+        Assert.IsTrue(viewModel.HasUnsavedChanges);
+        Assert.AreEqual(!canceled, notifications.HasNotification);
+    }
+
+    [TestMethod]
+    public async Task FailedCopyOffersRetryWithoutDiscardingTrimEdits()
+    {
+        var copy = new Mock<ICopyVideoFileUseCase>();
+        copy.Setup(x => x.ExecuteAsync(It.IsAny<CopyVideoFileRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UseCaseResponse<CopyVideoFileResponse>.Failure());
+        var notifications = new AppNotificationService();
+        var viewModel = CreateViewModel(copyAction: copy.Object, notifications: notifications);
+        viewModel.Load(new VideoFile("test.mp4"));
+        viewModel.SetVideoDuration(TimeSpan.FromSeconds(10));
+        viewModel.UpdateTrimStart(2);
+
+        await viewModel.CopyCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(viewModel.HasUnsavedChanges);
+        Assert.IsTrue(notifications.HasNotification);
+    }
+
     private static VideoEditPageViewModel CreateViewModel(
         ISaveVideoFileUseCase? saveAction = null,
         ICopyVideoFileUseCase? copyAction = null,
         IOpenExternalEditorUseCase? openExternalEditorAction = null,
         IOpenVideosFolderUseCase? openVideosFolderAction = null,
-        ILogService? logService = null)
+        ILogService? logService = null,
+        IAppNotificationService? notifications = null)
     {
         return new(
             saveAction ?? CreateSaveUseCase(),
             copyAction ?? CreateCopyUseCase(),
             openExternalEditorAction ?? Mock.Of<IOpenExternalEditorUseCase>(),
             openVideosFolderAction ?? Mock.Of<IOpenVideosFolderUseCase>(),
-            logService ?? Mock.Of<ILogService>());
+            logService ?? Mock.Of<ILogService>(),
+            notificationService: notifications);
     }
 
     private static ISaveVideoFileUseCase CreateSaveUseCase(

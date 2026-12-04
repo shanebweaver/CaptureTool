@@ -1,3 +1,4 @@
+﻿using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Application.Abstractions.Logging;
 using CaptureTool.Application.Abstractions.Telemetry;
 using CaptureTool.Application.Abstractions.UseCases;
@@ -72,6 +73,16 @@ internal sealed class UseCaseExecutor : IUseCaseExecutor
         {
             _logService.LogException(exception, $"Activity error: {activityId}");
             TrackAction(activityId, TelemetryOutcomes.Failed);
+            if (exception is OutputOperationException output)
+            {
+                _telemetryService.TrackEvent(TelemetryEvents.UseCaseDiagnostic, new Dictionary<string, object?>
+                {
+                    [TelemetryProperties.Action] = activityId,
+                    [TelemetryProperties.FailureStage] = output.Failure.Stage,
+                    [TelemetryProperties.FailureReason] = output.Failure.Reason
+                });
+                return UseCaseResponse<TResponse>.Failure() with { OutputFailure = output.Failure };
+            }
             return UseCaseResponse<TResponse>.Failure();
         }
     }

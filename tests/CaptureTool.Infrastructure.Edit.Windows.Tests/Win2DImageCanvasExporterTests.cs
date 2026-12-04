@@ -1,3 +1,4 @@
+using CaptureTool.Infrastructure.Windows.Storage;
 using CaptureTool.Application.Abstractions.Clipboard;
 using CaptureTool.Application.Abstractions.Edit.Image.Rendering;
 using CaptureTool.Domain.Edit;
@@ -26,7 +27,7 @@ public sealed class Win2DImageCanvasExporterTests
             ImageOrientation.RotateNoneFlipNone,
             new Size(4, 4),
             new Rectangle(0, 0, 4, 4));
-        var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>());
+        var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>(), new WindowsOutputFileWriter());
         ImageFormat expectedFormat = extension switch
         {
             ".jpg" or ".jpeg" => ImageFormat.Jpeg,
@@ -75,7 +76,7 @@ public sealed class Win2DImageCanvasExporterTests
                 ImageOrientation.RotateNoneFlipNone,
                 new Size(2, 1),
                 new Rectangle(1, 0, 1, 1));
-            var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>());
+            var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>(), new WindowsOutputFileWriter());
 
             await exporter.SaveImageAsync(sourcePath, [drawable], options);
 
@@ -109,7 +110,7 @@ public sealed class Win2DImageCanvasExporterTests
                 ImageOrientation.RotateNoneFlipNone,
                 new Size(2, 2),
                 new Rectangle(0, 0, 2, 2));
-            var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>());
+            var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>(), new WindowsOutputFileWriter());
 
             using MemoryStream rendered = await exporter.RenderToStreamAsync([drawable], options);
             using var result = new Bitmap(rendered);
@@ -141,7 +142,7 @@ public sealed class Win2DImageCanvasExporterTests
                 ImageOrientation.RotateNoneFlipNone,
                 new Size(2, 1),
                 new Rectangle(0, 0, 2, 1));
-            var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>());
+            var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>(), new WindowsOutputFileWriter());
 
             using MemoryStream rendered = await exporter.RenderToStreamAsync([drawable], options);
             using var result = new Bitmap(rendered);
@@ -181,7 +182,7 @@ public sealed class Win2DImageCanvasExporterTests
                 ImageOrientation.RotateNoneFlipNone,
                 new Size(2, 1),
                 new Rectangle(0, 0, 2, 1));
-            var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>());
+            var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>(), new WindowsOutputFileWriter());
 
             using MemoryStream rendered = await exporter.RenderToStreamAsync([drawable], options);
             using var result = new Bitmap(rendered);
@@ -204,7 +205,7 @@ public sealed class Win2DImageCanvasExporterTests
             ImageOrientation.RotateNoneFlipNone,
             new Size(2, 2),
             new Rectangle(0, 0, 2, 2));
-        var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>());
+        var exporter = new Win2DImageCanvasExporter(Mock.Of<IClipboardService>(), new WindowsOutputFileWriter());
 
         Func<Task> render = async () =>
         {

@@ -1,4 +1,6 @@
 using CaptureTool.Domain.Capture;
+using CaptureTool.Application.Abstractions.Telemetry;
+using CaptureTool.Presentation.Navigation;
 using CaptureTool.Presentation.Features.CaptureOverlay;
 using CaptureTool.Presentation.Windows.WinUI.Utils;
 using CaptureTool.Presentation.Windows.WinUI.Xaml.Controls;
@@ -18,7 +20,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace CaptureTool.Presentation.Windows.WinUI.Xaml.Windows;
 
-internal sealed partial class CaptureOverlayHost : IDisposable
+internal sealed partial class CaptureOverlayHost : ICaptureOverlayHost
 {
     private const int ToolbarTopInsetPixels = 14;
     private const double ProvisionalToolbarWidthDips = 468;
@@ -60,9 +62,23 @@ internal sealed partial class CaptureOverlayHost : IDisposable
     private bool _isShadowReady;
     private bool _isInitialized;
     private bool _isClosed;
+    private OverlaySurface _initializationSurface = OverlaySurface.Toolbar;
+    private OverlayFailureStage _initializationStage = OverlayFailureStage.CreateWindow;
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public async Task WaitUntilReadyAsync(CancellationToken cancellationToken)
+    {
+        try { await _ready.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken); }
+        catch (Exception exception)
+        {
+            throw OverlayFailureException.At(OverlaySurface.Toolbar, OverlayFailureStage.Activate, exception);
+        }
+    }
 
     private void CreateCaptureOverlayWindow(NewCaptureArgs args)
     {
+        _initializationSurface = OverlaySurface.Toolbar;
+        _initializationStage = OverlayFailureStage.CreateWindow;
         unsafe
         {
             MonitorCaptureResult monitor = args.Monitor;
@@ -108,6 +124,7 @@ internal sealed partial class CaptureOverlayHost : IDisposable
                 null);
 
             EnsureWindowCreated(_hwnd.Value, className);
+            _initializationStage = OverlayFailureStage.DisplayAffinity;
             if (!PInvoke.SetWindowDisplayAffinity(
                 _hwnd.Value,
                 WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE))
@@ -117,11 +134,13 @@ internal sealed partial class CaptureOverlayHost : IDisposable
                     "Failed to exclude the capture toolbar from screen capture.");
             }
 
+            _initializationStage = OverlayFailureStage.InitializeXaml;
             _xamlSource = new DesktopWindowXamlSource();
             WindowId windowId = Win32Interop.GetWindowIdFromWindow(_hwnd.Value);
             _xamlSource.Initialize(windowId);
             ConfigureXamlSourceToFillWindow(_xamlSource);
 
+            _initializationStage = OverlayFailureStage.CreateView;
             _overlayView = new CaptureOverlayView(args);
         }
     }
@@ -204,6 +223,8 @@ internal sealed partial class CaptureOverlayHost : IDisposable
 
     private void CreateCaptureOverlayBorderWindow(MonitorCaptureResult monitor, Rectangle area)
     {
+        _initializationSurface = OverlaySurface.Border;
+        _initializationStage = OverlayFailureStage.CreateWindow;
         unsafe
         {
             const string borderClassName = "CaptureOverlayWindowBorder";
@@ -249,6 +270,7 @@ internal sealed partial class CaptureOverlayHost : IDisposable
                 null);
 
             EnsureWindowCreated(_borderHwnd.Value, borderClassName);
+            _initializationStage = OverlayFailureStage.DisplayAffinity;
             if (!PInvoke.SetWindowDisplayAffinity(
                 _borderHwnd.Value,
                 WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE))
@@ -258,12 +280,15 @@ internal sealed partial class CaptureOverlayHost : IDisposable
                     "Failed to exclude the capture border from screen capture.");
             }
 
+            _initializationStage = OverlayFailureStage.InitializeXaml;
             _borderXamlSource = new DesktopWindowXamlSource();
             WindowId windowId = Win32Interop.GetWindowIdFromWindow(_borderHwnd.Value);
             _borderXamlSource.Initialize(windowId);
             ConfigureXamlSourceToFillWindow(_borderXamlSource);
 
+            _initializationStage = OverlayFailureStage.CreateView;
             _borderControl = new CaptureOverlayBorder();
+            _initializationStage = OverlayFailureStage.LoadView;
             _borderXamlSource.Content = _borderControl;
         }
     }
@@ -287,9 +312,11 @@ internal sealed partial class CaptureOverlayHost : IDisposable
             _windowInstances[(nint)hwnd.Value] = this;
             overlayView.SurfaceMetricsChanged += OverlayView_SurfaceMetricsChanged;
             overlayView.SurfaceMetricsInvalidated += OverlayView_SurfaceMetricsInvalidated;
+            overlayView.InitializationFailed += OverlayView_InitializationFailed;
 
             // Attaching the hidden island raises Loaded and queues the first safe
             // measurement. Calling Measure here initializes nested x:Bind trees too early.
+            _initializationStage = OverlayFailureStage.LoadView;
             _xamlSource!.Content = overlayView;
 
             TryCreateShadowWindow();
@@ -298,10 +325,10 @@ internal sealed partial class CaptureOverlayHost : IDisposable
 
             _isInitialized = true;
         }
-        catch
+        catch (Exception exception)
         {
             Close();
-            throw;
+            throw OverlayFailureException.At(_initializationSurface, _initializationStage, exception);
         }
     }
 
@@ -317,6 +344,15 @@ internal sealed partial class CaptureOverlayHost : IDisposable
     }
 
     private void TryShowAndActivateToolbar()
+    {
+        try { ShowAndActivateToolbarCore(); }
+        catch (Exception exception)
+        {
+            _ready.TrySetException(OverlayFailureException.At(OverlaySurface.Toolbar, OverlayFailureStage.Activate, exception));
+        }
+    }
+
+    private void ShowAndActivateToolbarCore()
     {
         if (!_activationRequested ||
             !_hasWindowLayout ||
@@ -338,7 +374,11 @@ internal sealed partial class CaptureOverlayHost : IDisposable
         // Foreground activation can change the order of topmost windows. Put the
         // unowned shadow immediately behind the toolbar again afterwards.
         PositionShadowWindow(showWindow: true);
+        _ready.TrySetResult();
     }
+
+    private void OverlayView_InitializationFailed(object? sender, Exception exception) =>
+        _ready.TrySetException(OverlayFailureException.At(OverlaySurface.Toolbar, OverlayFailureStage.LoadView, exception));
 
     public void Close()
     {
@@ -348,6 +388,8 @@ internal sealed partial class CaptureOverlayHost : IDisposable
         }
 
         _isClosed = true;
+        _ready.TrySetCanceled();
+        _ = _ready.Task.Exception; // Observe a synchronous load failure if construction also failed.
         _activationRequested = false;
 
         HideSurfaceWindows();
@@ -377,7 +419,11 @@ internal sealed partial class CaptureOverlayHost : IDisposable
             return;
         }
 
-        UpdateWindowLayout(metrics);
+        try { UpdateWindowLayout(metrics); }
+        catch (Exception exception)
+        {
+            _ready.TrySetException(OverlayFailureException.At(OverlaySurface.Toolbar, OverlayFailureStage.Activate, exception));
+        }
     }
 
     private void OverlayView_SurfaceMetricsInvalidated(object? sender, EventArgs e)
@@ -494,7 +540,10 @@ internal sealed partial class CaptureOverlayHost : IDisposable
             toolbarBounds.Height,
             toolbarFlags))
         {
+            int error = Marshal.GetLastWin32Error();
             HideSurfaceWindows();
+            _ready.TrySetException(new OverlayFailureException(OverlaySurface.Toolbar,
+                OverlayFailureStage.Activate, new Win32Exception(error, "Failed to show the capture toolbar.")));
             return false;
         }
 
@@ -608,6 +657,7 @@ internal sealed partial class CaptureOverlayHost : IDisposable
             {
                 overlayView.SurfaceMetricsChanged -= OverlayView_SurfaceMetricsChanged;
                 overlayView.SurfaceMetricsInvalidated -= OverlayView_SurfaceMetricsInvalidated;
+                overlayView.InitializationFailed -= OverlayView_InitializationFailed;
                 overlayView.ViewModel?.Dispose();
             }
             catch { }

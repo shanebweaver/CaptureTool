@@ -2078,4 +2078,19 @@ SOFTWARE.
   <data name="HomePage_ClearHistoryExplanation.Text" xml:space="preserve">
     <value>Alle zuletzt aufgenommenen oder geöffneten Dateien werden aus dem Verlauf entfernt, auch durch Filter ausgeblendete Dateien. Die Dateien selbst werden nicht gelöscht.</value>
   </data>
+  <data name="OutputFailure_AutoSave" xml:space="preserve">
+    <value>Das automatische Speichern im gewählten Ordner ist fehlgeschlagen. Die Aufnahme ist weiterhin in der App verfügbar. Speichern Sie sie in einem anderen Ordner oder ändern Sie den Ordner für automatisches Speichern in den Einstellungen.</value>
+  </data>
+  <data name="OutputFailure_AutoCopy" xml:space="preserve">
+    <value>Die Aufnahme konnte nicht in die Zwischenablage kopiert werden. Öffnen Sie sie im Editor und versuchen Sie erneut zu kopieren.</value>
+  </data>
+  <data name="OutputFailure_Save" xml:space="preserve">
+    <value>Das Speichern konnte nicht abgeschlossen werden. Ihre Änderungen sind weiterhin verfügbar. Versuchen Sie es erneut oder speichern Sie in einem anderen Ordner.</value>
+  </data>
+  <data name="OutputFailure_Copy" xml:space="preserve">
+    <value>Die Zwischenablage konnte nicht aktualisiert werden. Lassen Sie die App geöffnet und versuchen Sie erneut zu kopieren.</value>
+  </data>
+  <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
+    <value>Kopiert, aber Windows konnte den Inhalt der Zwischenablage nicht für die Zeit nach dem Schließen der App sichern. Lassen Sie die App zum Einfügen geöffnet oder kopieren Sie erneut.</value>
+  </data>
 </root>

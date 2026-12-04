@@ -28,6 +28,63 @@ public sealed class VideoCaptureStartupUiTests
 
     [TestMethod]
     [TestCategory("UI")]
+    public void VideoOverlay_RepeatedOpenBackAndClose_KeepsNavigationUsable()
+    {
+        if (!ShouldRunUiTests())
+            Assert.Inconclusive("Set CAPTURETOOL_RUN_UI_TESTS=1 to run desktop UI automation tests.");
+
+        string repo = FindRepositoryRoot();
+        string isolated = Path.Combine(repo, "artifacts", "overlay-navigation", Guid.NewGuid().ToString("N"));
+        string data = Path.Combine(isolated, "data");
+        string temp = Path.Combine(isolated, "temp");
+        Directory.CreateDirectory(data);
+        Directory.CreateDirectory(temp);
+        using var app = LaunchApp(ResolveAppExecutablePath(repo), data, temp);
+        try
+        {
+            using var automation = new UIA3Automation();
+            WaitForMainWindow(app, automation, AppLaunchTimeout).Focus();
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                WaitForElement(app, automation, "Home_NewVideoCaptureButton", InteractionTimeout).AsButton().Invoke();
+                WaitForElement(app, automation, "CaptureModeSegmentedControl", InteractionTimeout);
+                ConfirmFullScreenSelection(app, automation);
+                WaitForElement(app, automation, "StartVideoCaptureButton", InteractionTimeout);
+                WaitForElementHiddenOrRemoved(app, automation, "CaptureModeSegmentedControl", InteractionTimeout);
+                InvokeOverlayButton(app, automation, "CaptureOverlay_BackButton");
+                WaitForElement(app, automation, "CaptureModeSegmentedControl", InteractionTimeout);
+                ConfirmFullScreenSelection(app, automation);
+                WaitForElement(app, automation, "StartVideoCaptureButton", InteractionTimeout);
+                InvokeOverlayButton(app, automation, "CaptureOverlay_CloseButton");
+                WaitForElement(app, automation, "Home_NewVideoCaptureButton", InteractionTimeout);
+            }
+            string log = app.GetLogContents();
+            Assert.IsFalse(log.Contains("Activity error: OpenCaptureOverlay", StringComparison.Ordinal), log);
+            Assert.IsFalse(log.Contains("Activity error: OpenSelectionOverlay", StringComparison.Ordinal), log);
+            Assert.IsFalse(log.Contains("Overlay failure:", StringComparison.Ordinal), log);
+        }
+        finally
+        {
+            app.Close();
+            string log = Path.Combine(temp, "capturetool.log");
+            if (File.Exists(log)) TestContext.AddResultFile(log);
+        }
+    }
+
+    private static void InvokeOverlayButton(LaunchedCaptureToolApp app, UIA3Automation automation, string automationId)
+    {
+        // Readiness precedes navigation commit, which enables Back and Close.
+        // Invoke also avoids moving hit targets during audio-device layout updates.
+        WaitFor(() =>
+        {
+            EnsureAppIsRunning(app);
+            var button = FindElement(app, automation, automationId);
+            return IsElementVisible(button) && button!.IsEnabled ? button.AsButton() : null;
+        }, InteractionTimeout, $"enabled overlay button '{automationId}'").Invoke();
+    }
+
+    [TestMethod]
+    [TestCategory("UI")]
     public void VideoCaptureFromHome_ShouldReachRecordingState()
     {
         if (!ShouldRunUiTests())

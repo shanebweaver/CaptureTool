@@ -13,6 +13,7 @@ using CaptureTool.Application.Abstractions.Capture.Video.StopVideoCapture;
 using CaptureTool.Application.Abstractions.Capture.Video.ToggleVideoCaptureDesktopAudio;
 using CaptureTool.Application.Abstractions.Capture.Video.ToggleVideoCapturePauseResume;
 using CaptureTool.Application.Abstractions.Localization;
+using CaptureTool.Application.Abstractions.Navigation;
 using CaptureTool.Application.Abstractions.TaskEnvironment;
 using CaptureTool.Application.Abstractions.Themes;
 using CaptureTool.Application.Abstractions.UseCases;
@@ -49,6 +50,7 @@ public sealed partial class CaptureOverlayViewModel : LoadableViewModelBase<Capt
     private readonly IVideoCaptureState _videoCaptureState;
     private readonly ITaskEnvironment _taskEnvironment;
     private readonly ILocalizationService _localizationService;
+    private readonly INavigationService? _navigationService;
     private readonly IMicrophoneAccessService? _microphoneAccess;
     private readonly IMicrophoneAccessPrompt? _microphonePrompt;
     private readonly CancellationTokenSource _permissionLifetime = new();
@@ -187,7 +189,8 @@ public sealed partial class CaptureOverlayViewModel : LoadableViewModelBase<Capt
         ILocalizationService localizationService,
         TimeSpan? recordingStartTimeout = null,
         IMicrophoneAccessService? microphoneAccess = null,
-        IMicrophoneAccessPrompt? microphonePrompt = null)
+        IMicrophoneAccessPrompt? microphonePrompt = null,
+        INavigationService? navigationService = null)
     {
         _startVideoCaptureCommand = startVideoCaptureCommand;
         _cancelVideoCaptureCommand = cancelVideoCaptureCommand;
@@ -203,6 +206,7 @@ public sealed partial class CaptureOverlayViewModel : LoadableViewModelBase<Capt
         _videoCaptureState = videoCaptureState;
         _taskEnvironment = taskEnvironment;
         _localizationService = localizationService;
+        _navigationService = navigationService;
         _microphoneAccess = microphoneAccess;
         _microphonePrompt = microphonePrompt;
         _permissionToken = _permissionLifetime.Token;
@@ -223,6 +227,19 @@ public sealed partial class CaptureOverlayViewModel : LoadableViewModelBase<Capt
         TogglePauseResumeCommand = new AsyncRelayCommand(TogglePauseResumeAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         SelectAudioInputSourceCommand = new AsyncRelayCommand<AudioInputSource>(SelectAudioInputSourceAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         DismissRecordingErrorCommand = new RelayCommand(DismissRecordingError);
+        if (_navigationService is not null) _navigationService.Navigated += OnNavigated;
+    }
+
+    private void OnNavigated(object? sender, INavigationEventArgs e)
+    {
+        // The toolbar loads before its route is committed. Re-evaluate navigation
+        // commands after commit instead of leaving their initial disabled state.
+        _taskEnvironment.TryExecute(() =>
+        {
+            if (_isDisposed) return;
+            GoBackCommand.NotifyCanExecuteChanged();
+            CloseOverlayCommand.NotifyCanExecuteChanged();
+        });
     }
 
     public override void Load(CaptureOverlayViewModelOptions options)
@@ -337,6 +354,7 @@ public sealed partial class CaptureOverlayViewModel : LoadableViewModelBase<Capt
         }
 
         _isDisposed = true;
+        if (_navigationService is not null) _navigationService.Navigated -= OnNavigated;
         IsStarting = false;
         CancelRecordingStartWait();
         _permissionLifetime.Cancel();
