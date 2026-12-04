@@ -25,3 +25,30 @@ winget install 9N7W6J13C4W0 --source msstore
 
 ![Home screen](StoreAssets/home_light.png)
 ![Crop mode](StoreAssets/crop-mode_light.png)
+
+## Website
+
+The static website lives in [`site/`](site/) and is published at
+[www.shanebweaver.com/CaptureTool/](https://www.shanebweaver.com/CaptureTool/).
+It uses plain HTML, CSS, and a JavaScript module with a native web component;
+there are no packages to install or build steps. The greeting remains readable
+when JavaScript is disabled.
+
+To preview locally, run this from the repository root and open
+<http://localhost:8000/>:
+
+```powershell
+python -m http.server 8000 --bind 127.0.0.1 --directory site
+```
+
+The [Deploy website workflow](.github/workflows/pages.yml) publishes only `site/`
+when its files or the workflow change on `main`. It can also be run manually on
+`main`. In repository **Settings > Pages**, the publishing source must be
+**GitHub Actions**.
+
+The custom domain belongs to the `shanebweaver.github.io` user site; this project
+inherits it at `/CaptureTool/`. Keep the project's custom-domain setting empty.
+Use relative asset URLs so the page works under that project path and in local
+preview. Use `/CaptureTool/` as the canonical spelling; alternate capitalization
+should not be assumed to work. A lowercase alias can be added separately through
+the personal site's routing.
