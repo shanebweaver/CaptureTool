@@ -129,7 +129,7 @@ public sealed partial class MainWindow : Window
 
         if (NavigationFrame.Content is HomePage homePage)
         {
-            homePage.SuppressStoreReviewPrompt();
+            homePage.SuppressDialogs();
         }
     }
 

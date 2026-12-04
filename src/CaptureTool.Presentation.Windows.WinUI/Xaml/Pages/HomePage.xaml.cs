@@ -1,12 +1,14 @@
 using CaptureTool.Application.Abstractions.Logging;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Presentation.Features.RecentCaptures;
+using CaptureTool.Presentation.Windows.WinUI.Utils;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using System.Globalization;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
 using Windows.System;
@@ -15,24 +17,26 @@ namespace CaptureTool.Presentation.Windows.WinUI.Xaml.Pages;
 
 public sealed partial class HomePage : HomePageBase
 {
-    private const uint RecentCaptureThumbnailSize = 360;
+    private const uint RecentCaptureThumbnailSize = 720;
     private const double RecentCaptureMinimumCompactSlotWidth = 136;
     private const double RecentCaptureMinimumSlotWidth = 176;
-    private const double RecentCaptureMaximumSlotWidth = 248;
     private const double RecentCaptureMinimumSlotHeight = 176;
-    private const double RecentCaptureMaximumSlotHeight = 232;
     private const int RecentCaptureMaximumColumns = 4;
 
     private readonly ILogService _logService = App.Current.ServiceProvider.GetService<ILogService>();
+    private readonly MainWindowDialogCoordinator _dialogs = App.Current.ServiceProvider.GetService<MainWindowDialogCoordinator>();
     private readonly Dictionary<string, BitmapImage> _thumbnailCache = new(StringComparer.OrdinalIgnoreCase);
     private ContentDialog? _activeStoreReviewDialog;
     private bool _storeReviewPromptPending;
     private int _storeReviewPromptGeneration;
+    private Microsoft.Windows.ApplicationModel.Resources.ResourceLoader? _resourceLoader;
+    private CancellationTokenSource? _clearHistoryPrompt;
 
     public HomePage()
     {
         InitializeComponent();
         Loaded += HomePage_Loaded;
+        Unloaded += (_, _) => SuppressDialogs();
         ViewModel.StoreReviewPromptRequested += ViewModel_StoreReviewPromptRequested;
     }
 
@@ -61,8 +65,9 @@ public sealed partial class HomePage : HomePageBase
         _ = ShowStoreReviewPromptAsync();
     }
 
-    internal void SuppressStoreReviewPrompt()
+    internal void SuppressDialogs()
     {
+        _clearHistoryPrompt?.Cancel();
         _storeReviewPromptPending = false;
         _storeReviewPromptGeneration++;
 
@@ -73,6 +78,43 @@ public sealed partial class HomePage : HomePageBase
         catch (InvalidOperationException)
         {
             // The dialog can finish closing between the null check and Hide.
+        }
+    }
+
+    public override async Task PrepareForShutdownAsync()
+    {
+        SuppressDialogs();
+        await base.PrepareForShutdownAsync();
+    }
+
+    private bool CanClearRecentHistory(bool isLoading) => !isLoading;
+
+    private async void ClearRecentHistoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_clearHistoryPrompt is not null || !ViewModel.ClearRecentCapturesCommand.CanExecute(null))
+        {
+            return;
+        }
+
+        using var lifetime = new CancellationTokenSource();
+        _clearHistoryPrompt = lifetime;
+        try
+        {
+            ContentDialogResult result = await _dialogs.ShowAsync(() => ClearRecentHistoryDialog, lifetime.Token);
+            if (result == ContentDialogResult.Primary && !lifetime.IsCancellationRequested &&
+                IsLoaded && ViewModel.ClearRecentCapturesCommand.CanExecute(null))
+            {
+                await ViewModel.ClearRecentCapturesCommand.ExecuteAsync(null);
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            _logService.LogException(ex, "Failed to clear recent history.");
+        }
+        finally
+        {
+            _clearHistoryPrompt = null;
         }
     }
 
@@ -97,6 +139,58 @@ public sealed partial class HomePage : HomePageBase
         UpdateRecentCaptureGridItemSize(e.NewSize.Width);
     }
 
+    private bool IsSelectedOption(int selectedIndex, int optionIndex) => selectedIndex == optionIndex;
+
+    private Symbol GetFilterSymbol(int selectedIndex) => selectedIndex switch
+    {
+        1 => Symbol.Camera,
+        2 => Symbol.Video,
+        3 => Symbol.Microphone,
+        _ => Symbol.Filter,
+    };
+
+    private string GetSortToolTip(int selectedIndex)
+    {
+        (string key, string fallback) = selectedIndex switch
+        {
+            1 => ("HomePage_SortDateOldest/Text", "Date captured (oldest first)"),
+            2 => ("HomePage_SortNameAscending/Text", "File name (A–Z)"),
+            3 => ("HomePage_SortNameDescending/Text", "File name (Z–A)"),
+            _ => ("HomePage_SortDateNewest/Text", "Date captured (newest first)"),
+        };
+        string format = WinUIResourceLoader.GetString(ref _resourceLoader, "HomePage_SortCapturesToolTipFormat", "Sort by: {0}");
+        return string.Format(CultureInfo.CurrentCulture, format, WinUIResourceLoader.GetString(ref _resourceLoader, key, fallback));
+    }
+
+    private string GetFilterToolTip(int selectedIndex)
+    {
+        (string key, string fallback) = selectedIndex switch
+        {
+            1 => ("HomePage_FilterImages/Text", "Images"),
+            2 => ("HomePage_FilterVideo/Text", "Video"),
+            3 => ("HomePage_FilterAudio/Text", "Audio"),
+            _ => ("HomePage_FilterAll/Text", "All media"),
+        };
+        string format = WinUIResourceLoader.GetString(ref _resourceLoader, "HomePage_FilterCapturesToolTipFormat", "Media type: {0}");
+        return string.Format(CultureInfo.CurrentCulture, format, WinUIResourceLoader.GetString(ref _resourceLoader, key, fallback));
+    }
+
+    private void RecentCaptureSortItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioMenuFlyoutItem { Tag: string tag } && int.TryParse(tag, out int index))
+        {
+            ViewModel.SelectedSortOrderIndex = index;
+        }
+    }
+
+    private void RecentCaptureFilterItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioMenuFlyoutItem { Tag: string tag } && int.TryParse(tag, out int index))
+        {
+            ViewModel.SelectedMediaTypeIndex = index;
+        }
+    }
+
     private void UpdateRecentCaptureGridItemSize(double availableWidth)
     {
         if (availableWidth <= 0 || RecentCapturesGridView.ItemsPanelRoot is not ItemsWrapGrid itemsWrapGrid)
@@ -109,7 +203,6 @@ public sealed partial class HomePage : HomePageBase
         columnCount = Math.Min(columnCount, RecentCaptureMaximumColumns);
 
         double itemWidth = Math.Floor(usableWidth / columnCount);
-        itemWidth = Math.Min(itemWidth, RecentCaptureMaximumSlotWidth);
         if (usableWidth < RecentCaptureMinimumCompactSlotWidth)
         {
             itemWidth = usableWidth;
@@ -119,10 +212,7 @@ public sealed partial class HomePage : HomePageBase
             itemWidth = Math.Max(itemWidth, RecentCaptureMinimumCompactSlotWidth);
         }
 
-        double itemHeight = Math.Clamp(
-            itemWidth * .94,
-            RecentCaptureMinimumSlotHeight,
-            RecentCaptureMaximumSlotHeight);
+        double itemHeight = Math.Max(itemWidth * .94, RecentCaptureMinimumSlotHeight);
 
         itemsWrapGrid.ItemWidth = itemWidth;
         itemsWrapGrid.ItemHeight = itemHeight;

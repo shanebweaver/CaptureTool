@@ -153,316 +153,448 @@
 
         <ScrollViewer
             x:Name="HomeScrollViewer"
+            HorizontalContentAlignment="Stretch"
             HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto"
             ViewChanged="HomeScrollViewer_ViewChanged">
-            <StackPanel
-                x:Name="PageContentStack"
-                MaxWidth="1160"
-                Padding="32,28,32,48"
-                HorizontalAlignment="Center"
-                Spacing="28">
-
-                <Grid
-                    x:Name="HeroGrid"
-                    ColumnSpacing="24"
-                    RowSpacing="16">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel
-                        x:Name="HeroTextPanel"
-                        MaxWidth="460"
-                        VerticalAlignment="Center"
-                        Spacing="4">
-                        <TextBlock
-                            x:Name="HeroTitleText"
-                            x:Uid="HomePage_StartCaptureLabel"
-                            FontSize="28"
-                            FontWeight="SemiBold"
-                            Text="Start a new capture"
-                            TextWrapping="WrapWholeWords" />
-                        <TextBlock
-                            x:Uid="HomePage_GallerySubtitleLabel"
-                            Opacity=".72"
-                            Text="Your latest screenshots, recordings, and clips are gathered below."
-                            TextWrapping="WrapWholeWords" />
-                    </StackPanel>
-
-                    <StackPanel
-                        x:Name="CaptureActionsPanel"
-                        Grid.Column="1"
-                        HorizontalAlignment="Right"
-                        Orientation="Horizontal"
-                        Spacing="10">
-                        <Button
-                            x:Name="NewImageCaptureButton"
-                            x:Uid="NewCaptureButton_Image"
-                            Command="{x:Bind ViewModel.NewImageCaptureCommand}"
-                            Style="{StaticResource NewCaptureButtonStyle}"
-                            Translation="0,0,18">
-                            <Button.Shadow>
-                                <ThemeShadow />
-                            </Button.Shadow>
-                            <StackPanel
-                                x:Name="NewImageCaptureButtonContent"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Spacing="8">
-                                <SymbolIcon Symbol="{StaticResource NewImageCaptureSymbol}" />
-                                <TextBlock
-                                    x:Uid="NewCaptureButton_Image_Label"
-                                    TextAlignment="Center"
-                                    TextWrapping="WrapWholeWords" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            x:Name="NewVideoCaptureButton"
-                            x:Uid="NewCaptureButton_Video"
-                            AutomationProperties.AutomationId="Home_NewVideoCaptureButton"
-                            Command="{x:Bind ViewModel.NewVideoCaptureCommand}"
-                            Style="{StaticResource NewCaptureButtonStyle}"
-                            Translation="0,0,18">
-                            <Button.Shadow>
-                                <ThemeShadow />
-                            </Button.Shadow>
-                            <StackPanel
-                                x:Name="NewVideoCaptureButtonContent"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Spacing="8">
-                                <SymbolIcon Symbol="{StaticResource NewVideoCaptureSymbol}" />
-                                <TextBlock
-                                    x:Uid="NewCaptureButton_Video_Label"
-                                    TextAlignment="Center"
-                                    TextWrapping="WrapWholeWords" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            x:Name="NewAudioCaptureButton"
-                            x:Uid="NewCaptureButton_Audio"
-                            Command="{x:Bind ViewModel.NewAudioCaptureCommand}"
-                            Style="{StaticResource NewCaptureButtonStyle}"
-                            Translation="0,0,18">
-                            <Button.Shadow>
-                                <ThemeShadow />
-                            </Button.Shadow>
-                            <StackPanel
-                                x:Name="NewAudioCaptureButtonContent"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Spacing="8">
-                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="{StaticResource Microphone}" />
-                                <TextBlock
-                                    x:Uid="NewCaptureButton_Audio_Label"
-                                    TextAlignment="Center"
-                                    TextWrapping="WrapWholeWords" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Grid>
-
-                <Grid RowSpacing="16">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <Grid ColumnSpacing="12">
+            <Grid>
+                <StackPanel
+                    x:Name="PageContentStack"
+                    MaxWidth="1600"
+                    Padding="32,28,32,48"
+                    HorizontalAlignment="Stretch"
+                    Spacing="28">
+                    <Grid
+                        x:Name="HeroGrid"
+                        ColumnSpacing="24"
+                        RowSpacing="16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock
-                            x:Uid="HomePage_RecentCapturesHeaderLabel"
+                        <StackPanel
+                            x:Name="HeroTextPanel"
+                            MaxWidth="460"
+                            HorizontalAlignment="Left"
                             VerticalAlignment="Center"
-                            FontSize="20"
-                            FontWeight="SemiBold"
-                            Text="Recent files" />
+                            Spacing="4">
+                            <TextBlock
+                                x:Name="HeroTitleText"
+                                x:Uid="HomePage_StartCaptureLabel"
+                                FontSize="28"
+                                FontWeight="SemiBold"
+                                Text="Start a new capture"
+                                TextWrapping="WrapWholeWords" />
+                        </StackPanel>
 
-                        <Button
+                        <StackPanel
+                            x:Name="CaptureActionsPanel"
                             Grid.Column="1"
-                            HorizontalAlignment="Right"
-                            Background="Transparent"
-                            BorderBrush="Transparent"
-                            Command="{x:Bind ViewModel.ClearRecentCapturesCommand, Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <SymbolIcon Symbol="Clear" />
-                                <TextBlock x:Uid="HomePage_ClearRecentCapturesButton" Text="Clear all" />
-                            </StackPanel>
-                        </Button>
+                            HorizontalAlignment="Left"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <Button
+                                x:Name="NewImageCaptureButton"
+                                x:Uid="NewCaptureButton_Image"
+                                Command="{x:Bind ViewModel.NewImageCaptureCommand}"
+                                Style="{StaticResource NewCaptureButtonStyle}"
+                                Translation="0,0,18">
+                                <Button.Shadow>
+                                    <ThemeShadow />
+                                </Button.Shadow>
+                                <StackPanel
+                                    x:Name="NewImageCaptureButtonContent"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <SymbolIcon Symbol="{StaticResource NewImageCaptureSymbol}" />
+                                    <TextBlock
+                                        x:Uid="NewCaptureButton_Image_Label"
+                                        TextAlignment="Center"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                x:Name="NewVideoCaptureButton"
+                                x:Uid="NewCaptureButton_Video"
+                                AutomationProperties.AutomationId="Home_NewVideoCaptureButton"
+                                Command="{x:Bind ViewModel.NewVideoCaptureCommand}"
+                                Style="{StaticResource NewCaptureButtonStyle}"
+                                Translation="0,0,18">
+                                <Button.Shadow>
+                                    <ThemeShadow />
+                                </Button.Shadow>
+                                <StackPanel
+                                    x:Name="NewVideoCaptureButtonContent"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <SymbolIcon Symbol="{StaticResource NewVideoCaptureSymbol}" />
+                                    <TextBlock
+                                        x:Uid="NewCaptureButton_Video_Label"
+                                        TextAlignment="Center"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                x:Name="NewAudioCaptureButton"
+                                x:Uid="NewCaptureButton_Audio"
+                                Command="{x:Bind ViewModel.NewAudioCaptureCommand}"
+                                Style="{StaticResource NewCaptureButtonStyle}"
+                                Translation="0,0,18">
+                                <Button.Shadow>
+                                    <ThemeShadow />
+                                </Button.Shadow>
+                                <StackPanel
+                                    x:Name="NewAudioCaptureButtonContent"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="{StaticResource Microphone}" />
+                                    <TextBlock
+                                        x:Uid="NewCaptureButton_Audio_Label"
+                                        TextAlignment="Center"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
                     </Grid>
 
-                    <GridView
-                        x:Name="RecentCapturesGridView"
-                        Grid.Row="1"
-                        AutomationProperties.AutomationId="Home_RecentCaptures"
-                        CanDragItems="False"
-                        ContainerContentChanging="RecentCapturesGridView_ContainerContentChanging"
-                        IsItemClickEnabled="True"
-                        IsSwipeEnabled="False"
-                        ItemClick="RecentCapturesGridView_ItemClick"
-                        ItemContainerStyle="{StaticResource RecentCaptureGridViewItemStyle}"
-                        ItemsSource="{x:Bind ViewModel.RecentCaptures, Mode=OneWay}"
-                        KeyDown="RecentCapturesGridView_KeyDown"
-                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                        ScrollViewer.HorizontalScrollMode="Disabled"
-                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                        ScrollViewer.VerticalScrollMode="Disabled"
-                        SelectionMode="None"
-                        SizeChanged="RecentCapturesGridView_SizeChanged">
-                        <GridView.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsWrapGrid
-                                    ItemHeight="232"
-                                    ItemWidth="248"
-                                    Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </GridView.ItemsPanel>
-                        <GridView.ItemTemplate>
-                            <DataTemplate x:DataType="recent:RecentCaptureViewModel">
-                                <Grid
-                                    x:Name="RecentCaptureCard"
-                                    HorizontalAlignment="Stretch"
-                                    VerticalAlignment="Stretch"
-                                    ToolTipService.ToolTip="{x:Bind FilePath}">
-                                    <Grid.ContextFlyout>
-                                        <MenuFlyout>
-                                            <MenuFlyoutItem
-                                                x:Uid="HomePage_RecentCaptureOpenMenuItem"
-                                                Click="OpenRecentCaptureMenuItem_Click"
-                                                CommandParameter="{x:Bind}"
-                                                Icon="Folder"
-                                                Text="Open" />
+                    <Grid RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                                            <MenuFlyoutItem
-                                                x:Uid="HomePage_RecentCaptureRemoveMenuItem"
-                                                Click="RemoveRecentCaptureMenuItem_Click"
-                                                CommandParameter="{x:Bind}"
-                                                Icon="Remove"
-                                                Text="Remove from recents" />
+                        <Grid ColumnSpacing="12" RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock
+                                x:Name="RecentCapturesHeaderText"
+                                x:Uid="HomePage_RecentCapturesHeaderLabel"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="Home_RecentCapturesHeader"
+                                FontSize="20"
+                                FontWeight="SemiBold"
+                                Text="Recent files"
+                                TextWrapping="WrapWholeWords" />
+
+                            <StackPanel
+                                x:Name="RecentCaptureActionsPanel"
+                                Grid.Column="1"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="4">
+                                <DropDownButton
+                                    x:Name="RecentCaptureSortButton"
+                                    AutomationProperties.AutomationId="Home_SortCaptures"
+                                    AutomationProperties.Name="{x:Bind GetSortToolTip(ViewModel.SelectedSortOrderIndex), Mode=OneWay}"
+                                    Background="Transparent"
+                                    BorderBrush="Transparent"
+                                    ToolTipService.ToolTip="{x:Bind GetSortToolTip(ViewModel.SelectedSortOrderIndex), Mode=OneWay}">
+                                    <SymbolIcon Symbol="Sort" />
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <RadioMenuFlyoutItem
+                                                x:Uid="HomePage_SortDateNewest"
+                                                AutomationProperties.AutomationId="Home_SortOption0"
+                                                Click="RecentCaptureSortItem_Click"
+                                                GroupName="RecentCaptureSort"
+                                                IsChecked="{x:Bind IsSelectedOption(ViewModel.SelectedSortOrderIndex, 0), Mode=OneWay}"
+                                                Tag="0"
+                                                Text="Date captured (newest first)" />
+                                            <RadioMenuFlyoutItem
+                                                x:Uid="HomePage_SortDateOldest"
+                                                AutomationProperties.AutomationId="Home_SortOption1"
+                                                Click="RecentCaptureSortItem_Click"
+                                                GroupName="RecentCaptureSort"
+                                                IsChecked="{x:Bind IsSelectedOption(ViewModel.SelectedSortOrderIndex, 1), Mode=OneWay}"
+                                                Tag="1"
+                                                Text="Date captured (oldest first)" />
+                                            <RadioMenuFlyoutItem
+                                                x:Uid="HomePage_SortNameAscending"
+                                                AutomationProperties.AutomationId="Home_SortOption2"
+                                                Click="RecentCaptureSortItem_Click"
+                                                GroupName="RecentCaptureSort"
+                                                IsChecked="{x:Bind IsSelectedOption(ViewModel.SelectedSortOrderIndex, 2), Mode=OneWay}"
+                                                Tag="2"
+                                                Text="File name (A–Z)" />
+                                            <RadioMenuFlyoutItem
+                                                x:Uid="HomePage_SortNameDescending"
+                                                AutomationProperties.AutomationId="Home_SortOption3"
+                                                Click="RecentCaptureSortItem_Click"
+                                                GroupName="RecentCaptureSort"
+                                                IsChecked="{x:Bind IsSelectedOption(ViewModel.SelectedSortOrderIndex, 3), Mode=OneWay}"
+                                                Tag="3"
+                                                Text="File name (Z–A)" />
                                         </MenuFlyout>
-                                    </Grid.ContextFlyout>
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
+                                <DropDownButton
+                                    x:Name="RecentCaptureFilterButton"
+                                    AutomationProperties.AutomationId="Home_FilterCaptures"
+                                    AutomationProperties.Name="{x:Bind GetFilterToolTip(ViewModel.SelectedMediaTypeIndex), Mode=OneWay}"
+                                    Background="Transparent"
+                                    BorderBrush="Transparent"
+                                    ToolTipService.ToolTip="{x:Bind GetFilterToolTip(ViewModel.SelectedMediaTypeIndex), Mode=OneWay}">
+                                    <SymbolIcon Symbol="{x:Bind GetFilterSymbol(ViewModel.SelectedMediaTypeIndex), Mode=OneWay}" />
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <RadioMenuFlyoutItem
+                                                x:Uid="HomePage_FilterAll"
+                                                AutomationProperties.AutomationId="Home_FilterOption0"
+                                                Click="RecentCaptureFilterItem_Click"
+                                                GroupName="RecentCaptureFilter"
+                                                IsChecked="{x:Bind IsSelectedOption(ViewModel.SelectedMediaTypeIndex, 0), Mode=OneWay}"
+                                                Tag="0"
+                                                Text="All media" />
+                                            <RadioMenuFlyoutItem
+                                                x:Uid="HomePage_FilterImages"
+                                                AutomationProperties.AutomationId="Home_FilterOption1"
+                                                Click="RecentCaptureFilterItem_Click"
+                                                GroupName="RecentCaptureFilter"
+                                                IsChecked="{x:Bind IsSelectedOption(ViewModel.SelectedMediaTypeIndex, 1), Mode=OneWay}"
+                                                Tag="1"
+                                                Text="Images" />
+                                            <RadioMenuFlyoutItem
+                                                x:Uid="HomePage_FilterVideo"
+                                                AutomationProperties.AutomationId="Home_FilterOption2"
+                                                Click="RecentCaptureFilterItem_Click"
+                                                GroupName="RecentCaptureFilter"
+                                                IsChecked="{x:Bind IsSelectedOption(ViewModel.SelectedMediaTypeIndex, 2), Mode=OneWay}"
+                                                Tag="2"
+                                                Text="Video" />
+                                            <RadioMenuFlyoutItem
+                                                x:Uid="HomePage_FilterAudio"
+                                                AutomationProperties.AutomationId="Home_FilterOption3"
+                                                Click="RecentCaptureFilterItem_Click"
+                                                GroupName="RecentCaptureFilter"
+                                                IsChecked="{x:Bind IsSelectedOption(ViewModel.SelectedMediaTypeIndex, 3), Mode=OneWay}"
+                                                Tag="3"
+                                                Text="Audio" />
+                                        </MenuFlyout>
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
+                                <Button
+                                    x:Uid="HomePage_ClearHistoryButton"
+                                    AutomationProperties.AutomationId="Home_ClearRecentCaptures"
+                                    AutomationProperties.Name="Clear recent history"
+                                    Background="Transparent"
+                                    BorderBrush="Transparent"
+                                    Click="ClearRecentHistoryButton_Click"
+                                    IsEnabled="{x:Bind CanClearRecentHistory(ViewModel.IsLoadingRecentCaptures), Mode=OneWay}"
+                                    ToolTipService.ToolTip="Clear recent history. Your files will not be deleted.">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <SymbolIcon Symbol="Clock" />
+                                        <TextBlock x:Uid="HomePage_ClearRecentCapturesButton" Text="Clear history" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
 
-                                    <Border
-                                        Background="{ThemeResource HomeTileBackgroundBrush}"
-                                        BorderBrush="{ThemeResource HomeGlassStrokeBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="8"
-                                        Translation="0,0,18">
-                                        <Border.Shadow>
-                                            <ThemeShadow />
-                                        </Border.Shadow>
-                                        <Grid>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="*" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
+                        <Rectangle
+                            Grid.Row="1"
+                            Height="1"
+                            HorizontalAlignment="Stretch"
+                            Fill="{ThemeResource SystemControlForegroundBaseHighBrush}" />
 
-                                            <Grid Background="{ThemeResource HomePreviewBackgroundBrush}" CornerRadius="8,8,0,0">
-                                                <Image
-                                                    x:Name="RecentCapturePreviewImage"
-                                                    Opacity="0"
-                                                    Stretch="UniformToFill" />
-                                                <Grid
-                                                    x:Name="RecentCaptureFallback"
-                                                    HorizontalAlignment="Stretch"
-                                                    VerticalAlignment="Stretch">
-                                                    <FontIcon
-                                                        FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                                        FontSize="38"
-                                                        Glyph="{x:Bind IconGlyph, Mode=OneWay}"
-                                                        Opacity=".72" />
+                        <GridView
+                            x:Name="RecentCapturesGridView"
+                            Grid.Row="2"
+                            Margin="0,8"
+                            AutomationProperties.AutomationId="Home_RecentCaptures"
+                            CanDragItems="False"
+                            ContainerContentChanging="RecentCapturesGridView_ContainerContentChanging"
+                            IsItemClickEnabled="True"
+                            IsSwipeEnabled="False"
+                            ItemClick="RecentCapturesGridView_ItemClick"
+                            ItemContainerStyle="{StaticResource RecentCaptureGridViewItemStyle}"
+                            ItemsSource="{x:Bind ViewModel.RecentCaptures, Mode=OneWay}"
+                            KeyDown="RecentCapturesGridView_KeyDown"
+                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                            ScrollViewer.HorizontalScrollMode="Disabled"
+                            ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                            ScrollViewer.VerticalScrollMode="Disabled"
+                            SelectionMode="None"
+                            SizeChanged="RecentCapturesGridView_SizeChanged">
+                            <GridView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsWrapGrid ItemWidth="248" Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </GridView.ItemsPanel>
+                            <GridView.ItemTemplate>
+                                <DataTemplate x:DataType="recent:RecentCaptureViewModel">
+                                    <Grid
+                                        x:Name="RecentCaptureCard"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Stretch"
+                                        ToolTipService.ToolTip="{x:Bind FilePath}">
+                                        <Grid.ContextFlyout>
+                                            <MenuFlyout>
+                                                <MenuFlyoutItem
+                                                    x:Uid="HomePage_RecentCaptureOpenMenuItem"
+                                                    Click="OpenRecentCaptureMenuItem_Click"
+                                                    CommandParameter="{x:Bind}"
+                                                    Icon="Folder"
+                                                    Text="Open" />
+
+                                                <MenuFlyoutItem
+                                                    x:Uid="HomePage_RecentCaptureRemoveMenuItem"
+                                                    Click="RemoveRecentCaptureMenuItem_Click"
+                                                    CommandParameter="{x:Bind}"
+                                                    Icon="Clock"
+                                                    Text="Remove from history" />
+                                            </MenuFlyout>
+                                        </Grid.ContextFlyout>
+
+                                        <Border
+                                            Background="{ThemeResource HomeTileBackgroundBrush}"
+                                            BorderBrush="{ThemeResource HomeGlassStrokeBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Translation="0,0,18">
+                                            <Border.Shadow>
+                                                <ThemeShadow />
+                                            </Border.Shadow>
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+
+                                                <Grid Background="{ThemeResource HomePreviewBackgroundBrush}" CornerRadius="8,8,0,0">
+                                                    <Image
+                                                        x:Name="RecentCapturePreviewImage"
+                                                        Opacity="0"
+                                                        Stretch="UniformToFill" />
+                                                    <Grid
+                                                        x:Name="RecentCaptureFallback"
+                                                        HorizontalAlignment="Stretch"
+                                                        VerticalAlignment="Stretch">
+                                                        <FontIcon
+                                                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                            FontSize="38"
+                                                            Glyph="{x:Bind IconGlyph, Mode=OneWay}"
+                                                            Opacity=".72" />
+                                                    </Grid>
+                                                    <Border
+                                                        Width="30"
+                                                        Height="30"
+                                                        Margin="10"
+                                                        HorizontalAlignment="Right"
+                                                        VerticalAlignment="Top"
+                                                        Background="{ThemeResource HomeGlassBrush}"
+                                                        BorderBrush="{ThemeResource HomeGlassStrokeBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="8"
+                                                        ToolTipService.ToolTip="{x:Bind CaptureTypeLabel, Mode=OneWay}">
+                                                        <FontIcon
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                            FontSize="13"
+                                                            Glyph="{x:Bind IconGlyph, Mode=OneWay}" />
+                                                    </Border>
                                                 </Grid>
-                                                <Border
-                                                    Width="30"
-                                                    Height="30"
-                                                    Margin="10"
-                                                    HorizontalAlignment="Right"
-                                                    VerticalAlignment="Top"
-                                                    Background="{ThemeResource HomeGlassBrush}"
-                                                    BorderBrush="{ThemeResource HomeGlassStrokeBrush}"
-                                                    BorderThickness="1"
-                                                    CornerRadius="8"
-                                                    ToolTipService.ToolTip="{x:Bind CaptureTypeLabel, Mode=OneWay}">
-                                                    <FontIcon
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"
-                                                        FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                                        FontSize="13"
-                                                        Glyph="{x:Bind IconGlyph, Mode=OneWay}" />
-                                                </Border>
+
+                                                <StackPanel
+                                                    Grid.Row="1"
+                                                    Padding="12,10,12,12"
+                                                    Spacing="3">
+                                                    <TextBlock
+                                                        FontWeight="SemiBold"
+                                                        MaxLines="1"
+                                                        Text="{x:Bind FileName, Mode=OneWay}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock
+                                                        FontSize="11"
+                                                        MaxLines="1"
+                                                        Opacity=".64"
+                                                        Text="{x:Bind FilePath, Mode=OneWay}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
                                             </Grid>
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </GridView.ItemTemplate>
+                        </GridView>
 
-                                            <StackPanel
-                                                Grid.Row="1"
-                                                Padding="12,10,12,12"
-                                                Spacing="3">
-                                                <TextBlock
-                                                    FontWeight="SemiBold"
-                                                    MaxLines="1"
-                                                    Text="{x:Bind FileName, Mode=OneWay}"
-                                                    TextTrimming="CharacterEllipsis" />
-                                                <TextBlock
-                                                    FontSize="11"
-                                                    MaxLines="1"
-                                                    Opacity=".64"
-                                                    Text="{x:Bind FilePath, Mode=OneWay}"
-                                                    TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </Border>
-                                </Grid>
-                            </DataTemplate>
-                        </GridView.ItemTemplate>
-                    </GridView>
-
-                    <StackPanel
-                        Grid.Row="1"
-                        MinHeight="220"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Spacing="10"
-                        Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.IsRecentCapturesEmpty), Mode=OneWay}">
-                        <FontIcon
-                            FontFamily="{StaticResource SymbolThemeFontFamily}"
-                            FontSize="42"
-                            Glyph="{StaticResource PhotoCollection}"
-                            Opacity=".65" />
-                        <TextBlock
-                            x:Uid="HomePage_EmptyRecentCapturesLabel"
-                            Opacity=".72"
-                            Text="No captures yet"
-                            TextAlignment="Center" />
-                    </StackPanel>
-
-                    <StackPanel
-                        Grid.Row="2"
-                        HorizontalAlignment="Center"
-                        Orientation="Horizontal"
-                        Spacing="8"
-                        Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.ShowRecentCapturesLoading), Mode=OneWay}">
-                        <ProgressRing
-                            Width="20"
-                            Height="20"
-                            IsActive="{x:Bind ViewModel.ShowRecentCapturesLoading, Mode=OneWay}" />
-                        <TextBlock
-                            x:Uid="HomePage_LoadingRecentCapturesLabel"
+                        <StackPanel
+                            Grid.Row="2"
+                            Padding="24"
+                            HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Opacity=".72"
-                            Text="Loading more captures" />
-                    </StackPanel>
-                </Grid>
-            </StackPanel>
+                            Spacing="10"
+                            Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.IsRecentCapturesEmpty), Mode=OneWay}">
+                            <FontIcon
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                FontSize="42"
+                                Glyph="{StaticResource PhotoCollection}"
+                                Opacity=".65" />
+                            <TextBlock
+                                x:Uid="HomePage_EmptyRecentCapturesLabel"
+                                Opacity=".72"
+                                TextAlignment="Center"
+                                Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.IsUnfilteredRecentCapturesEmpty), Mode=OneWay}" />
+                            <TextBlock
+                                x:Uid="HomePage_NoMatchingCaptures"
+                                AutomationProperties.AutomationId="Home_NoMatchingCaptures"
+                                Opacity=".72"
+                                TextAlignment="Center"
+                                TextWrapping="WrapWholeWords"
+                                Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.IsFilteredRecentCapturesEmpty), Mode=OneWay}" />
+                        </StackPanel>
+
+                        <StackPanel
+                            Grid.Row="3"
+                            HorizontalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.ShowRecentCapturesLoading), Mode=OneWay}">
+                            <ProgressRing
+                                Width="20"
+                                Height="20"
+                                IsActive="{x:Bind ViewModel.ShowRecentCapturesLoading, Mode=OneWay}" />
+                            <TextBlock
+                                x:Uid="HomePage_LoadingRecentCapturesLabel"
+                                VerticalAlignment="Center"
+                                Opacity=".72" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Grid>
         </ScrollViewer>
+
+        <ContentDialog
+            x:Name="ClearRecentHistoryDialog"
+            x:Uid="HomePage_ClearHistoryDialog"
+            Title="Clear all recent history?"
+            AutomationProperties.AutomationId="Home_ClearHistoryDialog"
+            CloseButtonText="Cancel"
+            DefaultButton="Close"
+            PrimaryButtonText="Clear history"
+            Style="{StaticResource DefaultContentDialogStyle}">
+            <TextBlock
+                x:Uid="HomePage_ClearHistoryExplanation"
+                Text="This removes all recently captured or opened files from your history, including files hidden by filters. The files themselves will not be deleted."
+                TextWrapping="WrapWholeWords" />
+        </ContentDialog>
 
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="AdaptiveStates">
@@ -473,6 +605,10 @@
                     <VisualState.Setters>
                         <Setter Target="PageContentStack.Padding" Value="16,20,16,32" />
                         <Setter Target="PageContentStack.Spacing" Value="22" />
+                        <Setter Target="RecentCapturesHeaderText.(Grid.ColumnSpan)" Value="2" />
+                        <Setter Target="RecentCaptureActionsPanel.(Grid.Row)" Value="1" />
+                        <Setter Target="RecentCaptureActionsPanel.(Grid.Column)" Value="0" />
+                        <Setter Target="RecentCaptureActionsPanel.(Grid.ColumnSpan)" Value="2" />
                         <Setter Target="HeroGrid.ColumnSpacing" Value="0" />
                         <Setter Target="HeroTextPanel.MaxWidth" Value="10000" />
                         <Setter Target="HeroTextPanel.(Grid.ColumnSpan)" Value="2" />
@@ -502,7 +638,7 @@
                 </VisualState>
                 <VisualState x:Name="Medium">
                     <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="700" />
+                        <AdaptiveTrigger MinWindowWidth="600" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
                         <Setter Target="PageContentStack.Padding" Value="24,24,24,40" />

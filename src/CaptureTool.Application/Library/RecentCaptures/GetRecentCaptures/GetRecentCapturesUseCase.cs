@@ -43,6 +43,7 @@ internal sealed class GetRecentCapturesUseCase : IGetRecentCapturesUseCase
                 int take = request.Take <= 0 ? 5 : request.Take;
 
                 var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var capturedDates = new Dictionary<string, DateTimeOffset?>(StringComparer.OrdinalIgnoreCase);
                 if (_assets != null)
                 {
                     try
@@ -52,9 +53,14 @@ internal sealed class GetRecentCapturesUseCase : IGetRecentCapturesUseCase
                             .Where(path => path != null).Distinct(StringComparer.OrdinalIgnoreCase).Select(path => (Path: path!, Asset: asset)))
                             .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase))
                         {
-                            if (group.Count() == 1 && group.First().Asset.Name is { } name)
+                            if (group.Count() == 1)
                             {
-                                names[group.Key] = name.Text;
+                                var asset = group.First().Asset;
+                                capturedDates[group.Key] = asset.CapturedAt;
+                                if (asset.Name is { } name)
+                                {
+                                    names[group.Key] = name.Text;
+                                }
                             }
                         }
                     }
@@ -71,15 +77,34 @@ internal sealed class GetRecentCapturesUseCase : IGetRecentCapturesUseCase
                     _recentCaptureCatalog.RemoveRange(missingFilePaths);
                 }
 
-                IReadOnlyList<RecentCapture> requestedCaptures = catalogEntries
+                var matchingEntries = catalogEntries
                     .Where(entry => _fileSystem.FileExists(entry.FilePath))
-                    .OrderByDescending(entry => entry.LastActivityUtc)
+                    .Where(entry => request.MediaType is null || entry.CaptureFileType == request.MediaType);
+                // Unknown capture dates stay last in either direction; activity is not a capture date.
+                var orderedEntries = request.SortOrder switch
+                {
+                    RecentCaptureSortOrder.DateCapturedAscending => matchingEntries
+                        .OrderBy(entry => capturedDates.GetValueOrDefault(entry.FilePath) is null)
+                        .ThenBy(entry => capturedDates.GetValueOrDefault(entry.FilePath))
+                        .ThenByDescending(entry => entry.LastActivityUtc),
+                    RecentCaptureSortOrder.DateCapturedDescending => matchingEntries
+                        .OrderBy(entry => capturedDates.GetValueOrDefault(entry.FilePath) is null)
+                        .ThenByDescending(entry => capturedDates.GetValueOrDefault(entry.FilePath))
+                        .ThenByDescending(entry => entry.LastActivityUtc),
+                    RecentCaptureSortOrder.FileNameAscending => matchingEntries
+                        .OrderBy(entry => Path.GetFileName(entry.FilePath), StringComparer.CurrentCultureIgnoreCase),
+                    RecentCaptureSortOrder.FileNameDescending => matchingEntries
+                        .OrderByDescending(entry => Path.GetFileName(entry.FilePath), StringComparer.CurrentCultureIgnoreCase),
+                    _ => matchingEntries.OrderByDescending(entry => entry.LastActivityUtc),
+                };
+                IReadOnlyList<RecentCapture> requestedCaptures = orderedEntries
+                    .ThenBy(entry => entry.FilePath, StringComparer.OrdinalIgnoreCase)
+                    .Skip(skip)
+                    .Take(take + 1)
                     .Select(entry => new RecentCapture(
                         entry.FilePath,
                         names.GetValueOrDefault(entry.FilePath) ?? Path.GetFileName(entry.FilePath),
                         entry.CaptureFileType))
-                    .Skip(skip)
-                    .Take(take + 1)
                     .ToArray();
 
                 IReadOnlyList<RecentCapture> recentCaptures = requestedCaptures
