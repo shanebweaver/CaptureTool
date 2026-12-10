@@ -121,6 +121,7 @@ public sealed partial class ImageEditTextExtractionUiTests
         window.Patterns.Transform.Pattern.Resize(900, 950);
         OpenSettings();
         SaveScreenshot("settings-narrow");
+        SelectSettingsSection(window, automation, "Appearance");
         WaitForElementByName(window, automation, resources["AppTheme_Dark"], InteractionTimeout).Patterns.SelectionItem.Pattern.Select();
         Thread.Sleep(250); // Allow the theme change to render before the visual artifact is captured.
         SaveScreenshot("settings-dark");
@@ -130,14 +131,8 @@ public sealed partial class ImageEditTextExtractionUiTests
             window.Focus();
             WaitForElementByName(window, automation, resources["AppMenu_FileMenuItem.Title"], InteractionTimeout).Click();
             WaitForElement(window, automation, "AppMenu_SettingsItem", InteractionTimeout).Patterns.Invoke.Pattern.Invoke();
+            SelectSettingsSection(window, automation, "Privacy");
             AutomationElement target = Element("CaptureMemoryConsent");
-            var scroll = window.FindAllDescendants().First(element => element.Patterns.Scroll.IsSupported &&
-                element.Patterns.Scroll.Pattern.VerticallyScrollable.Value).Patterns.Scroll.Pattern;
-            for (int i = 0; i < 15 && target.IsOffscreen; i++)
-            {
-                scroll.Scroll(ScrollAmount.NoAmount, ScrollAmount.LargeIncrement);
-                Thread.Sleep(100);
-            }
             Assert.IsFalse(target.IsOffscreen, "Capture Memory settings should be visible.");
             target.Focus();
         }

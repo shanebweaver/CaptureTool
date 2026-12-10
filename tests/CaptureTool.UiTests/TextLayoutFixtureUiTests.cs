@@ -46,6 +46,7 @@ public sealed partial class ImageEditTextExtractionUiTests
             // Exercise the busy effect in dark mode without changing the desktop theme.
             WaitForElementByName(window, automation, "File", InteractionTimeout).Click();
             Element("AppMenu_SettingsItem").Patterns.Invoke.Pattern.Invoke();
+            SelectSettingsSection(window, automation, "Appearance");
             WaitForElementByName(window, automation, "Dark", InteractionTimeout).Patterns.SelectionItem.Pattern.Select();
             WaitForElementByName(window, automation, "Back", InteractionTimeout).Patterns.Invoke.Pattern.Invoke();
             Element("ImageEdit_CommandBar");
