@@ -73,7 +73,7 @@ public sealed partial class ImageEditTextExtractionUiTests
                 Element("AppMenu_HomeItem").Patterns.Invoke.Pattern.Invoke();
                 var captures = Element("Home_RecentCaptures");
                 WaitFor(() => captures.FindFirstDescendant(automation.ConditionFactory.ByControlType(ControlType.ListItem)),
-                    InteractionTimeout, "recording in recent captures").DoubleClick();
+                    InteractionTimeout, "recording in recent captures").Click();
                 Element(commandBar);
                 WaitForElementRemoved(window, automation, "CaptureDetailsPane", InteractionTimeout);
             }
@@ -112,14 +112,14 @@ public sealed partial class ImageEditTextExtractionUiTests
                 WaitForElementRemoved(window, automation, "CaptureDetailsPane", InteractionTimeout);
                 if (media == "video")
                     WaitFor(() => Element("VideoEdit_TrimButton").IsEnabled ? window : null, InteractionTimeout, "video playback restored");
-                else if (media == "audio") Element("ProgressSlider");
+                else if (media == "audio") Element("AudioWaveform_Time");
             }
             Element("Editor_DetailsToggle").Patterns.Toggle.Pattern.Toggle();
             Assert.IsTrue(Element("CapturePane_DetailsTab").Patterns.SelectionItem.Pattern.IsSelected.Value,
                 "Returning to an editor must start on File Details.");
             Element("CapturePane_SummaryTab").Patterns.SelectionItem.Pattern.Select();
             Element(summaryState is "empty" or "unvisited" ? "CaptureAction_Summary" : "CaptureSummary_Result");
-            AssertDetailsLayout(window, automation, commandBar, media switch { "image" => "ZoomSlider", "audio" => "ProgressSlider", _ => null });
+            AssertDetailsLayout(window, automation, commandBar, media switch { "image" => "ZoomSlider", "audio" => "AudioWaveform_PositionText", _ => null });
         }
         finally
         {

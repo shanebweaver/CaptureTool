@@ -2140,4 +2140,12 @@ SOFTWARE.
   <data name="AudioWaveform_Partial" xml:space="preserve"><value>Certaines données de la forme d’onde sont indisponibles. La lecture audio reste disponible.</value></data>
   <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Les données de la forme d’onde sont indisponibles. La lecture audio reste disponible.</value></data>
   <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Réessayer</value></data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.Name" xml:space="preserve">
+    <value>Position de lecture</value>
+  </data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Position et durée en secondes. Les flèches gauche et droite déplacent la position d’une seconde, ou de dix avec Maj. Début et Fin vont aux extrémités. Échap annule le glissement.</value>
+  </data>
+  <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>Position</value></data>
+  <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>Durée</value></data>
 </root>

@@ -38,7 +38,7 @@ public sealed class AudioEditPageViewModelWaveformTests
             [new(TimeSpan.Zero, TimeSpan.FromSeconds(1), 0), new(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), .3)]));
         await viewModel.WaveformPreparation;
 
-        viewModel.WaveformBars.Select(bar => bar.Level).Should().Equal(0, .3);
+        viewModel.Waveform.State.Envelope![0].Peak.Should().Be(0);
         viewModel.Waveform.State.Envelope![1].Start.Should().Be(TimeSpan.FromSeconds(1));
         viewModel.Waveform.State.Position.Should().Be(TimeSpan.FromSeconds(1));
         viewModel.Waveform.State.IsPlaying.Should().BeTrue();
@@ -61,36 +61,7 @@ public sealed class AudioEditPageViewModelWaveformTests
         viewModel.IsMediaReady.Should().BeTrue();
         viewModel.Waveform.CanRetry.Should().BeTrue();
         viewModel.Waveform.State.CanSeek.Should().BeTrue();
-        viewModel.WaveformBars.Should().BeEmpty();
-    }
-
-    [TestMethod]
-    public void SetWaveformLevels_ShouldCreateOneBarPerLevel()
-    {
-        AudioEditPageViewModel viewModel = CreateViewModel();
-
-        viewModel.SetWaveformLevels([-1, .5, 2]);
-
-        viewModel.WaveformBars.Should().HaveCount(3);
-        viewModel.WaveformBars[0].Height.Should().Be(0);
-        viewModel.WaveformBars[1].Height.Should().Be(66);
-        viewModel.WaveformBars[2].Height.Should().Be(132);
-        viewModel.WaveformBars[0].Level.Should().Be(0);
-        viewModel.WaveformBars[1].Level.Should().Be(.5);
-        viewModel.WaveformBars[2].Level.Should().Be(1);
-    }
-
-    [TestMethod]
-    public void SetWaveformLevels_ShouldReplaceExistingBars()
-    {
-        AudioEditPageViewModel viewModel = CreateViewModel();
-
-        viewModel.SetWaveformLevels([0, .25, .5, .75, 1]);
-        viewModel.SetWaveformLevels([.5]);
-
-        viewModel.WaveformBars.Should().ContainSingle();
-        viewModel.WaveformBars[0].Height.Should().Be(66);
-        viewModel.WaveformBars[0].Level.Should().Be(.5);
+        viewModel.Waveform.State.Envelope.Should().BeNull();
     }
 
     [TestMethod]

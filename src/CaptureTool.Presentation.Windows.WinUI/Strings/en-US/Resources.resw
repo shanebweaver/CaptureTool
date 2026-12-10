@@ -2408,4 +2408,12 @@ SOFTWARE.
   <data name="AudioWaveform_Partial" xml:space="preserve"><value>Some waveform data is unavailable. Audio playback is still available.</value></data>
   <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Waveform data is unavailable. Audio playback is still available.</value></data>
   <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Try again</value></data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.Name" xml:space="preserve">
+    <value>Playback position</value>
+  </data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Position and duration in seconds. Left and Right seek one second; hold Shift for ten seconds. Home and End go to the beginning and end. Escape cancels a drag.</value>
+  </data>
+  <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>Position</value></data>
+  <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>Duration</value></data>
 </root>

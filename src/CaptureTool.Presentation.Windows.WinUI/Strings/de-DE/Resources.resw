@@ -2134,4 +2134,12 @@ SOFTWARE.
   <data name="AudioWaveform_Partial" xml:space="preserve"><value>Einige Wellenformdaten sind nicht verfügbar. Die Audiowiedergabe ist weiterhin verfügbar.</value></data>
   <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Wellenformdaten sind nicht verfügbar. Die Audiowiedergabe ist weiterhin verfügbar.</value></data>
   <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Erneut versuchen</value></data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.Name" xml:space="preserve">
+    <value>Wiedergabeposition</value>
+  </data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Position und Dauer in Sekunden. Links und Rechts springen eine Sekunde, mit Umschalt zehn Sekunden. Pos1 und Ende springen zum Anfang und Ende. Escape bricht das Ziehen ab.</value>
+  </data>
+  <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>Position</value></data>
+  <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>Dauer</value></data>
 </root>

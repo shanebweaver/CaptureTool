@@ -31,8 +31,9 @@ envelope storage for that case, at most 2,048 displayed bars and 64 ruler labels
 These are implementation budgets, not claims about measured native rendering.
 The WAV preparation adapter caps its envelope at 262,144 spans, coarsening longer
 files while retaining peaks, and streams PCM through a 64 KiB buffer. Future
-decoder integrations must preserve these bounds. The existing editor still
-projects spans to pixel bars until layer 5 replaces its rendering path.
+decoder integrations must preserve these bounds. The editor's shared control
+queries these spans directly and creates at most 2,048 drawing bars; the editor
+ViewModel no longer projects a pixel object for each source span.
 
 The page's state distinguishes source identity, mode, known duration, confirmed
 position, media state, and waveform availability. A preparation request carries
@@ -59,16 +60,16 @@ abandons the old gesture without resuming the old media. Unknown duration and
 unavailable media prohibit navigation. Keyboard and accessibility requests use
 the same clamping rules as pointer input.
 
-The WinUI control will use the existing Win2D dependency to draw bars, a dotted
+The WinUI control uses the existing Win2D dependency to draw bars, a dotted
 baseline, elapsed/future styling, and the playback/recording heads. XAML text above
-the drawing surface will supply the ruler and status messages, with measurements
+the drawing surface supplies the ruler and status messages, with measurements
 at the current text scale passed into the layout model. This avoids allocating a
 XAML element for every audio span. Playback caches bar/ruler layout until data or
 geometry changes; position updates redraw the head and elapsed styling. Capture
 can refresh at up to 20 Hz, independently of audio aggregation. A single automation
 peer exposes time; bars never become automation children. Theme resources and
 text scaling are resolved by the control. No motion animation is required. The
-control will neither open files nor own a player, capture session, or decoder.
+control neither opens files nor owns a player, capture session, or decoder.
 
 ## Delivery and gates
 
@@ -90,10 +91,13 @@ control will neither open files nor own a player, capture session, or decoder.
    - **4b, live capture**: verify CaptureKit's timestamp, PCM format, saved-mix
      callback, and pause semantics before adapting live data. Aggregate every
      accepted audio frame before throttling UI notifications.
-5. **Shared control and page integration**: bind both pages to the same control;
-   remove pixel bars from ViewModels and the duplicate transport slider. Keep
-   transport readouts/actions. Add independent waveform loading/error/retry,
-   cancellation on unload, stale media-event guards, and transcript navigation.
+5. **Shared control and page integration**:
+   - **5a, playback**: draw the envelope with Win2D and measured XAML ruler labels;
+     remove editor pixel bars and the duplicate transport slider. Keep transport
+     actions and position/duration readouts. Wire pointer, keyboard, accessibility,
+     and transcript navigation through the shared state and intent model.
+   - **5b, capture**: bind the capture page to the same control after 4b provides
+     trustworthy timed live data. Remove the capture ViewModel's pixel projection.
 6. **Windows acceptance**: UI automation plus visual/manual checks for pointer,
    touch, keyboard, screen reader, themes, minimum/default/maximized layouts,
    details-pane resizing, display/text scaling, and packaged NativeAOT. Exercise
@@ -110,9 +114,9 @@ pure-model tests.
 The original baseline at `4ad5d26d` passes 496 presentation tests. Both ViewModels
 expose pixel bars; capture discards callbacks inside a wall-clock 50 ms throttle.
 The original editor's nested RIFF reader and captured-history fallback had no
-shared timed-data contract. Layer 4a replaces both editor paths. Capture still
-uses the previous callback path, and long playback can still scroll until the
-shared-control layer replaces the existing rendering.
+shared timed-data contract. Layer 4a replaces both editor paths, and layer 5a
+removes playback scrolling. Capture still uses the previous callback and pixel
+projection until the live-data contract is available.
 
 #519 is open and its MP3 decoder is absent from this checkout. This feature must
 integrate that work, not add a second decoder or expand into format/export work.
@@ -175,9 +179,28 @@ itself and does not depend on these incomplete live metadata fields.
 - Final layer 4a regression: 562 presentation tests, 466 infrastructure tests
   (including 18 reader cases), and six desktop cases pass. The full Release/x64
   solution build finishes with zero warnings and zero errors.
-- Layer 4b, #519 decoder integration, and layers 5–6 remain pending. Product
-  acceptance, packaged NativeAOT, broader accessibility/scaling, and codec
-  coverage are not claimed complete by these checks.
+- Layer 5a rendering gate: all 560 presentation tests pass after removing two
+  obsolete pixel-projection tests. Pulse alignment and waveform-only retry pass
+  against the shared renderer; peak centers are within 3.5 physical pixels of the
+  head at the three tested widths. Range-based seeking and fitted overviews also
+  pass for 19.14-second and two-hour WAV files.
+- Windows Media Foundation confirms an interior seek in the 10 ms WAV fixture at
+  zero. The short-clip check follows that confirmed clock position when checking
+  the rendered head, rather than requiring sub-frame native seek precision.
+- Layer 5a interaction checks pass from both playing and paused states: silent
+  drag preview, commit, Escape cancellation, resize during drag, silence clicks,
+  boundary clamping, keyboard increments, and Home/End. The desktop checks also
+  verify one accessible time control, preview readouts, exact natural-end display,
+  replay, and details-pane resizing without a seek.
+- Final layer 5a regression: 560 presentation tests and all 17 targeted desktop
+  cases pass. The desktop set includes transcript navigation, recording rename,
+  hidden media tabs, and audio/video About-and-back navigation. The Release/x64
+  solution build finishes with zero warnings and zero errors. Test input now uses
+  a single click for Home's single-click recording action, actual pointer movement
+  for captured drags, and extended-key flags for Shift+Arrow.
+- Layer 4b, #519 integration, capture binding in 5b, and broader layer 6 acceptance
+  remain pending. Product acceptance, packaged NativeAOT, broader accessibility/
+  scaling, and codec coverage are not claimed complete by these checks.
 
 ## Playback alignment correction in the existing editor
 
@@ -189,14 +212,16 @@ error independently of playback refresh latency or capture callback timing.
 
 The existing ItemsRepeater measured bars on the display's physical-pixel grid,
 while track length and the playhead used fractional, unsnapped widths. Rounding
-accumulated over the bars. The editor now snaps bar width and spacing once using
-the current rasterization scale and uses that same pitch for the track and its
-time mapping. Display-scale changes also recompute the layout. The playback clock
-and recording data are unchanged by this correction.
+accumulated over the bars. The correction snapped bar width and spacing once using
+the current rasterization scale and used that same pitch for the track and its
+time mapping. Display-scale changes also recomputed the layout. The playback clock
+and recording data were unchanged by this correction.
 
 `AudioWaveform_KnownPulsesAlignWithPlaybackPosition` is an isolated desktop
 regression that compares the actual rendered pulse and playhead pixels at all
 three widths. Its four-pixel tolerance covers antialiasing and the narrow bar/head
 artwork. It failed before the correction and measured 0.0 pixels of error at all
-three widths afterward. This fixes the existing editor while the shared-control
-integration remains pending.
+three widths afterward. Layer 5a subsequently replaced that editor renderer with
+the shared control. The historical zero-error
+measurements above describe the corrected ItemsRepeater; the shared renderer
+instead aggregates timed intervals to bounded display detail.

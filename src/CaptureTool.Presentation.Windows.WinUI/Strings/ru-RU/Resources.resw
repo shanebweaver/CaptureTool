@@ -2140,4 +2140,12 @@ SOFTWARE.
   <data name="AudioWaveform_Partial" xml:space="preserve"><value>Некоторые данные звуковой волны недоступны. Воспроизведение аудио по-прежнему доступно.</value></data>
   <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Данные звуковой волны недоступны. Воспроизведение аудио по-прежнему доступно.</value></data>
   <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Повторить</value></data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.Name" xml:space="preserve">
+    <value>Позиция воспроизведения</value>
+  </data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Позиция и длительность в секундах. Стрелки влево и вправо перемещают на секунду, с Shift — на десять секунд. Home и End переходят к началу и концу. Escape отменяет перетаскивание.</value>
+  </data>
+  <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>Позиция</value></data>
+  <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>Длительность</value></data>
 </root>

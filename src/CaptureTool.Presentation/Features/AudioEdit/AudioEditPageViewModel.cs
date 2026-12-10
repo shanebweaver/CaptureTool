@@ -8,13 +8,10 @@ using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.Telemetry;
 using CaptureTool.Application.Abstractions.UseCases;
 using CaptureTool.Domain.FileSystem;
-using CaptureTool.Domain.Audio;
 using CaptureTool.Presentation.Features.Audio;
 using CaptureTool.Presentation.Features.Media;
 using CaptureTool.Presentation.ViewModels;
 using CommunityToolkit.Mvvm.Input;
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 
 namespace CaptureTool.Presentation.Features.AudioEdit;
 
@@ -39,10 +36,6 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         }
         if (Matches(DetailsSourcePath)) DetailsSourcePath = rename.NewPath;
     }
-
-
-    private const double WaveformMinBarHeight = 0;
-    private const double WaveformMaxBarHeight = 132;
 
     public IAsyncRelayCommand SaveCommand { get; }
     public IAsyncRelayCommand CopyCommand { get; }
@@ -101,17 +94,10 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     private readonly IOpenAudioFolderUseCase _openAudioFolderAction;
     public AudioWaveformSessionViewModel Waveform { get; }
     public Task WaveformPreparation { get; private set; } = Task.CompletedTask;
-    private AudioWaveformEnvelope? _displayedEnvelope;
     private readonly ILocalizationService? _localizationService;
     private readonly ITelemetryService? _telemetryService;
     private readonly IScratchArtifactStore? _scratchArtifactStore;
     private readonly IFileSystem? _fileSystem;
-
-    public ObservableCollection<AudioWaveformBarViewModel> WaveformBars
-    {
-        get;
-        private set => Set(ref field, value);
-    }
 
     public AudioEditPageViewModel(
         ISaveAudioFileUseCase saveAction,
@@ -129,7 +115,6 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         _openExternalEditorAction = openExternalEditorAction;
         _openAudioFolderAction = openAudioFolderAction;
         Waveform = waveform;
-        Waveform.PropertyChanged += Waveform_PropertyChanged;
         _telemetryService = telemetryService;
         _localizationService = localizationService;
         _scratchArtifactStore = scratchArtifactStore;
@@ -144,13 +129,10 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         IsAudioReady = false;
         MediaLoadState = MediaLoadState.Loading;
         MediaFailureMessage = string.Empty;
-        WaveformBars = [];
-        ResetWaveform();
     }
 
     public override void Dispose()
     {
-        Waveform.PropertyChanged -= Waveform_PropertyChanged;
         Waveform.Dispose();
         if (!string.IsNullOrWhiteSpace(AudioPath))
         {
@@ -170,7 +152,6 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
         AudioPath = audio.FilePath;
         DetailsSourcePath = audio.PersistentFilePath ?? audio.FilePath;
-        ResetWaveform();
         WaveformPreparation = Waveform.OpenAsync(audio.FilePath);
         IsAudioReady = true;
         BeginMediaLoading();
@@ -231,43 +212,6 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     {
         BeginMediaLoading();
         if (Waveform.CanRetry) WaveformPreparation = Waveform.RetryAsync();
-    }
-
-    private void Waveform_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(AudioWaveformSessionViewModel.State) ||
-            ReferenceEquals(_displayedEnvelope, Waveform.State.Envelope)) return;
-        _displayedEnvelope = Waveform.State.Envelope;
-        // Compatibility projection for the existing ItemsRepeater. The shared
-        // control will consume the timed envelope directly in the next UI layer.
-        SetWaveformLevels(_displayedEnvelope is { } envelope
-            ? Enumerable.Range(0, envelope.Count).Select(index => envelope[index].Peak).ToArray()
-            : []);
-    }
-
-    public void SetWaveformLevels(IReadOnlyList<double> levels)
-    {
-        ObservableCollection<AudioWaveformBarViewModel> bars = [];
-
-        foreach (double level in levels)
-        {
-            double clampedLevel = Math.Clamp(level, 0, 1);
-            double height = GetWaveformBarHeight(clampedLevel);
-            bars.Add(new AudioWaveformBarViewModel(height, level: clampedLevel));
-        }
-
-        WaveformBars = bars;
-    }
-
-    private static double GetWaveformBarHeight(double level)
-    {
-        double clampedLevel = Math.Clamp(level, 0, 1);
-        return WaveformMinBarHeight + (clampedLevel * (WaveformMaxBarHeight - WaveformMinBarHeight));
-    }
-
-    private void ResetWaveform()
-    {
-        WaveformBars = [];
     }
 
     private async Task SaveAsync()
