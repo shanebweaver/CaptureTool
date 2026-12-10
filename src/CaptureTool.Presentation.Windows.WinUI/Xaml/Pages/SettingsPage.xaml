@@ -668,6 +668,35 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="28" />
                             </Grid.ColumnDefinitions>
+                            <SymbolIcon Symbol="Camera" />
+                            <StackPanel Grid.Column="1">
+                                <TextBlock x:Uid="Settings_CaptureType_Header" TextWrapping="WrapWholeWords" />
+                                <TextBlock x:Uid="Settings_CaptureType_Subtitle" FontSize="12" Opacity=".75" TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+                            <ComboBox
+                                x:Uid="Settings_CaptureType_ComboBox"
+                                Grid.Column="2"
+                                MinWidth="148"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="CaptureTypePreference"
+                                ItemsSource="{x:Bind ViewModel.CaptureTypePreferenceLabels}"
+                                SelectedIndex="{x:Bind ViewModel.SelectedCaptureTypePreferenceIndex, Mode=OneWay}"
+                                SelectionChanged="CaptureTypePreferenceComboBox_SelectionChanged" />
+                        </Grid>
+
+                        <Grid
+                            Padding="16,12"
+                            Background="{ThemeResource CardBackgroundFillColorDefault}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefault}"
+                            BorderThickness="1"
+                            ColumnSpacing="16"
+                            CornerRadius="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="28" />
+                            </Grid.ColumnDefinitions>
 
                             <SymbolIcon Symbol="Important" />
 

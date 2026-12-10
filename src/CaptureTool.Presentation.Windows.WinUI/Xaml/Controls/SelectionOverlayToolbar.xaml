@@ -52,6 +52,7 @@
         <!--  Capture type  -->
         <ComboBox
             x:Uid="SelectionOverlay_CaptureTypeComboBox"
+            AutomationProperties.AutomationId="CaptureTypeComboBox"
             MinWidth="148"
             Background="Transparent"
             BorderThickness="0"
@@ -74,6 +75,7 @@
         <!--  Close  -->
         <Button
             x:Uid="SelectionOverlay_CloseButton"
+            AutomationProperties.AutomationId="SelectionOverlay_CloseButton"
             Command="{x:Bind CloseCommand, Mode=OneWay}"
             Style="{StaticResource IconButtonStyle}">
             <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="{StaticResource Cancel}" />

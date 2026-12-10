@@ -838,8 +838,8 @@ By using this application, you acknowledge that you are responsible for managing
     <comment>The subtitle for the video auto save section on the settings page.</comment>
   </data>
   <data name="Settings_CaptureHeaderLabel.Text" xml:space="preserve">
-    <value>Capture protection</value>
-    <comment>The header for capture protection settings on the settings page.</comment>
+    <value>Capture</value>
+    <comment>The header for shared capture settings on the settings page.</comment>
   </data>
   <data name="Settings_CaptureWarnBeforeDiscard_HeaderLabel.Text" xml:space="preserve">
     <value>Warn before discarding captures</value>
@@ -2366,5 +2366,20 @@ SOFTWARE.
   </data>
   <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
     <value>Copied, but Windows couldn't keep the clipboard content available after the app closes. Keep the app open to paste, or try Copy again.</value>
+  </data>
+  <data name="Settings_CaptureType_Header.Text" xml:space="preserve">
+    <value>Default capture mode</value>
+  </data>
+  <data name="Settings_CaptureType_Subtitle.Text" xml:space="preserve">
+    <value>Choose the starting selection for images and videos. Remember keeps the last Rectangle, Window, or Monitor selection.</value>
+  </data>
+  <data name="Settings_CaptureType_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>Default capture mode</value>
+  </data>
+  <data name="Settings_CaptureType_Remember" xml:space="preserve">
+    <value>Remember</value>
+  </data>
+  <data name="Settings_CaptureType_Monitor" xml:space="preserve">
+    <value>Monitor</value>
   </data>
 </root>

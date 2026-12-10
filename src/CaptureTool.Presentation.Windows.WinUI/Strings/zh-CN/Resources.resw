@@ -631,8 +631,8 @@
     <value>捕获后自动将视频保存到视频文件夹中。</value>
   </data>
   <data name="Settings_CaptureHeaderLabel.Text" xml:space="preserve">
-    <value>捕获保护</value>
-    <comment>The header for capture protection settings on the settings page.</comment>
+    <value>捕获</value>
+    <comment>The header for shared capture settings on the settings page.</comment>
   </data>
   <data name="Settings_CaptureWarnBeforeDiscard_HeaderLabel.Text" xml:space="preserve">
     <value>丢弃捕获前警告</value>
@@ -2098,5 +2098,20 @@ SOFTWARE.
   </data>
   <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
     <value>已复制，但 Windows 无法在应用关闭后保留剪贴板内容。请保持应用打开以粘贴，或重试复制。</value>
+  </data>
+  <data name="Settings_CaptureType_Header.Text" xml:space="preserve">
+    <value>默认捕获模式</value>
+  </data>
+  <data name="Settings_CaptureType_Subtitle.Text" xml:space="preserve">
+    <value>选择图像和视频的初始捕获范围。“记住”会保留上次选择的矩形、窗口或显示器。</value>
+  </data>
+  <data name="Settings_CaptureType_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>默认捕获模式</value>
+  </data>
+  <data name="Settings_CaptureType_Remember" xml:space="preserve">
+    <value>记住</value>
+  </data>
+  <data name="Settings_CaptureType_Monitor" xml:space="preserve">
+    <value>显示器</value>
   </data>
 </root>

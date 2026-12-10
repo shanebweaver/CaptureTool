@@ -78,6 +78,23 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
         AppTheme.SystemDefault,
     ];
 
+    private static readonly string[] CaptureTypePreferences = [
+        CaptureTypeSettingValues.Remember,
+        CaptureTypeSettingValues.Rectangle,
+        CaptureTypeSettingValues.Window,
+        CaptureTypeSettingValues.Monitor,
+    ];
+
+    public string[] CaptureTypePreferenceLabels { get; }
+
+    public int SelectedCaptureTypePreferenceIndex
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    public IAsyncRelayCommand<int> UpdateCaptureTypePreferenceCommand { get; }
+
     public IAsyncRelayCommand ChangeScreenshotsFolderCommand { get; }
     public IAsyncRelayCommand OpenScreenshotsFolderCommand { get; }
     public IAsyncRelayCommand ChangeAudioFolderCommand { get; }
@@ -315,6 +332,12 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
 
         AppThemes = [];
         AppLanguages = [];
+        CaptureTypePreferenceLabels = [
+            localizationService.GetString("Settings_CaptureType_Remember"),
+            localizationService.GetString("CaptureType_Rectangle"),
+            localizationService.GetString("CaptureType_Window"),
+            localizationService.GetString("Settings_CaptureType_Monitor"),
+        ];
         ScreenshotsFolderPath = string.Empty;
         AudioFolderPath = string.Empty;
         VideosFolderPath = string.Empty;
@@ -328,6 +351,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
         OpenVideosFolderCommand = new AsyncRelayCommand(OpenVideosFolderAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         RestartAppCommand = new AsyncRelayCommand(RestartAppAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         GoBackCommand = new AsyncRelayCommand(GoBackAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
+        UpdateCaptureTypePreferenceCommand = new AsyncRelayCommand<int>(UpdateCaptureTypePreferenceAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateImageCaptureAutoCopyCommand = new AsyncRelayCommand<bool>(UpdateImageCaptureAutoCopyAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateImageCaptureAutoSaveCommand = new AsyncRelayCommand<bool>(UpdateImageCaptureAutoSaveAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateImageCaptureCursorCommand = new AsyncRelayCommand<bool>(UpdateImageCaptureCursorAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
@@ -415,6 +439,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
         AudioCaptureAutoSave = _settingsService.Get(CaptureToolSettings.Settings_AudioCapture_AutoSave);
         AudioCaptureDefaultLocalAudio = _settingsService.Get(CaptureToolSettings.Settings_AudioCapture_DefaultLocalAudioEnabled);
         CaptureWarnBeforeDiscard = _settingsService.Get(CaptureToolSettings.Settings_Capture_WarnBeforeDiscard);
+        SelectedCaptureTypePreferenceIndex = GetCommittedCaptureTypePreferenceIndex();
         EditWarnBeforeDiscard = _settingsService.Get(CaptureToolSettings.Settings_Edit_WarnBeforeDiscard);
         StoreReviewRemindersEnabled = _appMetricsService.StoreReviewRemindersEnabled;
         OptionalUsageDataEnabled =
@@ -448,6 +473,23 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
         TemporaryFilesFolderPath = _storageService.GetApplicationScratchFolderPath();
 
         await base.LoadAsync(cancellationToken);
+    }
+
+    private int GetCommittedCaptureTypePreferenceIndex()
+        => Math.Max(0, Array.IndexOf(CaptureTypePreferences, _settingsService.Get(CaptureToolSettings.Settings_Capture_DefaultType)));
+
+    private async Task UpdateCaptureTypePreferenceAsync(int index)
+    {
+        if (index < 0 || index >= CaptureTypePreferences.Length || index == SelectedCaptureTypePreferenceIndex)
+        {
+            return;
+        }
+
+        SettingsMutationResult result = await _settingsService.TrySetAndSaveAsync(
+            CaptureToolSettings.Settings_Capture_DefaultType,
+            CaptureTypePreferences[index],
+            CancellationToken.None);
+        SelectedCaptureTypePreferenceIndex = result.Succeeded ? index : GetCommittedCaptureTypePreferenceIndex();
     }
 
     private async Task UpdateAppLanguageAsync(int index)
@@ -778,6 +820,7 @@ public sealed partial class SettingsPageViewModel : AsyncLoadableViewModelBase
         CaptureWarnBeforeDiscard = _settingsService.Get(CaptureToolSettings.Settings_Capture_WarnBeforeDiscard);
         EditWarnBeforeDiscard = _settingsService.Get(CaptureToolSettings.Settings_Edit_WarnBeforeDiscard);
         OptionalUsageDataEnabled = false;
+        SelectedCaptureTypePreferenceIndex = GetCommittedCaptureTypePreferenceIndex();
         _telemetryConsentService?.SetState(TelemetryConsentState.Unknown);
 
         var screenshotsFolder = _settingsService.Get(CaptureToolSettings.Settings_ImageCapture_AutoSaveFolder);

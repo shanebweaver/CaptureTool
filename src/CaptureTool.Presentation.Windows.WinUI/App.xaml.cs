@@ -60,7 +60,10 @@ public partial class App : Microsoft.UI.Xaml.Application
         if (UiTestLaunchOptions.Current.IsEnabled)
         {
             IActivationHandler activationHandler = ServiceProvider.GetService<IActivationHandler>();
-            await activationHandler.HandleLaunchActivationAsync();
+            if (UiTestLaunchOptions.ProtocolUri is { } protocolUri)
+                await activationHandler.HandleProtocolActivationAsync(new Uri(protocolUri));
+            else
+                await activationHandler.HandleLaunchActivationAsync();
             return;
         }
 

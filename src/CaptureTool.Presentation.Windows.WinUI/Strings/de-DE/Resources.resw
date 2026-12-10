@@ -643,7 +643,7 @@ Mit der Nutzung dieser Anwendung erkennen Sie an, dass Sie selbst für die Verwa
     <value>Videos nach der Aufnahme automatisch im Videoordner speichern.</value>
   </data>
   <data name="Settings_CaptureHeaderLabel.Text" xml:space="preserve">
-    <value>Aufnahmeschutz</value>
+    <value>Aufnahme</value>
   </data>
   <data name="Settings_CaptureWarnBeforeDiscard_HeaderLabel.Text" xml:space="preserve">
     <value>Vor dem Verwerfen von Aufnahmen warnen</value>
@@ -2092,5 +2092,20 @@ SOFTWARE.
   </data>
   <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
     <value>Kopiert, aber Windows konnte den Inhalt der Zwischenablage nicht für die Zeit nach dem Schließen der App sichern. Lassen Sie die App zum Einfügen geöffnet oder kopieren Sie erneut.</value>
+  </data>
+  <data name="Settings_CaptureType_Header.Text" xml:space="preserve">
+    <value>Standardaufnahmemodus</value>
+  </data>
+  <data name="Settings_CaptureType_Subtitle.Text" xml:space="preserve">
+    <value>Wählen Sie die Startauswahl für Bilder und Videos. „Merken“ behält die letzte Auswahl von Rechteck, Fenster oder Monitor bei.</value>
+  </data>
+  <data name="Settings_CaptureType_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>Standardaufnahmemodus</value>
+  </data>
+  <data name="Settings_CaptureType_Remember" xml:space="preserve">
+    <value>Merken</value>
+  </data>
+  <data name="Settings_CaptureType_Monitor" xml:space="preserve">
+    <value>Monitor</value>
   </data>
 </root>

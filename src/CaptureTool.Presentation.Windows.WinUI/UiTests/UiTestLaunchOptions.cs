@@ -42,6 +42,7 @@ internal sealed class UiTestLaunchOptions
     public static bool Onboarding { get; private set; }
     public static string? AiProfile { get; private set; }
     public static string? TextFixturePath { get; private set; }
+    public static string? ProtocolUri { get; private set; }
     public static bool ScreenshotMode { get; private set; }
     public static string? ScreenshotScene { get; private set; }
     public static AppTheme ScreenshotTheme { get; private set; }
@@ -63,6 +64,7 @@ internal sealed class UiTestLaunchOptions
             };
         }
         bool isEnabled = ScreenshotMode || args.Contains("--capturetool-ui-test", StringComparer.OrdinalIgnoreCase);
+        ProtocolUri = isEnabled ? GetOptionValue(args, "--ui-test-protocol") : null;
         AiProfile = isEnabled ? GetOptionValue(args, "--ui-test-ai-profile") : null;
         Onboarding = isEnabled && args.Contains("--ui-test-onboarding", StringComparer.OrdinalIgnoreCase);
         TextFixturePath = isEnabled ? GetOptionValue(args, "--ui-test-text-fixture") : null;

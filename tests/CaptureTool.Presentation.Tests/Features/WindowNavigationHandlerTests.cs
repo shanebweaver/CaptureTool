@@ -16,6 +16,73 @@ namespace CaptureTool.Presentation.Tests.Features;
 public sealed class WindowNavigationHandlerTests
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task Shutdown_DisposesOverlayBeforeWaitingForMainCleanup_WithoutCreatingMain(bool capture)
+    {
+        var f = new Fixture();
+        if (capture) await f.OpenCapture();
+        else await f.OpenSelection();
+        var mainStopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Main.Setup(x => x.PrepareForShutdownAsync()).Returns(mainStopped.Task);
+
+        Task shutdown = f.Handler.PrepareForShutdownAsync();
+
+        Assert.IsFalse(shutdown.IsCompleted);
+        if (capture) f.Capture.Verify(x => x.Dispose(), Times.Once);
+        else
+        {
+            f.Selection.Verify(x => x.SuspendFocusMonitoring(), Times.Once);
+            f.Selection.VerifyRemove(x => x.LostFocus -= It.IsAny<EventHandler>(), Times.Once);
+            f.Selection.Verify(x => x.Dispose(), Times.Once);
+        }
+        f.Main.Verify(x => x.Show(), Times.Never);
+        f.Main.Verify(x => x.HandleNavigationRequestAsync(It.IsAny<INavigationRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        mainStopped.SetResult();
+        await shutdown;
+        await f.Handler.PrepareForShutdownAsync();
+        if (capture) f.Capture.Verify(x => x.Dispose(), Times.Once);
+        else f.Selection.Verify(x => x.Dispose(), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task Shutdown_InvalidatesQueuedSelectionFocusLoss()
+    {
+        var f = new Fixture();
+        await f.OpenSelection();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Coordinator.Setup(x => x.ExecuteTransitionAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (transition, token) =>
+            {
+                await release.Task;
+                return await transition(token);
+            });
+        Task staleFocus = f.Handler.HandleSelectionLostFocusAsync(f.Selection.Object);
+
+        await f.Handler.PrepareForShutdownAsync();
+        release.SetResult();
+        await staleFocus;
+
+        f.Selection.Verify(x => x.Activate(), Times.Once);
+        f.ShowMain.Verify(x => x.ExecuteAsync(It.IsAny<ShowMainWindowRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Shutdown.Verify(x => x.Shutdown(), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task Shutdown_WhenOverlayDisposalFails_StillPreparesMain()
+    {
+        var f = new Fixture();
+        await f.OpenSelection();
+        f.Selection.Setup(x => x.Dispose()).Throws(new InvalidOperationException("native cleanup failed"));
+
+        await f.Handler.PrepareForShutdownAsync();
+
+        f.Selection.Verify(x => x.Dispose(), Times.Once);
+        f.Main.Verify(x => x.PrepareForShutdownAsync(), Times.Once);
+    }
+
+    [TestMethod]
     public async Task CaptureConstructionFailure_KeepsSelectionAndNavigationUsableForRetry()
     {
         var f = new Fixture();

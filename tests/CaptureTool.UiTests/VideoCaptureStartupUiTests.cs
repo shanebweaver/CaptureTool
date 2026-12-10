@@ -28,6 +28,55 @@ public sealed class VideoCaptureStartupUiTests
 
     [TestMethod]
     [TestCategory("UI")]
+    public void CaptureType_RemembersSelectionAcrossImageVideoAndRestart()
+    {
+        if (!ShouldRunUiTests())
+            Assert.Inconclusive("Set CAPTURETOOL_RUN_UI_TESTS=1 to run desktop UI automation tests.");
+
+        string repo = FindRepositoryRoot();
+        string isolated = Path.Combine(repo, "artifacts", "capture-type-overlay", Guid.NewGuid().ToString("N"));
+        string data = Path.Combine(isolated, "data"), temp = Path.Combine(isolated, "temp");
+        Directory.CreateDirectory(data);
+        Directory.CreateDirectory(temp);
+        using var automation = new UIA3Automation();
+        for (int launch = 0; launch < 2; launch++)
+        {
+            using var app = LaunchApp(ResolveAppExecutablePath(repo), data, temp);
+            WaitForMainWindow(app, automation, AppLaunchTimeout).Focus();
+            foreach (string button in new[] { "NewImageCaptureButton", "Home_NewVideoCaptureButton" })
+            {
+                WaitForElement(app, automation, button, InteractionTimeout).AsButton().Invoke();
+                var types = WaitForElement(app, automation, "CaptureTypeComboBox", InteractionTimeout).AsComboBox();
+                int expected = launch == 0 && button == "NewImageCaptureButton" ? 0 : 1;
+                WaitFor(() => types.SelectedItem?.Text == (expected == 0 ? "Rectangle" : "Window") ? types : null,
+                    InteractionTimeout, "remembered overlay capture type");
+                if (expected == 0)
+                {
+                    types.Select(1);
+                    types.Collapse();
+                }
+
+                var modes = WaitForElement(app, automation, "CaptureModeSegmentedControl", InteractionTimeout);
+                var modeItems = modes.FindAllDescendants(automation.ConditionFactory.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem));
+                var targetMode = modeItems[button == "NewImageCaptureButton" ? 1 : 0];
+                targetMode.Click();
+                // Segmented items do not expose SelectionItem through UI Automation.
+                // The image-only All screens option verifies that the mode changed.
+                types.Expand();
+                int expectedTypeCount = button == "NewImageCaptureButton" ? 3 : 4;
+                WaitFor(() => types.Items.Length == expectedTypeCount ? types : null,
+                    InteractionTimeout, "capture types for the selected image/video mode");
+                types.Collapse();
+                WaitFor(() => types.SelectedItem?.Text == "Window" ? types : null, InteractionTimeout,
+                    "remembered capture type after switching image/video mode");
+                WaitForElement(app, automation, "SelectionOverlay_CloseButton", InteractionTimeout).AsButton().Invoke();
+                WaitForElement(app, automation, "Home_NewVideoCaptureButton", InteractionTimeout);
+            }
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("UI")]
     public void VideoOverlay_RepeatedOpenBackAndClose_KeepsNavigationUsable()
     {
         if (!ShouldRunUiTests())
@@ -415,6 +464,13 @@ public sealed class VideoCaptureStartupUiTests
             .FirstOrDefault(element => element.FindFirstDescendant(
                 automation.ConditionFactory.ByAutomationId("CaptureModeSegmentedControl")) is not null);
         Assert.IsNotNull(selectionWindow, "The primary selection overlay window should be available.");
+
+        // The shared capture preference now starts at Rectangle on a fresh profile.
+        var captureTypes = selectionWindow.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("CaptureTypeComboBox"));
+        Assert.IsNotNull(captureTypes);
+        var comboBox = captureTypes.AsComboBox();
+        comboBox.Select(2);
+        comboBox.Collapse();
 
         Rectangle bounds = selectionWindow.BoundingRectangle;
         Assert.IsGreaterThan(0, bounds.Width, "The selection overlay width should be greater than zero.");

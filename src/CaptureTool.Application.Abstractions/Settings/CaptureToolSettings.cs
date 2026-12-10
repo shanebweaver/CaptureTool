@@ -4,6 +4,8 @@ namespace CaptureTool.Application.Abstractions.Settings;
 
 public static partial class CaptureToolSettings
 {
+    public static readonly IStringSettingDefinition Settings_Capture_DefaultType = new StringSettingDefinition("Settings_Capture_DefaultType", CaptureTypeSettingValues.Remember);
+    public static readonly IStringSettingDefinition Settings_Capture_LastType = new StringSettingDefinition("Settings_Capture_LastType", CaptureTypeSettingValues.Rectangle);
     public static readonly IBoolSettingDefinition Settings_ImageCapture_IncludeCursor = new BoolSettingDefinition("Settings_ImageCapture_IncludeCursor", false);
     public static readonly IBoolSettingDefinition Settings_ImageCapture_AutoCopy = new BoolSettingDefinition("Settings_ImageCapture_AutoCopy", true);
     public static readonly IBoolSettingDefinition Settings_VideoCapture_AutoCopy = new BoolSettingDefinition("Settings_VideoCapture_AutoCopy", true);

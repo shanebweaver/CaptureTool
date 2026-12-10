@@ -255,5 +255,15 @@ internal class WindowNavigationHandler(
     }
 
     public nint GetMainWindowHandle() => mainWindow.Handle;
-    internal Task PrepareForShutdownAsync() => mainWindow.PrepareForShutdownAsync();
+    internal Task PrepareForShutdownAsync()
+    {
+        // Protocol-only launches have no main window. Release their native hosts
+        // and XAML islands while the dispatcher is still running, before Exit.
+        // Invalidate queued focus callbacks so they cannot restore the selection.
+        _active = Host.None;
+        SuspendSelectionFocus();
+        DisposeSelection();
+        DisposeCapture();
+        return mainWindow.PrepareForShutdownAsync();
+    }
 }

@@ -631,8 +631,8 @@
     <value>Автоматически сохранять видео в папку видео после захвата.</value>
   </data>
   <data name="Settings_CaptureHeaderLabel.Text" xml:space="preserve">
-    <value>Защита захватов</value>
-    <comment>The header for capture protection settings on the settings page.</comment>
+    <value>Захват</value>
+    <comment>The header for shared capture settings on the settings page.</comment>
   </data>
   <data name="Settings_CaptureWarnBeforeDiscard_HeaderLabel.Text" xml:space="preserve">
     <value>Предупреждать перед удалением захватов</value>
@@ -2098,5 +2098,20 @@ SOFTWARE.
   </data>
   <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
     <value>Скопировано, но Windows не удалось сохранить содержимое буфера обмена после закрытия приложения. Оставьте приложение открытым для вставки или скопируйте снова.</value>
+  </data>
+  <data name="Settings_CaptureType_Header.Text" xml:space="preserve">
+    <value>Режим захвата по умолчанию</value>
+  </data>
+  <data name="Settings_CaptureType_Subtitle.Text" xml:space="preserve">
+    <value>Выберите начальный режим для изображений и видео. «Запоминать» сохраняет последний выбор: прямоугольник, окно или монитор.</value>
+  </data>
+  <data name="Settings_CaptureType_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>Режим захвата по умолчанию</value>
+  </data>
+  <data name="Settings_CaptureType_Remember" xml:space="preserve">
+    <value>Запоминать</value>
+  </data>
+  <data name="Settings_CaptureType_Monitor" xml:space="preserve">
+    <value>Монитор</value>
   </data>
 </root>
