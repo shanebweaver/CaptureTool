@@ -1,4 +1,5 @@
 using CaptureTool.Application.Abstractions.Analysis;
+using CaptureTool.Application.Abstractions.Audio;
 using CaptureTool.Application.Abstractions.Cancellation;
 using CaptureTool.Application.Abstractions.Capture.Assets;
 using CaptureTool.Application.Abstractions.Edit.Image.ChromaKey;
@@ -24,6 +25,7 @@ using CaptureTool.Application.Abstractions.Time;
 using CaptureTool.Infrastructure.Analysis.Persistence;
 using CaptureTool.Infrastructure.Analysis.Sources;
 using CaptureTool.Infrastructure.Cancellation;
+using CaptureTool.Infrastructure.Audio;
 using CaptureTool.Infrastructure.CaptureAssets;
 using CaptureTool.Infrastructure.Features;
 using CaptureTool.Infrastructure.Files;
@@ -44,6 +46,7 @@ public static class InfrastructureServiceCollectionExtensions
 {
     public static IServiceCollection AddGenericServices(this IServiceCollection services)
     {
+        services.AddSingleton<IAudioWaveformSource, WaveFileWaveformSource>();
         services.AddSingleton<ICancellationService, CancellationService>();
         services.AddSingleton<CaptureTool.Application.Abstractions.Ai.IAiDeviceSupport>(_ => CaptureTool.Infrastructure.Ai.WindowsAiDeviceSupport.Current);
         services.AddSingleton<ICaptureDetailsFeatureAvailability, CaptureDetailsFeatureAvailability>();

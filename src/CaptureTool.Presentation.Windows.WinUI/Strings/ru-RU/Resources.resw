@@ -2135,4 +2135,9 @@ SOFTWARE.
   <data name="Settings_Navigation_Advanced.Content" xml:space="preserve">
     <value>Дополнительно</value>
   </data>
+  <data name="AudioWaveform_Loading" xml:space="preserve"><value>Подготовка звуковой волны…</value></data>
+  <data name="AudioWaveform_Failed" xml:space="preserve"><value>Не удалось подготовить звуковую волну. Вы по-прежнему можете воспроизводить аудио и переходить к нужному моменту.</value></data>
+  <data name="AudioWaveform_Partial" xml:space="preserve"><value>Некоторые данные звуковой волны недоступны. Воспроизведение аудио по-прежнему доступно.</value></data>
+  <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Данные звуковой волны недоступны. Воспроизведение аудио по-прежнему доступно.</value></data>
+  <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Повторить</value></data>
 </root>

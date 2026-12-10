@@ -10,7 +10,13 @@ public sealed partial class ImageEditTextExtractionUiTests
 {
     [TestMethod]
     [TestCategory("UI")]
-    public void AudioWaveform_KnownPulsesAlignWithPlaybackPosition()
+    public void AudioWaveform_KnownPulsesAlignWithPlaybackPosition() => RunWaveformScenario(malformedRiffLength: false);
+
+    [TestMethod]
+    [TestCategory("UI")]
+    public void AudioWaveform_FailureAndRetryPreserveMediaPosition() => RunWaveformScenario(malformedRiffLength: true);
+
+    private void RunWaveformScenario(bool malformedRiffLength)
     {
         if (!ShouldRunUiTests()) Assert.Inconclusive("Enable isolated desktop UI tests.");
         using var dpi = new DesktopDpiScope();
@@ -35,6 +41,16 @@ public sealed partial class ImageEditTextExtractionUiTests
                 writer.Write(pulse ? (short)(22000 * Math.Sin(2 * Math.PI * 440 * seconds)) : (short)0);
             }
         }
+        if (malformedRiffLength)
+        {
+            // Windows can play the intact data chunk, while waveform preparation
+            // rejects the truncated RIFF container. Exercise waveform-only failure
+            // using an actual file rather than replacing the playback engine.
+            using var stream = new FileStream(recording, FileMode.Open, FileAccess.Write);
+            stream.Position = 4;
+            using var writer = new BinaryWriter(stream);
+            writer.Write((uint)(stream.Length + 128));
+        }
         using (var stream = File.Create(Path.Combine(data, "RecentCaptures.json")))
         using (var json = new Utf8JsonWriter(stream))
         {
@@ -53,6 +69,20 @@ public sealed partial class ImageEditTextExtractionUiTests
         WaitFor(() => captures.FindFirstDescendant(automation.ConditionFactory.ByControlType(ControlType.ListItem)), InteractionTimeout, "pulse recording").DoubleClick();
         Element("AudioEdit_CommandBar");
         var progress = Element("ProgressSlider").Patterns.RangeValue.Pattern;
+        if (malformedRiffLength)
+        {
+            var retry = Element("AudioWaveform_Retry");
+            Assert.IsTrue(retry.IsEnabled);
+            double target = progress.Minimum.Value + (progress.Maximum.Value - progress.Minimum.Value) * .5;
+            progress.SetValue(target);
+            retry.Patterns.Invoke.Pattern.Invoke();
+            WaitFor(() => Element("AudioWaveform_Retry").IsEnabled ? window : null, InteractionTimeout, "waveform retry completes");
+            Assert.AreEqual(target, progress.Value.Value, .01, "Retrying a waveform does not reset media position.");
+            string screenshot = Path.Combine(isolated, "waveform-only-failure.png");
+            window.CaptureToFile(screenshot);
+            TestContext.AddResultFile(screenshot);
+            return;
+        }
         List<string> misaligned = [];
         List<string> measurements = [];
         foreach (int width in new[] { 1100, 800, 1400 })

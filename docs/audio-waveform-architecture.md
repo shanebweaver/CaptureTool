@@ -29,8 +29,10 @@ frame. Its cost is O(bars * log(source spans)), and storage is O(source spans).
 At 50 ms, two hours contains 144,000 spans. The initial target is under 16 MiB of
 envelope storage for that case, at most 2,048 displayed bars and 64 ruler labels.
 These are implementation budgets, not claims about measured native rendering.
-Future decoder work must impose a source-span budget (coarsen longer files while
-retaining peaks) and stream PCM instead of buffering an entire decoded file.
+The WAV preparation adapter caps its envelope at 262,144 spans, coarsening longer
+files while retaining peaks, and streams PCM through a 64 KiB buffer. Future
+decoder integrations must preserve these bounds. The existing editor still
+projects spans to pixel bars until layer 5 replaces its rendering path.
 
 The page's state distinguishes source identity, mode, known duration, confirmed
 position, media state, and waveform availability. A preparation request carries
@@ -79,11 +81,15 @@ control will neither open files nor own a player, capture session, or decoder.
 3. **State and navigation**: source-scoped state plus silent drag and keyboard
    intents. Test commit/cancel, playing/paused restoration, source replacement,
    unknown duration, media failure, and resize during a gesture.
-4. **Preparation adapters and ViewModels**: consume the timed contract using
-   #519's existing Windows decoder for WAV/MP3. Verify CaptureKit's timestamp,
-   PCM format, saved-mix callback, and pause semantics before adapting live data.
-   Aggregate every audio callback before throttling UI notifications. Remove the
-   untimed capture-history shortcut; finalized decoded media is authoritative.
+4. **Preparation adapters and ViewModels**:
+   - **4a, finalized files**: extract the existing WAV reader behind the timed
+     contract; add source generations, cancellation, media-state projection, and
+     independent waveform status/retry. Remove the editor's untimed history
+     shortcut; finalized media is authoritative. Replace the adapter with #519's
+     Windows decoder for WAV/MP3 once that implementation is available.
+   - **4b, live capture**: verify CaptureKit's timestamp, PCM format, saved-mix
+     callback, and pause semantics before adapting live data. Aggregate every
+     accepted audio frame before throttling UI notifications.
 5. **Shared control and page integration**: bind both pages to the same control;
    remove pixel bars from ViewModels and the duplicate transport slider. Keep
    transport readouts/actions. Add independent waveform loading/error/retry,
@@ -101,16 +107,39 @@ pure-model tests.
 
 ## Starting point and integration dependencies
 
-The baseline at `4ad5d26d` passes 496 presentation tests. Both current ViewModels
+The original baseline at `4ad5d26d` passes 496 presentation tests. Both ViewModels
 expose pixel bars; capture discards callbacks inside a wall-clock 50 ms throttle.
-The editor's nested RIFF reader and captured-history fallback have no trustworthy
-shared timed-data contract. Long playback can scroll. These paths remain active
-until their replacement has passed its integration gate.
+The original editor's nested RIFF reader and captured-history fallback had no
+shared timed-data contract. Layer 4a replaces both editor paths. Capture still
+uses the previous callback path, and long playback can still scroll until the
+shared-control layer replaces the existing rendering.
 
 #519 is open and its MP3 decoder is absent from this checkout. This feature must
 integrate that work, not add a second decoder or expand into format/export work.
 Live CaptureKit callback semantics are a separate integration gate: do not infer
 recording-time meaning from an undocumented timestamp or guess the PCM format.
+
+### CaptureKit contract inspection
+
+The pinned CaptureKit.Abstractions 2.0.0 package identifies source commit
+`debe1ef1da86d59528c3f791f3a711a63f18829d`. Inspection of that revision found:
+
+- `AudioSampleData` exposes frame count, sample rate, channels, bits per sample,
+  and a timestamp, but no integer/float encoding discriminator. Both PCM32 and
+  float32 are supported by the native mixer, so bits per sample cannot decide.
+- `WindowsAudioCaptureSession::SetupAudioCallback` delivers the mixed buffer
+  after attempting to write it. Paused/inactive sessions skip the callback. A
+  failed write disables capture but still delivers that buffer to subscribers.
+- `WindowsWaveSinkWriter::WriteAudioSample` ignores the supplied timestamp and
+  appends sample bytes. Saved recording time therefore follows accepted frames
+  divided by sample rate, rather than wall time or the callback timestamp.
+- The WAV writer omits padding after a final odd-length data chunk. The extracted
+  reader accepts that producer convention and still validates payload bounds.
+
+Layer 4b needs explicit sample encoding and successful-write semantics before it
+can promise that live data exactly describes saved media. No CaptureKit files
+were modified. The finalized-file adapter reads encoding and timing from the WAV
+itself and does not depend on these incomplete live metadata fields.
 
 ## Validation record
 
@@ -124,12 +153,31 @@ recording-time meaning from an undocumented timestamp or guess the PCM format.
 - Layer 3: immutable source/media/waveform state and navigation intents implemented;
   26 targeted tests pass, including silent preview, commit/cancel, source changes,
   unavailable data/media, resize, and keyboard boundaries.
-- Final regression run: all 545 presentation tests pass (49 new cases).
-- Full Release/x64 solution build passes with zero warnings and zero errors.
-- No production pages consume these new types yet. Async preparation cancellation
-  and stale-result publication guards belong to layer 4; a source identity in an
-  intent is not itself a decoder cancellation mechanism.
-- Layers 4–6: pending; no product acceptance checkboxes are complete yet.
+- Foundation checkpoint: all 545 presentation tests pass (49 new cases), with a
+  clean Release/x64 solution build. Committed as `b78209c2`.
+- Fetched and merged `origin/main` at `1b24e0d7` (adaptive Settings, #531), with no
+  conflicts. Merge checkpoint `a7d35bf0` passes all 553 presentation tests.
+- Layer 4a: the editor now consumes timed WAV data through
+  `IAudioWaveformSource` and `AudioWaveformSessionViewModel`. Generation checks run
+  inside dispatched publication callbacks, including reopening the same path.
+  Unload/dispose cancels reads, and each media open owns a player whose queued
+  events cannot confirm a different source. Waveform retry preserves media state.
+- Reader tests cover absolute PCM8/16/24/32 and float32 levels, extensible headers,
+  mono/stereo frame timing, short reads, cancellation, truncated data, CaptureKit's
+  unpadded final byte, and bounded five-hour envelopes with the final peak intact.
+- Session/editor tests cover same-path reopen, cancellation-ignoring providers,
+  already-queued stale results, disposal, failure/retry while playing, and distinct
+  empty/partial/silent data. A decoded duration alone does not enable seeking.
+- Desktop checks preserve 0.0-pixel alignment error at all three widths. A real
+  malformed RIFF fixture that Windows can play independently exercises waveform
+  failure and retry without resetting the confirmed five-second media position.
+  Four existing audio/video About-and-back navigation cases also pass.
+- Final layer 4a regression: 562 presentation tests, 466 infrastructure tests
+  (including 18 reader cases), and six desktop cases pass. The full Release/x64
+  solution build finishes with zero warnings and zero errors.
+- Layer 4b, #519 decoder integration, and layers 5–6 remain pending. Product
+  acceptance, packaged NativeAOT, broader accessibility/scaling, and codec
+  coverage are not claimed complete by these checks.
 
 ## Playback alignment correction in the existing editor
 

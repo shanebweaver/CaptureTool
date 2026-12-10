@@ -79,8 +79,29 @@
             SourcePath="{x:Bind ViewModel.DetailsSourcePath, Mode=OneWay}"
             WorkingPath="{x:Bind ViewModel.AudioPath, Mode=OneWay}">
             <Grid Padding="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <InfoBar
+                    AutomationProperties.AutomationId="AudioWaveform_Status"
+                    IsClosable="False"
+                    IsOpen="{x:Bind ViewModel.Waveform.HasStatus, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.Waveform.StatusMessage, Mode=OneWay}"
+                    Severity="Informational"
+                    Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.IsMediaReady), Mode=OneWay}">
+                    <InfoBar.ActionButton>
+                        <Button
+                            x:Uid="AudioWaveform_RetryButton"
+                            AutomationProperties.AutomationId="AudioWaveform_Retry"
+                            Command="{x:Bind ViewModel.Waveform.RetryCommand}"
+                            Content="Try again"
+                            Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.Waveform.CanRetry), Mode=OneWay}" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
 
                 <Border
+                    Grid.Row="1"
                     Padding="20,0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
@@ -103,6 +124,7 @@
                             <Grid x:Name="WaveformScrollContent" VerticalAlignment="Stretch">
                                 <Grid
                                     x:Name="WaveformTrack"
+                                    Background="Transparent"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Stretch"
                                     PointerPressed="WaveformSurface_PointerPressed">
@@ -145,7 +167,7 @@
                 </Border>
 
 
-                <Grid Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.IsMediaLoading), Mode=OneWay}">
+                <Grid Grid.RowSpan="2" Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.IsMediaLoading), Mode=OneWay}">
                     <StackPanel
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
@@ -163,7 +185,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid Background="{ThemeResource AcrylicBackgroundFillColorBaseBrush}" Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.HasMediaFailure), Mode=OneWay}">
+                <Grid Grid.RowSpan="2" Background="{ThemeResource AcrylicBackgroundFillColorBaseBrush}" Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.HasMediaFailure), Mode=OneWay}">
                     <StackPanel
                         MaxWidth="520"
                         HorizontalAlignment="Center"

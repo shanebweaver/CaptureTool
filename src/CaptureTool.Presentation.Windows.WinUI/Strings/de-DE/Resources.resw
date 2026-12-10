@@ -2129,4 +2129,9 @@ SOFTWARE.
   <data name="Settings_Navigation_Advanced.Content" xml:space="preserve">
     <value>Erweitert</value>
   </data>
+  <data name="AudioWaveform_Loading" xml:space="preserve"><value>Wellenform wird vorbereitet…</value></data>
+  <data name="AudioWaveform_Failed" xml:space="preserve"><value>Die Wellenform konnte nicht vorbereitet werden. Sie können das Audio weiterhin abspielen und darin navigieren.</value></data>
+  <data name="AudioWaveform_Partial" xml:space="preserve"><value>Einige Wellenformdaten sind nicht verfügbar. Die Audiowiedergabe ist weiterhin verfügbar.</value></data>
+  <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Wellenformdaten sind nicht verfügbar. Die Audiowiedergabe ist weiterhin verfügbar.</value></data>
+  <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Erneut versuchen</value></data>
 </root>

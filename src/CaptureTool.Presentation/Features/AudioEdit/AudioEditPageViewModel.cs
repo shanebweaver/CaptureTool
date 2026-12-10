@@ -8,11 +8,13 @@ using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.Telemetry;
 using CaptureTool.Application.Abstractions.UseCases;
 using CaptureTool.Domain.FileSystem;
+using CaptureTool.Domain.Audio;
 using CaptureTool.Presentation.Features.Audio;
 using CaptureTool.Presentation.Features.Media;
 using CaptureTool.Presentation.ViewModels;
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 
 namespace CaptureTool.Presentation.Features.AudioEdit;
 
@@ -29,7 +31,12 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
             if (Matches(_loadedFile.FilePath)) _loadedFile.FilePath = rename.NewPath;
             if (Matches(_loadedFile.PersistentFilePath)) _loadedFile.PersistentFilePath = rename.NewPath;
         }
-        if (Matches(AudioPath)) AudioPath = rename.NewPath;
+        if (Matches(AudioPath))
+        {
+            AudioPath = rename.NewPath;
+            WaveformPreparation = Waveform.OpenAsync(rename.NewPath);
+            BeginMediaLoading();
+        }
         if (Matches(DetailsSourcePath)) DetailsSourcePath = rename.NewPath;
     }
 
@@ -92,7 +99,9 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     private readonly ICopyAudioFileUseCase _copyAction;
     private readonly IOpenExternalEditorUseCase _openExternalEditorAction;
     private readonly IOpenAudioFolderUseCase _openAudioFolderAction;
-    private readonly IAudioWaveformHistory _waveformHistory;
+    public AudioWaveformSessionViewModel Waveform { get; }
+    public Task WaveformPreparation { get; private set; } = Task.CompletedTask;
+    private AudioWaveformEnvelope? _displayedEnvelope;
     private readonly ILocalizationService? _localizationService;
     private readonly ITelemetryService? _telemetryService;
     private readonly IScratchArtifactStore? _scratchArtifactStore;
@@ -109,7 +118,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         ICopyAudioFileUseCase copyAction,
         IOpenExternalEditorUseCase openExternalEditorAction,
         IOpenAudioFolderUseCase openAudioFolderAction,
-        IAudioWaveformHistory waveformHistory,
+        AudioWaveformSessionViewModel waveform,
         ITelemetryService? telemetryService = null,
         ILocalizationService? localizationService = null,
         IScratchArtifactStore? scratchArtifactStore = null,
@@ -119,7 +128,8 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         _copyAction = copyAction;
         _openExternalEditorAction = openExternalEditorAction;
         _openAudioFolderAction = openAudioFolderAction;
-        _waveformHistory = waveformHistory;
+        Waveform = waveform;
+        Waveform.PropertyChanged += Waveform_PropertyChanged;
         _telemetryService = telemetryService;
         _localizationService = localizationService;
         _scratchArtifactStore = scratchArtifactStore;
@@ -140,6 +150,8 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
     public override void Dispose()
     {
+        Waveform.PropertyChanged -= Waveform_PropertyChanged;
+        Waveform.Dispose();
         if (!string.IsNullOrWhiteSpace(AudioPath))
         {
             _scratchArtifactStore?.DeleteArtifact(AudioPath);
@@ -158,16 +170,19 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
         AudioPath = audio.FilePath;
         DetailsSourcePath = audio.PersistentFilePath ?? audio.FilePath;
+        ResetWaveform();
+        WaveformPreparation = Waveform.OpenAsync(audio.FilePath);
         IsAudioReady = true;
         BeginMediaLoading();
-        ResetWaveform();
 
         base.Load(audio);
         TrackEditorOpened();
     }
 
-    public void ReportMediaOpened()
+    public void ReportMediaOpened(TimeSpan? duration = null, TimeSpan? position = null, bool isPlaying = false)
     {
+        Waveform.ReportMedia(Waveform.State.SourceId, duration, position ?? TimeSpan.Zero,
+            isPlaying ? AudioWaveformMediaState.Playing : AudioWaveformMediaState.Ready);
         MediaFailureCategory = null;
         MediaFailureMessage = string.Empty;
         MediaLoadState = MediaLoadState.Ready;
@@ -175,6 +190,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
     public void ReportMediaFailed(MediaFailureCategory category)
     {
+        Waveform.ReportMedia(Waveform.State.SourceId, Waveform.State.Duration, Waveform.State.Position, AudioWaveformMediaState.Failed);
         MediaFailureCategory = category;
         MediaFailureMessage = GetMediaFailureMessage(category);
         MediaLoadState = MediaLoadState.Failed;
@@ -192,6 +208,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
     private void BeginMediaLoading()
     {
+        Waveform.ReportMedia(Waveform.State.SourceId, null, TimeSpan.Zero, AudioWaveformMediaState.Loading);
         MediaFailureCategory = null;
         MediaFailureMessage = string.Empty;
         MediaLoadState = MediaLoadState.Loading;
@@ -210,8 +227,23 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         return string.IsNullOrWhiteSpace(localized) ? resourceKey : localized;
     }
 
-    public IReadOnlyList<double>? GetCapturedWaveformLevels(string audioPath)
-        => _waveformHistory.TryGet(audioPath);
+    public void ReloadMedia()
+    {
+        BeginMediaLoading();
+        if (Waveform.CanRetry) WaveformPreparation = Waveform.RetryAsync();
+    }
+
+    private void Waveform_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(AudioWaveformSessionViewModel.State) ||
+            ReferenceEquals(_displayedEnvelope, Waveform.State.Envelope)) return;
+        _displayedEnvelope = Waveform.State.Envelope;
+        // Compatibility projection for the existing ItemsRepeater. The shared
+        // control will consume the timed envelope directly in the next UI layer.
+        SetWaveformLevels(_displayedEnvelope is { } envelope
+            ? Enumerable.Range(0, envelope.Count).Select(index => envelope[index].Peak).ToArray()
+            : []);
+    }
 
     public void SetWaveformLevels(IReadOnlyList<double> levels)
     {

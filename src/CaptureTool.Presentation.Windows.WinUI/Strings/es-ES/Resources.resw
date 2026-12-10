@@ -2135,4 +2135,9 @@ SOFTWARE.
   <data name="Settings_Navigation_Advanced.Content" xml:space="preserve">
     <value>Avanzado</value>
   </data>
+  <data name="AudioWaveform_Loading" xml:space="preserve"><value>Preparando la forma de onda…</value></data>
+  <data name="AudioWaveform_Failed" xml:space="preserve"><value>No se pudo preparar la forma de onda. Puedes seguir reproduciendo el audio y desplazarte por él.</value></data>
+  <data name="AudioWaveform_Partial" xml:space="preserve"><value>Algunos datos de la forma de onda no están disponibles. Puedes seguir reproduciendo el audio.</value></data>
+  <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Los datos de la forma de onda no están disponibles. Puedes seguir reproduciendo el audio.</value></data>
+  <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Reintentar</value></data>
 </root>

@@ -60,6 +60,7 @@ public static class PresentationServiceCollectionExtensions
         services.AddTransient<VideoEditPageViewModel>();
         services.AddTransient<AudioCapturePageViewModel>();
         services.AddTransient<AudioEditPageViewModel>();
+        services.AddTransient<AudioWaveformSessionViewModel>();
         services.AddTransient<AppMenuViewModel>();
         services.AddTransient<DiagnosticsViewModel>();
         services.AddTransient<SelectionOverlayHostViewModel>();

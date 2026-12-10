@@ -2403,4 +2403,9 @@ SOFTWARE.
   <data name="Settings_Navigation_Advanced.Content" xml:space="preserve">
     <value>Advanced</value>
   </data>
+  <data name="AudioWaveform_Loading" xml:space="preserve"><value>Preparing waveform…</value></data>
+  <data name="AudioWaveform_Failed" xml:space="preserve"><value>The waveform couldn't be prepared. You can still play and seek through the audio.</value></data>
+  <data name="AudioWaveform_Partial" xml:space="preserve"><value>Some waveform data is unavailable. Audio playback is still available.</value></data>
+  <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Waveform data is unavailable. Audio playback is still available.</value></data>
+  <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Try again</value></data>
 </root>

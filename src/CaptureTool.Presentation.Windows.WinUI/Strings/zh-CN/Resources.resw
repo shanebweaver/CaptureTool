@@ -2135,4 +2135,9 @@ SOFTWARE.
   <data name="Settings_Navigation_Advanced.Content" xml:space="preserve">
     <value>高级</value>
   </data>
+  <data name="AudioWaveform_Loading" xml:space="preserve"><value>正在准备波形…</value></data>
+  <data name="AudioWaveform_Failed" xml:space="preserve"><value>无法准备波形。你仍可播放音频并跳转到所需位置。</value></data>
+  <data name="AudioWaveform_Partial" xml:space="preserve"><value>部分波形数据不可用。仍可播放音频。</value></data>
+  <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>波形数据不可用。仍可播放音频。</value></data>
+  <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>重试</value></data>
 </root>

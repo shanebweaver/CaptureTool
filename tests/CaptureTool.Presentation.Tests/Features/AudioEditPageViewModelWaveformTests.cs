@@ -6,6 +6,9 @@ using CaptureTool.Application.Abstractions.Settings.OpenAudioFolder;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
 using CaptureTool.Domain.FileSystem;
+using CaptureTool.Domain.Audio;
+using CaptureTool.Application.Abstractions.Audio;
+using CaptureTool.Application.Abstractions.TaskEnvironment;
 using CaptureTool.Presentation.Features.Audio;
 using CaptureTool.Presentation.Features.AudioEdit;
 using FluentAssertions;
@@ -16,6 +19,51 @@ namespace CaptureTool.Presentation.Tests.Features;
 [TestClass]
 public sealed class AudioEditPageViewModelWaveformTests
 {
+    [TestMethod]
+    public async Task Load_PreparesTimedFileDataWithoutBlockingPlayableMedia()
+    {
+        var completion = new TaskCompletionSource<AudioWaveformEnvelope>();
+        var source = new Mock<IAudioWaveformSource>();
+        source.Setup(value => value.PrepareAsync("sample.wav", It.IsAny<CancellationToken>())).Returns(completion.Task);
+        var tasks = new Mock<ITaskEnvironment>();
+        tasks.Setup(value => value.TryExecute(It.IsAny<Action>())).Callback<Action>(action => action()).Returns(true);
+        using var viewModel = CreateViewModel(waveform: new(source.Object, tasks.Object));
+        viewModel.Load(new AudioFile("sample.wav"));
+        viewModel.ReportMediaOpened(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(1), isPlaying: true);
+
+        viewModel.IsMediaReady.Should().BeTrue();
+        viewModel.Waveform.IsPreparing.Should().BeTrue();
+        viewModel.Waveform.State.CanSeek.Should().BeTrue();
+        completion.SetResult(new(TimeSpan.FromSeconds(2),
+            [new(TimeSpan.Zero, TimeSpan.FromSeconds(1), 0), new(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), .3)]));
+        await viewModel.WaveformPreparation;
+
+        viewModel.WaveformBars.Select(bar => bar.Level).Should().Equal(0, .3);
+        viewModel.Waveform.State.Envelope![1].Start.Should().Be(TimeSpan.FromSeconds(1));
+        viewModel.Waveform.State.Position.Should().Be(TimeSpan.FromSeconds(1));
+        viewModel.Waveform.State.IsPlaying.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task WaveformOnlyFailure_DoesNotFailMediaOrDisableTimeline()
+    {
+        var source = new Mock<IAudioWaveformSource>();
+        source.Setup(value => value.PrepareAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("Unreadable waveform"));
+        var tasks = new Mock<ITaskEnvironment>();
+        tasks.Setup(value => value.TryExecute(It.IsAny<Action>())).Callback<Action>(action => action()).Returns(true);
+        using var viewModel = CreateViewModel(waveform: new(source.Object, tasks.Object));
+        viewModel.Load(new AudioFile("sample.wav"));
+        viewModel.ReportMediaOpened(TimeSpan.FromSeconds(2));
+        await viewModel.WaveformPreparation;
+
+        viewModel.HasMediaFailure.Should().BeFalse();
+        viewModel.IsMediaReady.Should().BeTrue();
+        viewModel.Waveform.CanRetry.Should().BeTrue();
+        viewModel.Waveform.State.CanSeek.Should().BeTrue();
+        viewModel.WaveformBars.Should().BeEmpty();
+    }
+
     [TestMethod]
     public void SetWaveformLevels_ShouldCreateOneBarPerLevel()
     {
@@ -148,14 +196,15 @@ public sealed class AudioEditPageViewModelWaveformTests
         IOpenExternalEditorUseCase? openExternalEditorAction = null,
         IOpenAudioFolderUseCase? openAudioFolderAction = null,
         IScratchArtifactStore? scratchArtifactStore = null,
-        IFileSystem? fileSystem = null)
+        IFileSystem? fileSystem = null,
+        AudioWaveformSessionViewModel? waveform = null)
     {
         return new AudioEditPageViewModel(
             Mock.Of<ISaveAudioFileUseCase>(),
             Mock.Of<ICopyAudioFileUseCase>(),
             openExternalEditorAction ?? Mock.Of<IOpenExternalEditorUseCase>(),
             openAudioFolderAction ?? Mock.Of<IOpenAudioFolderUseCase>(),
-            Mock.Of<IAudioWaveformHistory>(),
+            waveform ?? new AudioWaveformSessionViewModel(Mock.Of<IAudioWaveformSource>(), Mock.Of<ITaskEnvironment>()),
             scratchArtifactStore: scratchArtifactStore,
             fileSystem: fileSystem);
     }

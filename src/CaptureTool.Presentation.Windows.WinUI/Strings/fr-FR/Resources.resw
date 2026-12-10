@@ -2135,4 +2135,9 @@ SOFTWARE.
   <data name="Settings_Navigation_Advanced.Content" xml:space="preserve">
     <value>Avancé</value>
   </data>
+  <data name="AudioWaveform_Loading" xml:space="preserve"><value>Préparation de la forme d’onde…</value></data>
+  <data name="AudioWaveform_Failed" xml:space="preserve"><value>La forme d’onde n’a pas pu être préparée. Vous pouvez toujours lire le fichier audio et y naviguer.</value></data>
+  <data name="AudioWaveform_Partial" xml:space="preserve"><value>Certaines données de la forme d’onde sont indisponibles. La lecture audio reste disponible.</value></data>
+  <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Les données de la forme d’onde sont indisponibles. La lecture audio reste disponible.</value></data>
+  <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Réessayer</value></data>
 </root>

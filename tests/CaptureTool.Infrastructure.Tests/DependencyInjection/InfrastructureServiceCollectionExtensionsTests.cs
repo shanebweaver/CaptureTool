@@ -1,4 +1,6 @@
 using CaptureTool.Application.Abstractions.Cancellation;
+using CaptureTool.Application.Abstractions.Audio;
+using CaptureTool.Infrastructure.Audio;
 using CaptureTool.Application.Abstractions.Edit.Image.ChromaKey;
 using CaptureTool.Application.Abstractions.Edit.Image.Description;
 using CaptureTool.Application.Abstractions.Edit.Image.ForegroundExtraction;
@@ -47,6 +49,7 @@ public sealed class InfrastructureServiceCollectionExtensionsTests
         IServiceCollection result = services.AddGenericServices();
 
         Assert.AreSame(services, result);
+        AssertHasRegistration<IAudioWaveformSource, WaveFileWaveformSource>(services);
         AssertHasRegistration<ICancellationService, CancellationService>(services);
         AssertHasRegistration<ICaptureDetailsFeatureAvailability, CaptureDetailsFeatureAvailability>(services);
         AssertHasRegistration<IStoreFeatureAvailability, StoreFeatureAvailability>(services);
