@@ -1,4 +1,4 @@
-﻿using CaptureTool.Application.Abstractions.Localization;
+using CaptureTool.Application.Abstractions.Localization;
 using CaptureTool.Application.Abstractions.Themes;
 using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Domain.Capture;
@@ -43,6 +43,13 @@ public static class PresentationServiceCollectionExtensions
         services.AddTransient<HomePageViewModel>();
         services.AddTransient<CaptureTool.Presentation.Features.CaptureDetails.CaptureDetailsViewModel>();
         services.AddTransient<SettingsPageViewModel>();
+        services.AddTransient<GeneralSettingsViewModel>();
+        services.AddTransient<ScreenshotSettingsViewModel>();
+        services.AddTransient<VideoSettingsViewModel>();
+        services.AddTransient<AudioSettingsViewModel>();
+        services.AddTransient<AppearanceSettingsViewModel>();
+        services.AddTransient<PrivacySettingsViewModel>();
+        services.AddTransient<AdvancedSettingsViewModel>();
         services.AddTransient<LoadingPageViewModel>();
         services.AddTransient<ChromaKeyToolViewModel>();
         services.AddTransient<ColorPickerToolViewModel>();

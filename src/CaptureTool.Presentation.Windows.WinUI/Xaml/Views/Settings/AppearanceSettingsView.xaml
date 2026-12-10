@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="CaptureTool.Presentation.Windows.WinUI.Xaml.Views.Settings.AppearanceSettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:settings="using:CaptureTool.Presentation.Features.Settings">
+    <ScrollView HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Hidden">
+        <StackPanel MaxWidth="800" Padding="24,12,24,24" HorizontalAlignment="Stretch" Spacing="12">
+            <!--  Appearance section  -->
+            <StackPanel Spacing="4">
+                <TextBlock x:Uid="Settings_AppearanceHeaderLabel" Margin="0,4"
+                    AutomationProperties.AutomationId="SettingsThemeHeading" AutomationProperties.HeadingLevel="Level2" />
+                <!--  App theme  -->
+                <Expander
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Top"
+                    HorizontalContentAlignment="Stretch"
+                    AutomationProperties.LabeledBy="{x:Bind AppThemeHeaderTextBlock}"
+                    ExpandDirection="Down"
+                    IsExpanded="True">
+                    <Expander.Header>
+                        <Grid Padding="0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon
+                                FontFamily="{StaticResource FluentSystemIcons}"
+                                FontSize="24"
+                                Glyph="{StaticResource Color16Regular}" />
+                            <StackPanel Grid.Column="1" Padding="16,0,0,0">
+                                <TextBlock
+                                    x:Name="AppThemeHeaderTextBlock"
+                                    x:Uid="Settings_AppThemeHeaderLabel"
+                                    TextTrimming="WordEllipsis"
+                                    TextWrapping="NoWrap" />
+                                <TextBlock
+                                    x:Uid="Settings_AppThemeSubtitleLabel"
+                                    FontSize="12"
+                                    Opacity=".8"
+                                    TextTrimming="WordEllipsis"
+                                    TextWrapping="NoWrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Expander.Header>
+                    <Grid Margin="4,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <RadioButtons
+                            AutomationProperties.AutomationId="SettingsThemeOptions"
+                            ItemsSource="{x:Bind ViewModel.AppThemes, Mode=OneWay}"
+                            SelectedIndex="{x:Bind ViewModel.SelectedAppThemeIndex, Mode=OneWay}"
+                            SelectionChanged="AppThemeRadioButtons_SelectionChanged">
+                            <RadioButtons.ItemTemplate>
+                                <DataTemplate x:DataType="settings:AppThemeViewModel">
+                                    <RadioButton AutomationProperties.Name="{x:Bind AutomationName}">
+                                        <TextBlock
+                                            Margin="12,0,0,0"
+                                            Text="{x:Bind DisplayName}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="NoWrap" />
+                                    </RadioButton>
+                                </DataTemplate>
+                            </RadioButtons.ItemTemplate>
+                        </RadioButtons>
+                        <Grid
+                            Margin="0,12,0,0"
+                            Padding="0,12,0,0"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Center"
+                            BorderBrush="{ThemeResource SystemBaseLowColor}"
+                            BorderThickness="0,1,0,0"
+                            ColumnSpacing="12"
+                            Row="1"
+                            Visibility="{x:Bind ViewModel.ShowAppThemeRestartMessage, Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Button
+                                x:Uid="Settings_RestartAppButton"
+                                VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.RestartAppCommand, Mode=OneWay}">
+                                <TextBlock x:Uid="Settings_RestartAppButtonLabel" />
+                            </Button>
+                            <TextBlock
+                                x:Uid="Settings_FullChangesWillTakeAffectLabel"
+                                Grid.Column="1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Opacity=".8"
+                                TextAlignment="Center"
+                                TextTrimming="WordEllipsis"
+                                TextWrapping="NoWrap" />
+                        </Grid>
+                    </Grid>
+                </Expander>
+            </StackPanel>
+
+            <!--  Localization section  -->
+            <StackPanel
+                x:Name="LocalizationSection"
+                AutomationProperties.AutomationId="SettingsLanguageSection"
+                Spacing="4"
+                Visibility="Collapsed">
+                <TextBlock x:Uid="Settings_LocalizationHeaderLabel" Margin="0,4" />
+                <!--  App language  -->
+                <Expander
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Top"
+                    HorizontalContentAlignment="Stretch"
+                    AutomationProperties.LabeledBy="{x:Bind AppLangaugeHeaderTextBlock}"
+                    ExpandDirection="Down"
+                    IsExpanded="True">
+                    <Expander.Header>
+                        <Grid Padding="0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon
+                                FontFamily="{StaticResource FluentSystemIcons}"
+                                FontSize="24"
+                                Glyph="{StaticResource LocalLanguage24Regular}" />
+                            <StackPanel Grid.Column="1" Padding="16,0,0,0">
+                                <TextBlock
+                                    x:Name="AppLangaugeHeaderTextBlock"
+                                    x:Uid="Settings_AppLanguageHeaderLabel"
+                                    TextTrimming="WordEllipsis"
+                                    TextWrapping="NoWrap" />
+                                <TextBlock
+                                    x:Uid="Settings_AppLanguageSubtitleLabel"
+                                    FontSize="12"
+                                    Opacity=".75"
+                                    TextTrimming="WordEllipsis"
+                                    TextWrapping="NoWrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Expander.Header>
+                    <Grid Margin="4,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <RadioButtons
+                            AutomationProperties.AutomationId="SettingsLanguageOptions"
+                            ItemsSource="{x:Bind ViewModel.AppLanguages, Mode=OneWay}"
+                            SelectedIndex="{x:Bind ViewModel.SelectedAppLanguageIndex, Mode=OneWay}"
+                            SelectionChanged="AppLanguageRadioButtons_SelectionChanged">
+                            <RadioButtons.ItemTemplate>
+                                <DataTemplate x:DataType="settings:AppLanguageViewModel">
+                                    <RadioButton AutomationProperties.Name="{x:Bind AutomationName}">
+                                        <TextBlock
+                                            Margin="12,0,0,0"
+                                            Text="{x:Bind DisplayName}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="NoWrap" />
+                                    </RadioButton>
+                                </DataTemplate>
+                            </RadioButtons.ItemTemplate>
+                        </RadioButtons>
+                        <Grid
+                            Margin="0,12,0,0"
+                            Padding="0,12,0,0"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Center"
+                            BorderBrush="{ThemeResource SystemBaseLowColor}"
+                            BorderThickness="0,1,0,0"
+                            ColumnSpacing="12"
+                            Row="1"
+                            Visibility="{x:Bind ViewModel.ShowAppLanguageRestartMessage, Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Button
+                                x:Uid="Settings_RestartAppButton"
+                                VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.RestartAppCommand, Mode=OneWay}">
+                                <TextBlock x:Uid="Settings_RestartAppButtonLabel" />
+                            </Button>
+                            <TextBlock
+                                x:Uid="Settings_FullChangesWillTakeAffectLabel"
+                                Grid.Column="1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Opacity=".8"
+                                TextAlignment="Center"
+                                TextTrimming="WordEllipsis"
+                                TextWrapping="NoWrap" />
+                        </Grid>
+                    </Grid>
+                </Expander>
+            </StackPanel>
+        </StackPanel>
+    </ScrollView>
+</UserControl>

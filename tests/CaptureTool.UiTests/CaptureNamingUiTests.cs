@@ -138,9 +138,9 @@ public sealed partial class ImageEditTextExtractionUiTests
         void Settings()
         {
             Menu("AppMenu_SettingsItem");
+            SelectSettingsSection(window, automation, "Privacy");
             var target = Element("CaptureMemoryConsent");
-            var scroll = window.FindAllDescendants().First(item => item.Patterns.Scroll.IsSupported && item.Patterns.Scroll.Pattern.VerticallyScrollable.Value).Patterns.Scroll.Pattern;
-            for (int i = 0; i < 30 && target.IsOffscreen; i++) { scroll.Scroll(ScrollAmount.NoAmount, ScrollAmount.LargeIncrement); Thread.Sleep(60); }
+            Assert.IsFalse(target.IsOffscreen);
         }
         void Confirm(string prompt, string answer)
         {

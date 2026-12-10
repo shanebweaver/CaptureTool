@@ -28,6 +28,7 @@ public sealed partial class ImageEditTextExtractionUiTests
             MaximizeWindow(window);
             WaitForElementByName(window, automation, "File", InteractionTimeout).Click();
             WaitForElement(window, automation, "AppMenu_SettingsItem", InteractionTimeout).Patterns.Invoke.Pattern.Invoke();
+            SelectSettingsSection(window, automation, "Screenshots");
             var toggle = WaitForElement(window, automation, "ImageCaptureIncludeCursor", InteractionTimeout);
             ToggleState expected = launch == 1 ? ToggleState.On : ToggleState.Off;
             WaitFor(() => toggle.IsEnabled && toggle.Patterns.Toggle.Pattern.ToggleState.Value == expected

@@ -2108,4 +2108,25 @@ SOFTWARE.
   <data name="Settings_CaptureType_Monitor" xml:space="preserve">
     <value>Monitor</value>
   </data>
+  <data name="Settings_Navigation_General.Content" xml:space="preserve">
+    <value>Allgemein</value>
+  </data>
+  <data name="Settings_Navigation_Screenshots.Content" xml:space="preserve">
+    <value>Screenshots</value>
+  </data>
+  <data name="Settings_Navigation_Video.Content" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="Settings_Navigation_Audio.Content" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="Settings_Navigation_Appearance.Content" xml:space="preserve">
+    <value>Darstellung</value>
+  </data>
+  <data name="Settings_Navigation_Privacy.Content" xml:space="preserve">
+    <value>Datenschutz</value>
+  </data>
+  <data name="Settings_Navigation_Advanced.Content" xml:space="preserve">
+    <value>Erweitert</value>
+  </data>
 </root>
