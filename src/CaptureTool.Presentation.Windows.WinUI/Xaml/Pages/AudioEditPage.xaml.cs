@@ -33,6 +33,8 @@ public sealed partial class AudioEditPage : AudioEditPageBase
     private DispatcherQueueTimer? _waveformTimer;
     private TimeSpan? _resumePosition;
     private bool _isMediaPlaybackSuspended;
+    private XamlRoot? _waveformXamlRoot;
+    private double _waveformRasterizationScale = 1;
 
     public AudioEditPage()
     {
@@ -98,6 +100,8 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     private void AudioPlayer_Unloaded(object sender, RoutedEventArgs e)
     {
+        _waveformXamlRoot?.Changed -= WaveformXamlRoot_Changed;
+        _waveformXamlRoot = null;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         AudioPlayer.SetMediaPlayer(null);
         StopAndClearMediaPlayer();
@@ -143,8 +147,28 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     private void AudioPlayer_Loaded(object sender, RoutedEventArgs e)
     {
+        _waveformXamlRoot?.Changed -= WaveformXamlRoot_Changed;
+        _waveformXamlRoot = XamlRoot;
+        if (_waveformXamlRoot is not null)
+        {
+            _waveformRasterizationScale = _waveformXamlRoot.RasterizationScale;
+            _waveformXamlRoot.Changed += WaveformXamlRoot_Changed;
+        }
+
         TryInitializeAudio();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+    }
+
+    private void WaveformXamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
+    {
+        if (sender.RasterizationScale == _waveformRasterizationScale)
+        {
+            return;
+        }
+
+        _waveformRasterizationScale = sender.RasterizationScale;
+        UpdateWaveformSizing();
+        UpdateWaveformPlayhead(_mediaPlayer?.PlaybackSession.Position ?? TimeSpan.Zero);
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -446,6 +470,14 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
         double barWidth = Math.Max(WaveformBarMinWidth, AudioWaveformBarViewModel.DefaultWidth * scale);
         double spacing = Math.Max(WaveformBarMinSpacing, WaveformBarDefaultSpacing * scale);
+
+        // XAML measures each bar on the physical-pixel grid. Computing the track
+        // from unsnapped widths accumulates that rounding error across every bar,
+        // while the playhead still follows the shorter calculated track. Use one
+        // pixel-aligned pitch for the rendered bars, track, playhead, and hit testing.
+        double rasterizationScale = XamlRoot?.RasterizationScale ?? 1;
+        barWidth = Math.Max(1, Math.Round(barWidth * rasterizationScale, MidpointRounding.AwayFromZero)) / rasterizationScale;
+        spacing = Math.Max(1, Math.Round(spacing * rasterizationScale, MidpointRounding.AwayFromZero)) / rasterizationScale;
         double trackWidth = GetWaveformWidth(barCount, barWidth, spacing);
 
         return new WaveformSizing(barWidth, spacing, trackWidth);
