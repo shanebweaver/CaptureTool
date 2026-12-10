@@ -128,67 +128,86 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <StackPanel Margin="12,24,12,0" Orientation="Horizontal" Spacing="12">
+            <StackPanel
+                Margin="12,24,12,0"
+                Orientation="Horizontal"
+                Spacing="12">
                 <Button
                     x:Uid="Common_BackButton"
-                    Width="32" Height="32" Padding="0"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="SettingsBackButton"
                     AutomationProperties.Name="Back"
-                    Background="Transparent" BorderBrush="Transparent"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
                     Command="{x:Bind ViewModel.GoBackCommand}">
                     <SymbolIcon Symbol="Back" />
                 </Button>
-                <TextBlock x:Uid="Settings_HeaderLabel"
-                    Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="WrapWholeWords" />
+                <TextBlock
+                    x:Uid="Settings_HeaderLabel"
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    TextWrapping="WrapWholeWords" />
             </StackPanel>
             <NavigationView
                 x:Name="SettingsNavigation"
                 Grid.Row="1"
-                AutomationProperties.AutomationId="SettingsNavigation"
-                PaneDisplayMode="Auto"
-                OpenPaneLength="220"
-                CompactModeThresholdWidth="640"
-                ExpandedModeThresholdWidth="1008"
-                IsSettingsVisible="False"
-                IsBackButtonVisible="Collapsed"
-                IsTitleBarAutoPaddingEnabled="False"
                 AlwaysShowHeader="False"
+                AutomationProperties.AutomationId="SettingsNavigation"
+                CompactModeThresholdWidth="0"
+                ExpandedModeThresholdWidth="1008"
+                IsBackButtonVisible="Collapsed"
+                IsPaneOpen="False"
+                IsPaneToggleButtonVisible="False"
+                IsSettingsVisible="False"
+                IsTitleBarAutoPaddingEnabled="False"
                 ItemInvoked="SettingsNavigation_ItemInvoked"
+                OpenPaneLength="220"
+                PaneDisplayMode="Auto"
                 SelectionChanged="SettingsNavigation_SelectionChanged">
                 <NavigationView.MenuItems>
                     <NavigationViewItem
                         x:Uid="Settings_Navigation_General"
                         AutomationProperties.AutomationId="SettingsNavigationGeneral"
-                        Tag="General" Icon="Setting"
-                        IsSelected="True" />
+                        Icon="Home"
+                        IsSelected="True"
+                        Tag="General" />
                     <NavigationViewItem
                         x:Uid="Settings_Navigation_Screenshots"
                         AutomationProperties.AutomationId="SettingsNavigationScreenshots"
-                        Tag="Screenshots" Icon="Pictures" />
+                        Icon="Camera"
+                        Tag="Screenshots" />
                     <NavigationViewItem
                         x:Uid="Settings_Navigation_Video"
                         AutomationProperties.AutomationId="SettingsNavigationVideo"
-                        Tag="Video" Icon="Video" />
+                        Icon="Video"
+                        Tag="Video" />
                     <NavigationViewItem
                         x:Uid="Settings_Navigation_Audio"
                         AutomationProperties.AutomationId="SettingsNavigationAudio"
-                        Tag="Audio" Icon="Audio" />
+                        Icon="Microphone"
+                        Tag="Audio" />
                     <NavigationViewItem
                         x:Uid="Settings_Navigation_Appearance"
                         AutomationProperties.AutomationId="SettingsNavigationAppearance"
-                        Tag="Appearance" Icon="Font" />
+                        Icon="Favorite"
+                        Tag="Appearance" />
                     <NavigationViewItem
                         x:Uid="Settings_Navigation_Privacy"
                         AutomationProperties.AutomationId="SettingsNavigationPrivacy"
-                        Tag="Privacy" Icon="Permissions" />
+                        Icon="Permissions"
+                        Tag="Privacy" />
                     <NavigationViewItem
                         x:Uid="Settings_Navigation_Advanced"
                         AutomationProperties.AutomationId="SettingsNavigationAdvanced"
-                        Tag="Advanced" Icon="Repair" />
+                        Icon="Repair"
+                        Tag="Advanced" />
                 </NavigationView.MenuItems>
-                <ContentControl x:Name="SectionContent"
-                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                <ContentControl
+                    x:Name="SectionContent"
+                    HorizontalContentAlignment="Left"
+                    VerticalContentAlignment="Stretch" />
             </NavigationView>
         </Grid>
     </Grid>
