@@ -2,6 +2,7 @@ using CaptureTool.Application.Abstractions.Capture.Image.CaptureImage;
 using CaptureTool.Application.Abstractions.Capture.Overlay.OpenCaptureOverlay;
 using CaptureTool.Application.Abstractions.Edit.Image.OpenImageEditPage;
 using CaptureTool.Application.Abstractions.Localization;
+using CaptureTool.Application.Abstractions.Settings;
 using CaptureTool.Application.Abstractions.Shutdown;
 using CaptureTool.Application.Abstractions.Themes;
 using CaptureTool.Application.Abstractions.UseCases;
@@ -30,19 +31,19 @@ public sealed class SelectionOverlayWindowViewModelTests
     }
 
     [TestMethod]
-    public void Load_WithVideoCapture_ShouldDefaultToFullScreen()
+    public void Load_WithVideoCapture_ShouldDefaultToRectangle()
     {
         SelectionOverlayWindowViewModel viewModel = CreateViewModel();
 
         viewModel.Load(CreateOptions(CaptureOptions.VideoDefault));
 
         Assert.AreEqual(CaptureMode.Video, viewModel.GetSelectedCaptureMode());
-        Assert.AreEqual(CaptureType.FullScreen, viewModel.GetSelectedCaptureType());
-        Assert.IsFalse(viewModel.UsesCrosshairCursor);
+        Assert.AreEqual(CaptureType.Rectangle, viewModel.GetSelectedCaptureType());
+        Assert.IsTrue(viewModel.UsesCrosshairCursor);
     }
 
     [TestMethod]
-    public void UpdateSelectedCaptureModeCommand_WhenSwitchingCaptureModes_ShouldUseModeDefaults()
+    public void UpdateSelectedCaptureModeCommand_WhenSwitchingCaptureModes_ShouldKeepCommonSelection()
     {
         SelectionOverlayWindowViewModel viewModel = CreateViewModel();
         viewModel.Load(CreateOptions(CaptureOptions.ImageDefault));
@@ -50,8 +51,8 @@ public sealed class SelectionOverlayWindowViewModelTests
         viewModel.UpdateSelectedCaptureModeCommand.Execute((1, SelectionUpdateSource.UserInteraction));
 
         Assert.AreEqual(CaptureMode.Video, viewModel.GetSelectedCaptureMode());
-        Assert.AreEqual(CaptureType.FullScreen, viewModel.GetSelectedCaptureType());
-        Assert.IsFalse(viewModel.UsesCrosshairCursor);
+        Assert.AreEqual(CaptureType.Rectangle, viewModel.GetSelectedCaptureType());
+        Assert.IsTrue(viewModel.UsesCrosshairCursor);
 
         viewModel.UpdateSelectedCaptureModeCommand.Execute((0, SelectionUpdateSource.UserInteraction));
 
@@ -144,7 +145,7 @@ public sealed class SelectionOverlayWindowViewModelTests
         await viewModel.RequestCaptureCommand.ExecuteAsync(null);
 
         Assert.IsNotNull(capturedRequest);
-        Assert.AreEqual(CaptureType.FullScreen, capturedRequest.CaptureArgs.CaptureType);
+        Assert.AreEqual(CaptureType.Rectangle, capturedRequest.CaptureArgs.CaptureType);
         Assert.AreEqual(nint.Zero, capturedRequest.CaptureArgs.WindowHandle);
     }
 
@@ -166,10 +167,141 @@ public sealed class SelectionOverlayWindowViewModelTests
         Assert.AreEqual(nint.Zero, viewModel.SelectedWindowHandle);
     }
 
+    [TestMethod]
+    [DataRow(CaptureTypeSettingValues.Remember, CaptureTypeSettingValues.Window, CaptureType.Window)]
+    [DataRow(CaptureTypeSettingValues.Remember, CaptureTypeSettingValues.Monitor, CaptureType.FullScreen)]
+    [DataRow(CaptureTypeSettingValues.Remember, "all_screens", CaptureType.Rectangle)]
+    [DataRow("unknown", "unknown", CaptureType.Rectangle)]
+    [DataRow(CaptureTypeSettingValues.Rectangle, CaptureTypeSettingValues.Window, CaptureType.Rectangle)]
+    [DataRow(CaptureTypeSettingValues.Window, CaptureTypeSettingValues.Monitor, CaptureType.Window)]
+    [DataRow(CaptureTypeSettingValues.Monitor, CaptureTypeSettingValues.Window, CaptureType.FullScreen)]
+    public void Load_AppliesSamePreferenceToImagesAndVideos(string preference, string lastType, CaptureType expected)
+    {
+        var settings = CreateSettings(preference, lastType);
+        foreach (CaptureOptions options in new[] { CaptureOptions.ImageDefault, CaptureOptions.VideoDefault })
+        {
+            using var viewModel = CreateViewModel(settings: settings);
+            viewModel.Load(CreateOptions(options));
+
+            Assert.AreEqual(expected, viewModel.GetSelectedCaptureType());
+            Assert.AreEqual(expected == CaptureType.Rectangle, viewModel.UsesCrosshairCursor);
+        }
+
+        settings.Verify(service => service.TrySetAndSaveAsync(It.IsAny<IStringSettingDefinition>(),
+            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
+    [DataRow(CaptureMode.Image, CaptureMode.Video)]
+    [DataRow(CaptureMode.Video, CaptureMode.Image)]
+    public async Task UserSelection_IsRememberedAcrossOverlaysAndCaptureModes(CaptureMode firstMode, CaptureMode nextMode)
+    {
+        var settings = CreateSettings();
+        using (var first = CreateViewModel(settings: settings))
+        {
+            first.Load(CreateOptions(new CaptureOptions(firstMode, CaptureType.Rectangle)));
+            await first.UpdateSelectedCaptureTypeCommand.ExecuteAsync((1, SelectionUpdateSource.UserInteraction));
+        }
+
+        using var next = CreateViewModel(settings: settings);
+        next.Load(CreateOptions(new CaptureOptions(nextMode, CaptureType.Rectangle)));
+
+        Assert.AreEqual(CaptureType.Window, next.GetSelectedCaptureType());
+        settings.Verify(service => service.TrySetAndSaveAsync(CaptureToolSettings.Settings_Capture_LastType,
+            CaptureTypeSettingValues.Window, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    [DataRow(0, CaptureTypeSettingValues.Rectangle)]
+    [DataRow(1, CaptureTypeSettingValues.Window)]
+    [DataRow(2, CaptureTypeSettingValues.Monitor)]
+    public async Task AllScreens_PreservesLastCommonSelection(int index, string expected)
+    {
+        var settings = CreateSettings(lastType: CaptureTypeSettingValues.Monitor);
+        using var viewModel = CreateViewModel(settings: settings);
+        viewModel.Load(CreateOptions(CaptureOptions.ImageDefault));
+        await viewModel.UpdateSelectedCaptureTypeCommand.ExecuteAsync((index, SelectionUpdateSource.UserInteraction));
+        await viewModel.UpdateSelectedCaptureTypeCommand.ExecuteAsync((3, SelectionUpdateSource.UserInteraction));
+
+        Assert.AreEqual(CaptureType.AllScreens, viewModel.GetSelectedCaptureType());
+        Assert.AreEqual(expected, settings.Object.Get(CaptureToolSettings.Settings_Capture_LastType));
+
+        viewModel.UpdateSelectedCaptureModeCommand.Execute((1, SelectionUpdateSource.UserInteraction));
+        Assert.AreEqual(CaptureTypeSettingValues.Parse(expected), viewModel.GetSelectedCaptureType());
+        Assert.IsFalse(viewModel.SupportedCaptureTypes.Any(type => type.CaptureType == CaptureType.AllScreens));
+    }
+
+    [TestMethod]
+    [DataRow(SelectionUpdateSource.Programmatic)]
+    [DataRow(SelectionUpdateSource.Propagation)]
+    public async Task NonUserSelection_DoesNotChangeRememberedType(SelectionUpdateSource source)
+    {
+        var settings = CreateSettings();
+        using var viewModel = CreateViewModel(settings: settings);
+        viewModel.Load(CreateOptions(CaptureOptions.ImageDefault));
+        await viewModel.UpdateSelectedCaptureTypeCommand.ExecuteAsync((1, source));
+
+        Assert.AreEqual(CaptureType.Window, viewModel.GetSelectedCaptureType());
+        settings.Verify(service => service.TrySetAndSaveAsync(It.IsAny<IStringSettingDefinition>(),
+            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task FixedDefault_IsReappliedWithoutReplacingRememberedType()
+    {
+        var settings = CreateSettings(CaptureTypeSettingValues.Monitor, CaptureTypeSettingValues.Window);
+        using var viewModel = CreateViewModel(settings: settings);
+        viewModel.Load(CreateOptions(CaptureOptions.ImageDefault));
+        await viewModel.UpdateSelectedCaptureTypeCommand.ExecuteAsync((0, SelectionUpdateSource.UserInteraction));
+
+        CaptureOptions? updatedOptions = null;
+        viewModel.CaptureOptionsUpdated += (_, options) => updatedOptions = options;
+        viewModel.UpdateCaptureOptionsCommand.Execute(CaptureOptions.VideoDefault);
+
+        Assert.AreEqual(CaptureType.FullScreen, viewModel.GetSelectedCaptureType());
+        Assert.AreEqual(CaptureType.FullScreen, updatedOptions?.CaptureType);
+        Assert.AreEqual(CaptureTypeSettingValues.Window, settings.Object.Get(CaptureToolSettings.Settings_Capture_LastType));
+        settings.Verify(service => service.TrySetAndSaveAsync(It.IsAny<IStringSettingDefinition>(),
+            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task ModeSwitch_CollectionBindingEventsDoNotOverwriteSelection()
+    {
+        var settings = CreateSettings(lastType: CaptureTypeSettingValues.Window);
+        using var viewModel = CreateViewModel(settings: settings);
+        viewModel.Load(CreateOptions(CaptureOptions.ImageDefault));
+        viewModel.SupportedCaptureTypes.CollectionChanged += (_, _) =>
+            viewModel.UpdateSelectedCaptureTypeCommand.Execute((0, SelectionUpdateSource.UserInteraction));
+
+        viewModel.UpdateSelectedCaptureModeCommand.Execute((1, SelectionUpdateSource.UserInteraction));
+        await viewModel.UpdateSelectedCaptureTypeCommand.ExecuteAsync((-1, SelectionUpdateSource.UserInteraction));
+        await viewModel.UpdateSelectedCaptureTypeCommand.ExecuteAsync((99, SelectionUpdateSource.UserInteraction));
+
+        Assert.AreEqual(CaptureType.Window, viewModel.GetSelectedCaptureType());
+        settings.Verify(service => service.TrySetAndSaveAsync(It.IsAny<IStringSettingDefinition>(),
+            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private static Mock<ISettingsService> CreateSettings(
+        string preference = CaptureTypeSettingValues.Remember,
+        string lastType = CaptureTypeSettingValues.Rectangle)
+    {
+        var settings = new Mock<ISettingsService>();
+        settings.Setup(service => service.Get(CaptureToolSettings.Settings_Capture_DefaultType)).Returns(preference);
+        settings.Setup(service => service.Get(CaptureToolSettings.Settings_Capture_LastType)).Returns(() => lastType);
+        settings.Setup(service => service.TrySetAndSaveAsync(CaptureToolSettings.Settings_Capture_LastType,
+                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<IStringSettingDefinition, string, CancellationToken>((_, value, _) => lastType = value)
+            .ReturnsAsync(SettingsMutationResult.Saved);
+        return settings;
+    }
+
     private static SelectionOverlayWindowViewModel CreateViewModel(
         Mock<IShowMainWindowUseCase>? showMainWindow = null,
         Mock<IShutdownHandler>? shutdownHandler = null,
-        Mock<IOpenCaptureOverlayUseCase>? openCaptureOverlay = null)
+        Mock<IOpenCaptureOverlayUseCase>? openCaptureOverlay = null,
+        Mock<ISettingsService>? settings = null)
     {
         Mock<ILocalizationService> localizationService = new();
         localizationService
@@ -188,7 +320,8 @@ public sealed class SelectionOverlayWindowViewModelTests
             themeService.Object,
             shutdownHandler?.Object ?? Mock.Of<IShutdownHandler>(),
             new CaptureModeViewModelFactory(localizationService.Object),
-            new CaptureTypeViewModelFactory(localizationService.Object));
+            new CaptureTypeViewModelFactory(localizationService.Object),
+            (settings ?? CreateSettings()).Object);
     }
 
     private static SelectionOverlayWindowOptions CreateOptions(

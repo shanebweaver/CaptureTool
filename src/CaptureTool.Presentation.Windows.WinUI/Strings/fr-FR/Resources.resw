@@ -631,8 +631,8 @@ En utilisant cette application, vous reconnaissez être seul responsable de la g
     <value>Enregistrer automatiquement les vidéos dans le dossier des vidéos après la capture.</value>
   </data>
   <data name="Settings_CaptureHeaderLabel.Text" xml:space="preserve">
-    <value>Protection des captures</value>
-    <comment>The header for capture protection settings on the settings page.</comment>
+    <value>Capture</value>
+    <comment>The header for shared capture settings on the settings page.</comment>
   </data>
   <data name="Settings_CaptureWarnBeforeDiscard_HeaderLabel.Text" xml:space="preserve">
     <value>Avertir avant d’abandonner des captures</value>
@@ -2098,5 +2098,20 @@ SOFTWARE.
   </data>
   <data name="OutputFailure_ClipboardPersistence" xml:space="preserve">
     <value>Le contenu a été copié, mais Windows n’a pas pu le conserver dans le presse-papiers après la fermeture de l’application. Gardez l’application ouverte pour coller ou copiez à nouveau.</value>
+  </data>
+  <data name="Settings_CaptureType_Header.Text" xml:space="preserve">
+    <value>Mode de capture par défaut</value>
+  </data>
+  <data name="Settings_CaptureType_Subtitle.Text" xml:space="preserve">
+    <value>Choisissez la sélection initiale pour les images et les vidéos. Mémoriser conserve la dernière sélection Rectangle, Fenêtre ou Moniteur.</value>
+  </data>
+  <data name="Settings_CaptureType_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>Mode de capture par défaut</value>
+  </data>
+  <data name="Settings_CaptureType_Remember" xml:space="preserve">
+    <value>Mémoriser</value>
+  </data>
+  <data name="Settings_CaptureType_Monitor" xml:space="preserve">
+    <value>Moniteur</value>
   </data>
 </root>

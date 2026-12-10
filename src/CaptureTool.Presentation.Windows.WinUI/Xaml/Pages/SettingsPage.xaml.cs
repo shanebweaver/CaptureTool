@@ -115,6 +115,21 @@ public sealed partial class SettingsPage : SettingsPageBase
         }
     }
 
+    private async void CaptureTypePreferenceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox comboBox && comboBox.SelectedIndex >= 0 &&
+            comboBox.SelectedIndex != ViewModel.SelectedCaptureTypePreferenceIndex)
+        {
+            comboBox.IsEnabled = false;
+            try
+            {
+                await ViewModel.UpdateCaptureTypePreferenceCommand.ExecuteAsync(comboBox.SelectedIndex);
+                comboBox.SelectedIndex = ViewModel.SelectedCaptureTypePreferenceIndex;
+            }
+            finally { comboBox.IsEnabled = true; }
+        }
+    }
+
     private void CaptureWarnBeforeDiscardToggleSwitch_Toggled(object sender, RoutedEventArgs e)
     {
         if (sender is ToggleSwitch toggleSwitch)

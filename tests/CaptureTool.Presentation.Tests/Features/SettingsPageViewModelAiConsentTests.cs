@@ -177,6 +177,91 @@ public sealed class SettingsPageViewModelAiConsentTests
         Assert.IsFalse(viewModel.ImageCaptureIncludeCursor);
     }
 
+    [TestMethod]
+    [DataRow(CaptureTypeSettingValues.Remember, 0)]
+    [DataRow(CaptureTypeSettingValues.Rectangle, 1)]
+    [DataRow(CaptureTypeSettingValues.Window, 2)]
+    [DataRow(CaptureTypeSettingValues.Monitor, 3)]
+    [DataRow("unknown", 0)]
+    public async Task CaptureTypePreference_LoadsPersistedChoice(string preference, int expectedIndex)
+    {
+        using var viewModel = CreateViewModel(captureTypePreference: () => preference);
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(expectedIndex, viewModel.SelectedCaptureTypePreferenceIndex);
+        CollectionAssert.AreEqual(new[] { "Settings_CaptureType_Remember", "CaptureType_Rectangle", "CaptureType_Window", "Settings_CaptureType_Monitor" },
+            viewModel.CaptureTypePreferenceLabels);
+    }
+
+    [TestMethod]
+    [DataRow(0, CaptureTypeSettingValues.Remember)]
+    [DataRow(1, CaptureTypeSettingValues.Rectangle)]
+    [DataRow(2, CaptureTypeSettingValues.Window)]
+    [DataRow(3, CaptureTypeSettingValues.Monitor)]
+    public async Task CaptureTypePreference_SavesSelectedChoice(int index, string expected)
+    {
+        var settings = new Mock<ISettingsService>();
+        using var viewModel = CreateViewModel(
+            captureTypePreference: () => index == 0 ? CaptureTypeSettingValues.Monitor : CaptureTypeSettingValues.Remember,
+            settingsMock: settings);
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        await viewModel.UpdateCaptureTypePreferenceCommand.ExecuteAsync(index);
+
+        Assert.AreEqual(index, viewModel.SelectedCaptureTypePreferenceIndex);
+        settings.Verify(service => service.TrySetAndSaveAsync(CaptureToolSettings.Settings_Capture_DefaultType,
+            expected, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task CaptureTypePreference_FailedSaveKeepsCommittedChoice()
+    {
+        using var viewModel = CreateViewModel(
+            captureTypePreference: () => CaptureTypeSettingValues.Window,
+            settingsMutationStatus: SettingsMutationStatus.PersistenceFailed);
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        await viewModel.UpdateCaptureTypePreferenceCommand.ExecuteAsync(3);
+
+        Assert.AreEqual(2, viewModel.SelectedCaptureTypePreferenceIndex);
+    }
+
+    [TestMethod]
+    [DataRow(-1)]
+    [DataRow(4)]
+    [DataRow(0)]
+    public async Task CaptureTypePreference_InvalidOrUnchangedSelectionDoesNotSave(int index)
+    {
+        var settings = new Mock<ISettingsService>();
+        using var viewModel = CreateViewModel(settingsMock: settings);
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        await viewModel.UpdateCaptureTypePreferenceCommand.ExecuteAsync(index);
+
+        Assert.AreEqual(0, viewModel.SelectedCaptureTypePreferenceIndex);
+        settings.Verify(service => service.TrySetAndSaveAsync(It.IsAny<IStringSettingDefinition>(),
+            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task CaptureTypePreference_RestoreDefaultsRefreshesDisplayedChoice()
+    {
+        string preference = CaptureTypeSettingValues.Monitor;
+        var restore = new Mock<IRestoreDefaultsUseCase>();
+        restore.Setup(value => value.ExecuteAsync(It.IsAny<RestoreDefaultsRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                preference = CaptureTypeSettingValues.Remember;
+                return UseCaseResponse<RestoreDefaultsResponse>.Success(new RestoreDefaultsResponse());
+            });
+        using var viewModel = CreateViewModel(restoreDefaultsUseCase: restore.Object, captureTypePreference: () => preference);
+        await viewModel.LoadAsync(TestContext.CancellationToken);
+
+        await viewModel.RestoreDefaultSettingsCommand.ExecuteAsync(null);
+
+        Assert.AreEqual(0, viewModel.SelectedCaptureTypePreferenceIndex);
+    }
+
     private static SettingsPageViewModel CreateViewModel(
         string telemetryConsentValue = TelemetryConsentSettingValues.Unknown,
         ITelemetryConsentService? telemetryConsentService = null,
@@ -184,7 +269,9 @@ public sealed class SettingsPageViewModelAiConsentTests
         IUpdateImageAutoSaveUseCase? updateImageAutoSaveAction = null,
         IRestoreDefaultsUseCase? restoreDefaultsUseCase = null,
         IUpdateImageCaptureCursorUseCase? updateImageCaptureCursorAction = null,
-        Func<bool>? includeCursor = null)
+        Func<bool>? includeCursor = null,
+        Func<string>? captureTypePreference = null,
+        Mock<ISettingsService>? settingsMock = null)
     {
         var localization = new Mock<ILocalizationService>();
         localization
@@ -194,7 +281,7 @@ public sealed class SettingsPageViewModelAiConsentTests
             .Setup(service => service.GetString(It.IsAny<string>()))
             .Returns<string>(resourceKey => resourceKey);
 
-        var settings = new Mock<ISettingsService>();
+        var settings = settingsMock ?? new Mock<ISettingsService>();
         settings
             .Setup(service => service.Get(It.IsAny<ISettingDefinitionWithValue<bool>>()))
             .Returns<ISettingDefinitionWithValue<bool>>(definition => definition.Value);
@@ -206,6 +293,8 @@ public sealed class SettingsPageViewModelAiConsentTests
             .Returns(telemetryConsentValue);
         settings.Setup(service => service.Get(CaptureToolSettings.Settings_ImageCapture_IncludeCursor))
             .Returns(() => includeCursor?.Invoke() ?? CaptureToolSettings.Settings_ImageCapture_IncludeCursor.Value);
+        settings.Setup(service => service.Get(CaptureToolSettings.Settings_Capture_DefaultType))
+            .Returns(() => captureTypePreference?.Invoke() ?? CaptureTypeSettingValues.Remember);
         settings
             .Setup(service => service.TrySetAndSaveAsync(
                 It.IsAny<IStringSettingDefinition>(),

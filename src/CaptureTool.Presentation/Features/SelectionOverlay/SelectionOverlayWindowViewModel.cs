@@ -1,6 +1,7 @@
 using CaptureTool.Application.Abstractions.Capture.Image.CaptureImage;
 using CaptureTool.Application.Abstractions.Capture.Overlay.OpenCaptureOverlay;
 using CaptureTool.Application.Abstractions.Edit.Image.OpenImageEditPage;
+using CaptureTool.Application.Abstractions.Settings;
 using CaptureTool.Application.Abstractions.Shutdown;
 using CaptureTool.Application.Abstractions.Themes;
 using CaptureTool.Application.Abstractions.Windowing.ShowMainWindow;
@@ -21,6 +22,8 @@ public sealed partial class SelectionOverlayWindowViewModel : LoadableViewModelB
     private readonly IShowMainWindowUseCase _showMainWindowCommand;
     private readonly ICaptureImageUseCase _captureImageCommand;
     private readonly IShutdownHandler _shutdownHandler;
+    private readonly ISettingsService _settingsService;
+    private bool _updatingSupportedCaptureTypes;
     private readonly IFactoryServiceWithArgs<CaptureTypeViewModel, CaptureType> _captureTypeViewModelFactory;
 
     private static readonly CaptureType[] _imageCaptureTypes = [
@@ -39,7 +42,7 @@ public sealed partial class SelectionOverlayWindowViewModel : LoadableViewModelB
     public IAsyncRelayCommand RequestCaptureCommand { get; }
     public IAsyncRelayCommand CloseOverlayCommand { get; }
     public IRelayCommand<(int Index, SelectionUpdateSource Source)> UpdateSelectedCaptureModeCommand { get; }
-    public IRelayCommand<(int Index, SelectionUpdateSource Source)> UpdateSelectedCaptureTypeCommand { get; }
+    public IAsyncRelayCommand<(int Index, SelectionUpdateSource Source)> UpdateSelectedCaptureTypeCommand { get; }
     public IRelayCommand<SelectionOverlaySelection> UpdateSelectionCommand { get; }
     public IRelayCommand<CaptureOptions> UpdateCaptureOptionsCommand { get; }
 
@@ -161,13 +164,15 @@ public sealed partial class SelectionOverlayWindowViewModel : LoadableViewModelB
         IThemeService themeService,
         IShutdownHandler shutdownHandler,
         IFactoryServiceWithArgs<CaptureModeViewModel, CaptureMode> captureModeViewModelFactory,
-        IFactoryServiceWithArgs<CaptureTypeViewModel, CaptureType> captureTypeViewModelFactory)
+        IFactoryServiceWithArgs<CaptureTypeViewModel, CaptureType> captureTypeViewModelFactory,
+        ISettingsService settingsService)
     {
         _openImageEditCommand = openImageEditPageCommand;
         _openVideoCaptureOverlayCommand = openVideoCaptureOverlayCommand;
         _showMainWindowCommand = showMainWindowCommand;
         _captureImageCommand = captureImageCommand;
         _shutdownHandler = shutdownHandler;
+        _settingsService = settingsService;
         _captureTypeViewModelFactory = captureTypeViewModelFactory;
 
         CaptureArea = Rectangle.Empty;
@@ -179,7 +184,8 @@ public sealed partial class SelectionOverlayWindowViewModel : LoadableViewModelB
         RequestCaptureCommand = new AsyncRelayCommand(RequestCaptureAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         CloseOverlayCommand = new AsyncRelayCommand(CloseOverlayAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateSelectedCaptureModeCommand = new RelayCommand<(int Index, SelectionUpdateSource Source)>(UpdateSelectedCaptureMode);
-        UpdateSelectedCaptureTypeCommand = new RelayCommand<(int Index, SelectionUpdateSource Source)>(UpdateSelectedCaptureType);
+        UpdateSelectedCaptureTypeCommand = new AsyncRelayCommand<(int Index, SelectionUpdateSource Source)>(UpdateSelectedCaptureTypeAsync,
+            AsyncRelayCommandOptions.AllowConcurrentExecutions | AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateSelectionCommand = new RelayCommand<SelectionOverlaySelection>(UpdateSelection);
         UpdateCaptureOptionsCommand = new RelayCommand<CaptureOptions>(UpdateCaptureOptions);
 
@@ -203,8 +209,7 @@ public sealed partial class SelectionOverlayWindowViewModel : LoadableViewModelB
         var targetMode = SupportedCaptureModes.First(vm => vm.CaptureMode == options.CaptureOptions.CaptureMode);
         UpdateSelectedCaptureMode((_supportedCaptureModes.IndexOf(targetMode), SelectionUpdateSource.Programmatic));
 
-        var targetType = SupportedCaptureTypes.First(vm => vm.CaptureType == options.CaptureOptions.CaptureType);
-        UpdateSelectedCaptureType((_supportedCaptureTypes.IndexOf(targetType), SelectionUpdateSource.Programmatic));
+        SelectDefaultCaptureType();
 
         base.Load(options);
     }
@@ -239,62 +244,98 @@ public sealed partial class SelectionOverlayWindowViewModel : LoadableViewModelB
         var targetMode = SupportedCaptureModes.First(vm => vm.CaptureMode == options.CaptureMode);
         UpdateSelectedCaptureMode((_supportedCaptureModes.IndexOf(targetMode), SelectionUpdateSource.Programmatic));
 
-        var targetType = SupportedCaptureTypes.First(vm => vm.CaptureType == options.CaptureType);
-        UpdateSelectedCaptureType((_supportedCaptureTypes.IndexOf(targetType), SelectionUpdateSource.Programmatic));
+        SelectDefaultCaptureType();
 
         UpdateSelection(SelectionOverlaySelection.Empty);
 
-        CaptureOptionsUpdated?.Invoke(this, options);
+        CaptureOptionsUpdated?.Invoke(this, new CaptureOptions(options.CaptureMode, GetSelectedCaptureType() ?? CaptureType.Rectangle));
     }
 
     private void UpdateSelectedCaptureMode((int Index, SelectionUpdateSource Source) args)
     {
+        if (args.Index < 0 || args.Index >= SupportedCaptureModes.Count || _updatingSupportedCaptureTypes)
+        {
+            return;
+        }
+
+        if (args.Index == SelectedCaptureModeIndex && SupportedCaptureTypes.Count > 0)
+        {
+            return;
+        }
+
+        CaptureType? previousType = GetSelectedCaptureType();
         SelectedCaptureModeIndex = args.Index;
-        UpdateSupportedCaptureTypes();
+        UpdateSupportedCaptureTypes(previousType);
 
         // Raise event with source information for propagation control
         CaptureModeIndexChanged?.Invoke(this, args);
     }
 
-    private void UpdateSelectedCaptureType((int Index, SelectionUpdateSource Source) args)
+    private async Task UpdateSelectedCaptureTypeAsync((int Index, SelectionUpdateSource Source) args)
     {
+        if (_updatingSupportedCaptureTypes || args.Index < 0 || args.Index >= SupportedCaptureTypes.Count || args.Index == SelectedCaptureTypeIndex)
+        {
+            return;
+        }
+
         SelectedCaptureTypeIndex = args.Index;
         UpdateUsesCrosshairCursor();
 
         // Raise event with source information for propagation control
         CaptureTypeIndexChanged?.Invoke(this, args);
+
+        if (args.Source == SelectionUpdateSource.UserInteraction &&
+            CaptureTypeSettingValues.Parse(_settingsService.Get(CaptureToolSettings.Settings_Capture_DefaultType)) is null &&
+            GetSelectedCaptureType() is { } captureType &&
+            CaptureTypeSettingValues.Serialize(captureType) is { } value)
+        {
+            await _settingsService.TrySetAndSaveAsync(CaptureToolSettings.Settings_Capture_LastType, value, CancellationToken.None);
+        }
     }
 
-    private void UpdateSupportedCaptureTypes()
+    private void UpdateSupportedCaptureTypes(CaptureType? previousType)
     {
-        _supportedCaptureTypes.Clear();
-        if (SupportedCaptureModes.Count == 0)
+        _updatingSupportedCaptureTypes = true;
+        try
         {
-            SelectedCaptureTypeIndex = -1;
+            _supportedCaptureTypes.Clear();
+            if (SupportedCaptureModes.Count == 0)
+            {
+                SelectedCaptureTypeIndex = -1;
+                UpdateUsesCrosshairCursor();
+                return;
+            }
+
+            var supportedCaptureTypes = GetSelectedCaptureMode() switch
+            {
+                CaptureMode.Image => _imageCaptureTypes,
+                CaptureMode.Video => _videoCaptureTypes,
+                _ => []
+            };
+
+            foreach (var supportedCaptureType in supportedCaptureTypes)
+            {
+                _supportedCaptureTypes.Add(_captureTypeViewModelFactory.Create(supportedCaptureType));
+            }
+
+            CaptureType defaultCaptureType = previousType is { } type && CaptureTypeSettingValues.Serialize(type) is not null
+                ? type
+                : GetDefaultCaptureType();
+            int defaultCaptureTypeIndex = SupportedCaptureTypes
+                .Select((vm, index) => (vm.CaptureType, Index: index))
+                .FirstOrDefault(item => item.CaptureType == defaultCaptureType).Index;
+
+            SelectedCaptureTypeIndex = defaultCaptureTypeIndex;
+            // Clearing ItemsSource clears the ComboBox selection even when the
+            // selected index is unchanged between image and video capture.
+            RaisePropertyChanged(nameof(SelectedCaptureTypeIndex));
             UpdateUsesCrosshairCursor();
-            return;
+            CaptureTypeIndexChanged?.Invoke(this, (defaultCaptureTypeIndex, SelectionUpdateSource.Programmatic));
         }
-
-        var supportedCaptureTypes = GetSelectedCaptureMode() switch
+        finally
         {
-            CaptureMode.Image => _imageCaptureTypes,
-            CaptureMode.Video => _videoCaptureTypes,
-            _ => []
-        };
-
-        foreach (var supportedCaptureType in supportedCaptureTypes)
-        {
-            _supportedCaptureTypes.Add(_captureTypeViewModelFactory.Create(supportedCaptureType));
+            _updatingSupportedCaptureTypes = false;
         }
-
-        CaptureType defaultCaptureType = GetDefaultCaptureType(GetSelectedCaptureMode());
-        int defaultCaptureTypeIndex = SupportedCaptureTypes
-            .Select((vm, index) => (vm.CaptureType, Index: index))
-            .FirstOrDefault(item => item.CaptureType == defaultCaptureType).Index;
-
-        SelectedCaptureTypeIndex = defaultCaptureTypeIndex;
-        UpdateUsesCrosshairCursor();
-        CaptureTypeIndexChanged?.Invoke(this, (defaultCaptureTypeIndex, SelectionUpdateSource.Programmatic));
     }
 
     private void UpdateUsesCrosshairCursor()
@@ -302,13 +343,17 @@ public sealed partial class SelectionOverlayWindowViewModel : LoadableViewModelB
         UsesCrosshairCursor = GetSelectedCaptureType() == CaptureType.Rectangle;
     }
 
-    private static CaptureType GetDefaultCaptureType(CaptureMode? captureMode)
+    private CaptureType GetDefaultCaptureType()
+        => CaptureTypeSettingValues.Resolve(
+            _settingsService.Get(CaptureToolSettings.Settings_Capture_DefaultType),
+            _settingsService.Get(CaptureToolSettings.Settings_Capture_LastType));
+
+    private void SelectDefaultCaptureType()
     {
-        return captureMode switch
-        {
-            CaptureMode.Video => CaptureType.FullScreen,
-            _ => CaptureType.Rectangle
-        };
+        CaptureType captureType = GetDefaultCaptureType();
+        SelectedCaptureTypeIndex = SupportedCaptureTypes.ToList().FindIndex(vm => vm.CaptureType == captureType);
+        UpdateUsesCrosshairCursor();
+        CaptureTypeIndexChanged?.Invoke(this, (SelectedCaptureTypeIndex, SelectionUpdateSource.Programmatic));
     }
 
     private async Task RequestCaptureAsync()
