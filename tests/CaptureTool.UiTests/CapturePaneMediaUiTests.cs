@@ -104,6 +104,7 @@ public sealed partial class ImageEditTextExtractionUiTests
         Element("CapturePane_Close").Patterns.Invoke.Pattern.Invoke();
         Thread.Sleep(350);
         Menu("AppMenu_SettingsItem");
+        SelectSettingsSection(window, automation, "Privacy");
         Element("CaptureMemoryConsent").Patterns.Toggle.Pattern.Toggle();
         Confirm("Consent", "Allow local AI");
         // Read exact localized dialog labels from the resources rather than depending on the capture fixture.

@@ -281,8 +281,9 @@ public sealed partial class ImageEditTextExtractionUiTests
         void OpenSettings()
         {
             Menu("AppMenu_SettingsItem");
+            SelectSettingsSection(window, automation, "Privacy");
             var target = Element("CaptureMemoryConsent");
-            ScrollTo(window, target);
+            Assert.IsFalse(target.IsOffscreen);
         }
         void OpenCapture()
         {
@@ -312,17 +313,6 @@ public sealed partial class ImageEditTextExtractionUiTests
             var promptDialog = Element("CaptureMemory" + prompt + "Dialog");
             WaitForElementByName(promptDialog, automation, resources[answer], InteractionTimeout).AsButton().Invoke();
             WaitForElementRemoved(window, automation, "CaptureMemory" + prompt + "Dialog", InteractionTimeout);
-        }
-        void ScrollTo(AutomationElement root, AutomationElement target)
-        {
-            var scroll = root.FindAllDescendants().First(element => element.Patterns.Scroll.IsSupported &&
-                element.Patterns.Scroll.Pattern.VerticallyScrollable.Value).Patterns.Scroll.Pattern;
-            for (int i = 0; i < 30 && target.IsOffscreen; i++)
-            {
-                scroll.Scroll(ScrollAmount.NoAmount, ScrollAmount.LargeIncrement);
-                Thread.Sleep(60);
-            }
-            Assert.IsFalse(target.IsOffscreen);
         }
         void Screenshot(string name)
         {

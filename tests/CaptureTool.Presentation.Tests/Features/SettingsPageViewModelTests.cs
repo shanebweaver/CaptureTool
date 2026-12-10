@@ -1,3 +1,7 @@
+using CaptureTool.Application.Abstractions.Analysis;
+using CaptureTool.Application.Abstractions.TaskEnvironment;
+using CaptureTool.Domain.Analysis;
+using CaptureTool.Presentation.Notifications;
 using CaptureTool.Application.Abstractions.Localization;
 using CaptureTool.Application.Abstractions.Metrics;
 using CaptureTool.Application.Abstractions.Settings;
@@ -38,7 +42,7 @@ using Moq;
 namespace CaptureTool.Presentation.Tests.Features;
 
 [TestClass]
-public sealed class SettingsPageViewModelAiConsentTests
+public sealed partial class SettingsPageViewModelTests
 {
     [TestMethod]
     public async Task LoadAsync_WithTelemetryConsent_ShouldEnableOptionalUsageData()
@@ -48,7 +52,7 @@ public sealed class SettingsPageViewModelAiConsentTests
 
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        viewModel.OptionalUsageDataEnabled.Should().BeTrue();
+        viewModel.Privacy.OptionalUsageDataEnabled.Should().BeTrue();
     }
 
     [TestMethod]
@@ -59,9 +63,9 @@ public sealed class SettingsPageViewModelAiConsentTests
             telemetryConsentService: telemetryConsent.Object);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        await viewModel.UpdateOptionalUsageDataEnabledCommand.ExecuteAsync(true);
+        await viewModel.Privacy.UpdateOptionalUsageDataEnabledCommand.ExecuteAsync(true);
 
-        viewModel.OptionalUsageDataEnabled.Should().BeTrue();
+        viewModel.Privacy.OptionalUsageDataEnabled.Should().BeTrue();
         telemetryConsent.Verify(
             service => service.SetState(TelemetryConsentState.Granted),
             Times.Once);
@@ -76,9 +80,9 @@ public sealed class SettingsPageViewModelAiConsentTests
             settingsMutationStatus: SettingsMutationStatus.PersistenceFailed);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        await viewModel.UpdateOptionalUsageDataEnabledCommand.ExecuteAsync(true);
+        await viewModel.Privacy.UpdateOptionalUsageDataEnabledCommand.ExecuteAsync(true);
 
-        viewModel.OptionalUsageDataEnabled.Should().BeFalse();
+        viewModel.Privacy.OptionalUsageDataEnabled.Should().BeFalse();
         telemetryConsent.Verify(
             service => service.SetState(It.IsAny<TelemetryConsentState>()),
             Times.Never);
@@ -98,9 +102,9 @@ public sealed class SettingsPageViewModelAiConsentTests
             updateImageAutoSaveAction: updateAction.Object);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        await viewModel.UpdateImageCaptureAutoSaveCommand.ExecuteAsync(false);
+        await viewModel.Screenshots.UpdateImageCaptureAutoSaveCommand.ExecuteAsync(false);
 
-        viewModel.ImageCaptureAutoSave.Should().BeTrue();
+        viewModel.Screenshots.ImageCaptureAutoSave.Should().BeTrue();
     }
 
     [TestMethod]
@@ -112,11 +116,11 @@ public sealed class SettingsPageViewModelAiConsentTests
             .ReturnsAsync(UseCaseResponse<RestoreDefaultsResponse>.Failure());
         SettingsPageViewModel viewModel = CreateViewModel(restoreDefaultsUseCase: restoreDefaults.Object);
         await viewModel.LoadAsync(TestContext.CancellationToken);
-        int selectedThemeIndex = viewModel.SelectedAppThemeIndex;
+        int selectedThemeIndex = viewModel.Appearance.SelectedAppThemeIndex;
 
-        await viewModel.RestoreDefaultSettingsCommand.ExecuteAsync(null);
+        await viewModel.Advanced.RestoreDefaultSettingsCommand.ExecuteAsync(null);
 
-        viewModel.SelectedAppThemeIndex.Should().Be(selectedThemeIndex);
+        viewModel.Appearance.SelectedAppThemeIndex.Should().Be(selectedThemeIndex);
     }
 
     [TestMethod]
@@ -125,7 +129,7 @@ public sealed class SettingsPageViewModelAiConsentTests
         SettingsPageViewModel viewModel = CreateViewModel();
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        Assert.IsFalse(viewModel.ImageCaptureIncludeCursor);
+        Assert.IsFalse(viewModel.Screenshots.ImageCaptureIncludeCursor);
     }
 
     [TestMethod]
@@ -136,7 +140,7 @@ public sealed class SettingsPageViewModelAiConsentTests
         SettingsPageViewModel viewModel = CreateViewModel(includeCursor: () => enabled);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        Assert.AreEqual(enabled, viewModel.ImageCaptureIncludeCursor);
+        Assert.AreEqual(enabled, viewModel.Screenshots.ImageCaptureIncludeCursor);
     }
 
     [TestMethod]
@@ -152,9 +156,9 @@ public sealed class SettingsPageViewModelAiConsentTests
         SettingsPageViewModel viewModel = CreateViewModel(updateImageCaptureCursorAction: action.Object, includeCursor: () => !enabled);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        await viewModel.UpdateImageCaptureCursorCommand.ExecuteAsync(enabled);
+        await viewModel.Screenshots.UpdateImageCaptureCursorCommand.ExecuteAsync(enabled);
 
-        Assert.AreEqual(saved ? enabled : !enabled, viewModel.ImageCaptureIncludeCursor);
+        Assert.AreEqual(saved ? enabled : !enabled, viewModel.Screenshots.ImageCaptureIncludeCursor);
         action.Verify(value => value.ExecuteAsync(new UpdateImageCaptureCursorRequest(enabled), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -172,9 +176,9 @@ public sealed class SettingsPageViewModelAiConsentTests
         SettingsPageViewModel viewModel = CreateViewModel(restoreDefaultsUseCase: restore.Object, includeCursor: () => enabled);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        await viewModel.RestoreDefaultSettingsCommand.ExecuteAsync(null);
+        await viewModel.Advanced.RestoreDefaultSettingsCommand.ExecuteAsync(null);
 
-        Assert.IsFalse(viewModel.ImageCaptureIncludeCursor);
+        Assert.IsFalse(viewModel.Screenshots.ImageCaptureIncludeCursor);
     }
 
     [TestMethod]
@@ -188,9 +192,9 @@ public sealed class SettingsPageViewModelAiConsentTests
         using var viewModel = CreateViewModel(captureTypePreference: () => preference);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        Assert.AreEqual(expectedIndex, viewModel.SelectedCaptureTypePreferenceIndex);
+        Assert.AreEqual(expectedIndex, viewModel.General.SelectedCaptureTypePreferenceIndex);
         CollectionAssert.AreEqual(new[] { "Settings_CaptureType_Remember", "CaptureType_Rectangle", "CaptureType_Window", "Settings_CaptureType_Monitor" },
-            viewModel.CaptureTypePreferenceLabels);
+            viewModel.General.CaptureTypePreferenceLabels);
     }
 
     [TestMethod]
@@ -206,9 +210,9 @@ public sealed class SettingsPageViewModelAiConsentTests
             settingsMock: settings);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        await viewModel.UpdateCaptureTypePreferenceCommand.ExecuteAsync(index);
+        await viewModel.General.UpdateCaptureTypePreferenceCommand.ExecuteAsync(index);
 
-        Assert.AreEqual(index, viewModel.SelectedCaptureTypePreferenceIndex);
+        Assert.AreEqual(index, viewModel.General.SelectedCaptureTypePreferenceIndex);
         settings.Verify(service => service.TrySetAndSaveAsync(CaptureToolSettings.Settings_Capture_DefaultType,
             expected, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -221,9 +225,9 @@ public sealed class SettingsPageViewModelAiConsentTests
             settingsMutationStatus: SettingsMutationStatus.PersistenceFailed);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        await viewModel.UpdateCaptureTypePreferenceCommand.ExecuteAsync(3);
+        await viewModel.General.UpdateCaptureTypePreferenceCommand.ExecuteAsync(3);
 
-        Assert.AreEqual(2, viewModel.SelectedCaptureTypePreferenceIndex);
+        Assert.AreEqual(2, viewModel.General.SelectedCaptureTypePreferenceIndex);
     }
 
     [TestMethod]
@@ -236,9 +240,9 @@ public sealed class SettingsPageViewModelAiConsentTests
         using var viewModel = CreateViewModel(settingsMock: settings);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        await viewModel.UpdateCaptureTypePreferenceCommand.ExecuteAsync(index);
+        await viewModel.General.UpdateCaptureTypePreferenceCommand.ExecuteAsync(index);
 
-        Assert.AreEqual(0, viewModel.SelectedCaptureTypePreferenceIndex);
+        Assert.AreEqual(0, viewModel.General.SelectedCaptureTypePreferenceIndex);
         settings.Verify(service => service.TrySetAndSaveAsync(It.IsAny<IStringSettingDefinition>(),
             It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -257,9 +261,9 @@ public sealed class SettingsPageViewModelAiConsentTests
         using var viewModel = CreateViewModel(restoreDefaultsUseCase: restore.Object, captureTypePreference: () => preference);
         await viewModel.LoadAsync(TestContext.CancellationToken);
 
-        await viewModel.RestoreDefaultSettingsCommand.ExecuteAsync(null);
+        await viewModel.Advanced.RestoreDefaultSettingsCommand.ExecuteAsync(null);
 
-        Assert.AreEqual(0, viewModel.SelectedCaptureTypePreferenceIndex);
+        Assert.AreEqual(0, viewModel.General.SelectedCaptureTypePreferenceIndex);
     }
 
     private static SettingsPageViewModel CreateViewModel(
@@ -271,7 +275,10 @@ public sealed class SettingsPageViewModelAiConsentTests
         IUpdateImageCaptureCursorUseCase? updateImageCaptureCursorAction = null,
         Func<bool>? includeCursor = null,
         Func<string>? captureTypePreference = null,
-        Mock<ISettingsService>? settingsMock = null)
+        Mock<ISettingsService>? settingsMock = null,
+        IThemeService? themeService = null,
+        CaptureMemoryViewModel? captureMemory = null,
+        ILeaveSettingsPageUseCase? goBackAction = null)
     {
         var localization = new Mock<ILocalizationService>();
         localization
@@ -326,43 +333,42 @@ public sealed class SettingsPageViewModelAiConsentTests
             .Setup(service => service.GetApplicationScratchFolderPath())
             .Returns(@"C:\Temp");
 
+        var memory = new Mock<ICaptureMemoryService>();
+        memory.SetupGet(service => service.State).Returns(
+            new CaptureMemoryState(CaptureMemoryPolicy.Disabled(), true, new(false, true), new(AnalysisActivity.Idle)));
+        captureMemory ??= new CaptureMemoryViewModel(memory.Object, Mock.Of<ITaskEnvironment>(),
+            localization.Object, Mock.Of<IAppNotificationService>());
+
         return new SettingsPageViewModel(
-            Mock.Of<ILeaveSettingsPageUseCase>(),
-            Mock.Of<IRestartSettingsApplicationUseCase>(),
-            Mock.Of<IUpdateImageAutoCopyUseCase>(),
-            updateImageAutoSaveAction ?? Mock.Of<IUpdateImageAutoSaveUseCase>(),
-            updateImageCaptureCursorAction ?? Mock.Of<IUpdateImageCaptureCursorUseCase>(),
-            Mock.Of<IUpdateAudioCaptureAutoCopyUseCase>(),
-            Mock.Of<IUpdateAudioCaptureAutoSaveUseCase>(),
-            Mock.Of<IUpdateAudioCaptureDefaultLocalAudioUseCase>(),
-            Mock.Of<IUpdateVideoCaptureAutoCopyUseCase>(),
-            Mock.Of<IUpdateVideoCaptureAutoSaveUseCase>(),
-            Mock.Of<IUpdateVideoCaptureDefaultLocalAudioUseCase>(),
-            Mock.Of<IUpdateCaptureWarnBeforeDiscardUseCase>(),
-            Mock.Of<IUpdateEditWarnBeforeDiscardUseCase>(),
-            Mock.Of<IUpdateAppLanguageUseCase>(),
-            Mock.Of<IUpdateAppThemeUseCase>(),
-            Mock.Of<IChangeScreenshotsFolderUseCase>(),
-            Mock.Of<IOpenScreenshotsFolderUseCase>(),
-            Mock.Of<IChangeAudioFolderUseCase>(),
-            Mock.Of<IOpenAudioFolderUseCase>(),
-            Mock.Of<IChangeVideosFolderUseCase>(),
-            Mock.Of<IOpenVideosFolderUseCase>(),
-            Mock.Of<IOpenTempFolderUseCase>(),
-            Mock.Of<IClearTempFilesUseCase>(),
-            restoreDefaultsUseCase ?? Mock.Of<IRestoreDefaultsUseCase>(),
-            localization.Object,
-            Mock.Of<IThemeService>(service =>
-                service.DefaultTheme == AppTheme.Light &&
-                service.StartupTheme == AppTheme.Light &&
-                service.CurrentTheme == AppTheme.Light),
-            settings.Object,
-            Mock.Of<IAppMetricsService>(),
-            Mock.Of<IStoreService>(),
-            storage.Object,
-            appLanguageViewModelFactory.Object,
-            appThemeViewModelFactory.Object,
-            telemetryConsentService);
+            goBackAction ?? Mock.Of<ILeaveSettingsPageUseCase>(),
+            new GeneralSettingsViewModel(
+                Mock.Of<IUpdateCaptureWarnBeforeDiscardUseCase>(),
+                Mock.Of<IUpdateEditWarnBeforeDiscardUseCase>(), settings.Object,
+                Mock.Of<IAppMetricsService>(), Mock.Of<IStoreService>(), localization.Object),
+            new ScreenshotSettingsViewModel(
+                Mock.Of<IUpdateImageAutoCopyUseCase>(),
+                updateImageAutoSaveAction ?? Mock.Of<IUpdateImageAutoSaveUseCase>(),
+                updateImageCaptureCursorAction ?? Mock.Of<IUpdateImageCaptureCursorUseCase>(),
+                Mock.Of<IChangeScreenshotsFolderUseCase>(), Mock.Of<IOpenScreenshotsFolderUseCase>(),
+                settings.Object, storage.Object),
+            new VideoSettingsViewModel(
+                Mock.Of<IUpdateVideoCaptureAutoCopyUseCase>(), Mock.Of<IUpdateVideoCaptureAutoSaveUseCase>(),
+                Mock.Of<IUpdateVideoCaptureDefaultLocalAudioUseCase>(), Mock.Of<IChangeVideosFolderUseCase>(),
+                Mock.Of<IOpenVideosFolderUseCase>(), settings.Object, storage.Object),
+            new AudioSettingsViewModel(
+                Mock.Of<IUpdateAudioCaptureAutoCopyUseCase>(), Mock.Of<IUpdateAudioCaptureAutoSaveUseCase>(),
+                Mock.Of<IUpdateAudioCaptureDefaultLocalAudioUseCase>(), Mock.Of<IChangeAudioFolderUseCase>(),
+                Mock.Of<IOpenAudioFolderUseCase>(), settings.Object, storage.Object),
+            new AppearanceSettingsViewModel(
+                Mock.Of<IRestartSettingsApplicationUseCase>(), Mock.Of<IUpdateAppLanguageUseCase>(),
+                Mock.Of<IUpdateAppThemeUseCase>(), localization.Object,
+                themeService ?? Mock.Of<IThemeService>(service =>
+                    service.DefaultTheme == AppTheme.Light && service.StartupTheme == AppTheme.Light &&
+                    service.CurrentTheme == AppTheme.Light),
+                appLanguageViewModelFactory.Object, appThemeViewModelFactory.Object),
+            new PrivacySettingsViewModel(settings.Object, telemetryConsentService, captureMemory),
+            new AdvancedSettingsViewModel(Mock.Of<IOpenTempFolderUseCase>(), Mock.Of<IClearTempFilesUseCase>(),
+                restoreDefaultsUseCase ?? Mock.Of<IRestoreDefaultsUseCase>(), storage.Object));
     }
 
     public TestContext TestContext { get; set; } = null!;

@@ -29,6 +29,7 @@ public sealed partial class ImageEditTextExtractionUiTests
             Assert.IsNull(window.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("CaptureMemoryConsentDialog")));
             WaitForElementByName(window, automation, "File", InteractionTimeout).Click();
             WaitForElement(window, automation, "AppMenu_SettingsItem", InteractionTimeout).Patterns.Invoke.Pattern.Invoke();
+            SelectSettingsSection(window, automation, "Privacy");
             var consent = WaitForElement(window, automation, "CaptureMemoryConsent", InteractionTimeout);
             Assert.IsNull(window.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("CaptureMemoryScanning")));
             Assert.IsNull(window.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("CaptureNamingToggle")));
@@ -69,7 +70,10 @@ public sealed partial class ImageEditTextExtractionUiTests
         for (int visit = 0; visit < 2; visit++)
         {
             Menu("AppMenu_SettingsItem");
-            Assert.AreEqual(ToggleState.On, Element("CaptureMemoryConsent").Patterns.Toggle.Pattern.ToggleState.Value);
+            SelectSettingsSection(window, automation, "Privacy");
+            // This fixture has no saved consent. Unreadable metadata must not grant it;
+            // the explicit enable below is what opens the consent dialog.
+            Assert.AreEqual(ToggleState.Off, Element("CaptureMemoryConsent").Patterns.Toggle.Pattern.ToggleState.Value);
             WaitFor(() => Element("CaptureMemoryDelete").IsEnabled ? window : null, InteractionTimeout, "storage status refreshed");
             Thread.Sleep(300);
             Assert.IsNull(window.FindFirstDescendant(automation.ConditionFactory.ByName(strings["CaptureMemory_Error_Storage"])),
@@ -142,6 +146,7 @@ public sealed partial class ImageEditTextExtractionUiTests
             Element("ImageEdit_CommandBar"); Thread.Sleep(500);
             Assert.IsNull(window.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("CaptureMemoryConsentDialog")), "Dismissed welcome must stay dismissed after restart.");
             Menu("AppMenu_SettingsItem");
+            SelectSettingsSection(window, automation, "Privacy");
             Assert.AreEqual(ToggleState.On, Element("CaptureMemoryConsent").Patterns.Toggle.Pattern.ToggleState.Value);
             Element("CaptureMemoryConsent").Patterns.Toggle.Pattern.Toggle();
             WaitFor(() => Element("CaptureMemoryConsent").IsEnabled && Element("CaptureMemoryConsent").Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.Off ? window : null,

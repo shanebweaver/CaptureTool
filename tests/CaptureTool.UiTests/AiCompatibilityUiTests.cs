@@ -54,6 +54,7 @@ public sealed partial class ImageEditTextExtractionUiTests
         if (profile == "none") AssertAbsent("CapturePane_TextTab");
         WaitForElementByName(window, automation, resources["AppMenu_FileMenuItem.Title"], InteractionTimeout).Click();
         Element("AppMenu_SettingsItem").Patterns.Invoke.Pattern.Invoke();
+        SelectSettingsSection(window, automation, "Privacy");
         Element("OptionalUsageDataToggleSwitch");
         if (profile == "legacy-ocr") Element("CaptureMemoryConsent");
         else
