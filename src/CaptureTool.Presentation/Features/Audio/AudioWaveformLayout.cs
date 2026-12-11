@@ -25,7 +25,7 @@ public sealed class AudioWaveformLayout
 {
     public const int MaximumBarCount = 2048;
     public const int MaximumLabelCount = 64;
-    private static readonly double[] RulerSteps = [.001, .002, .005, .01, .02, .05, .1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+    private static readonly double[] RulerSteps = [.01, .02, .05, .1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
 
     public AudioWaveformVisualStyle Style { get; }
     public IReadOnlyList<AudioWaveformDisplayBar> Bars { get; }
@@ -109,6 +109,7 @@ public sealed class AudioWaveformLayout
             TimeSpan time = AudioWaveformViewport.FromSeconds(seconds);
             if (labels.Any(label => label.Time == time)) continue;
             AudioWaveformRulerLabel candidate = MakeLabel(time);
+            if (labels.Any(label => label.Text == candidate.Text)) continue;
             if (candidate.LabelLeft + candidate.Width > viewport.Width) continue;
             if (labels.Any(label => label.Row == 0 && candidate.LabelLeft < label.LabelLeft + label.Width + style.LabelGap &&
                 candidate.LabelLeft + candidate.Width + style.LabelGap > label.LabelLeft)) continue;
@@ -136,11 +137,18 @@ public sealed class AudioWaveformLayout
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(time, TimeSpan.Zero);
         culture ??= CultureInfo.CurrentCulture;
-        long hours = time.Ticks / TimeSpan.TicksPerHour;
+        // Round only the display, using integer clock ticks to avoid floating-point
+        // artifacts. Carry rounding across seconds/minutes/hours before formatting.
+        const long ticksPerHundredth = TimeSpan.TicksPerSecond / 100;
+        long hundredths = time.Ticks / ticksPerHundredth;
+        if (time.Ticks % ticksPerHundredth >= ticksPerHundredth / 2) hundredths++;
+        long seconds = hundredths / 100;
+        long hours = seconds / 3600;
+        long minutes = seconds / 60 % 60;
         string whole = hours > 0
-            ? $"{hours.ToString(culture)}:{time.Minutes.ToString("00", culture)}:{time.Seconds.ToString("00", culture)}"
-            : $"{time.Minutes.ToString(culture)}:{time.Seconds.ToString("00", culture)}";
-        long fraction = time.Ticks % TimeSpan.TicksPerSecond;
-        return fraction == 0 ? whole : whole + culture.NumberFormat.NumberDecimalSeparator + fraction.ToString("0000000", culture).TrimEnd('0');
+            ? $"{hours.ToString(culture)}:{minutes.ToString("00", culture)}:{(seconds % 60).ToString("00", culture)}"
+            : $"{minutes.ToString(culture)}:{(seconds % 60).ToString("00", culture)}";
+        return time.Ticks % TimeSpan.TicksPerSecond == 0 ? whole
+            : whole + culture.NumberFormat.NumberDecimalSeparator + (hundredths % 100).ToString("00", culture);
     }
 }

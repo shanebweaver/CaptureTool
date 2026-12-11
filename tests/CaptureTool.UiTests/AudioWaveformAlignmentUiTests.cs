@@ -210,11 +210,15 @@ public sealed partial class ImageEditTextExtractionUiTests
         Assert.IsTrue(timeline.Properties.IsKeyboardFocusable.Value);
         Assert.IsEmpty(timeline.FindAllChildren(), "Individual bars and ruler labels are not accessibility children.");
         Assert.AreEqual(1, window.FindAllDescendants(automation.ConditionFactory.ByControlType(ControlType.Slider)).Count(item => !item.IsOffscreen));
+        progress.SetValue(2.3); At(2.3);
+        Assert.AreEqual("0:02.30", WaitForElement(window, automation, "AudioWaveform_PositionText", InteractionTimeout).Name,
+            "Fractional readouts retain the trailing zero.");
         progress.SetValue(2); At(2);
         timeline.Focus();
         Keyboard.Type(VirtualKeyShort.RIGHT); At(3);
         ShiftArrow(VirtualKeyShort.RIGHT, 10);
         Keyboard.Type(VirtualKeyShort.HOME); At(0);
+        VerifyEndpoint(0);
         Keyboard.Type(VirtualKeyShort.END); At(10);
         Keyboard.Type(VirtualKeyShort.LEFT); At(9);
         ShiftArrow(VirtualKeyShort.LEFT, 0);
@@ -281,9 +285,19 @@ public sealed partial class ImageEditTextExtractionUiTests
         play.Patterns.Invoke.Pattern.Invoke();
         WaitFor(() => play.Name == "Play" && Math.Abs(progress.Value.Value - 10) < .0001 ? window : null,
             InteractionTimeout, "natural playback end retains the exact endpoint");
+        VerifyEndpoint(1);
         play.Patterns.Invoke.Pattern.Invoke();
         WaitFor(() => play.Name == "Pause" && progress.Value.Value < 1 ? window : null, InteractionTimeout, "replay starts at the beginning");
         Pause();
+
+        void VerifyEndpoint(double fraction)
+        {
+            Thread.Sleep(200); // Allow the compositor to present the confirmed seek.
+            string screenshot = Path.Combine(artifacts, fraction == 0 ? "head-start.png" : "head-end.png");
+            window.CaptureToFile(screenshot); TestContext.AddResultFile(screenshot);
+            AssertWaveformHead(screenshot, window, timeline, fraction);
+            AssertWaveformHeadTriangle(screenshot, window, timeline, fraction);
+        }
 
         Point PointAt(double fraction)
         {
@@ -365,5 +379,27 @@ public sealed partial class ImageEditTextExtractionUiTests
         }).ToArray();
         Assert.IsTrue(pixels.Length is >= 1 and <= 5, "One visible head must represent the whole duration.");
         Assert.AreEqual(left + bounds.Width * fraction, pixels.Average(), 2, "Rendered head uses the same full-duration time mapping.");
+    }
+
+    private static void AssertWaveformHeadTriangle(string screenshot, Window window, AutomationElement timeline, double fraction)
+    {
+        using var bitmap = new Bitmap(screenshot);
+        var bounds = timeline.BoundingRectangle;
+        var windowBounds = window.BoundingRectangle;
+        int anchor = (int)Math.Round(bounds.Left - windowBounds.Left + bounds.Width * fraction);
+        int bodyY = bounds.Top - windowBounds.Top + (int)(bounds.Height * .4);
+        Color background = bitmap.GetPixel(anchor + (fraction == 0 ? 20 : -20), bodyY);
+        bool IsHead(int x, int y)
+        {
+            Color pixel = bitmap.GetPixel(x, y);
+            int chroma = Math.Max(pixel.R, Math.Max(pixel.G, pixel.B)) - Math.Min(pixel.R, Math.Min(pixel.G, pixel.B));
+            int contrast = Math.Abs(pixel.R - background.R) + Math.Abs(pixel.G - background.G) + Math.Abs(pixel.B - background.B);
+            return chroma < 25 && contrast > 150;
+        }
+        int top = bounds.Top - windowBounds.Top;
+        // At either endpoint only the triangle extends to both sides of the
+        // anchor. This also tolerates antialiasing between its tip and the stem.
+        Assert.IsTrue(Enumerable.Range(top, bodyY - top).Any(y => IsHead(anchor - 3, y) && IsHead(anchor + 3, y)),
+            "The full triangle must extend to both sides of the endpoint.");
     }
 }

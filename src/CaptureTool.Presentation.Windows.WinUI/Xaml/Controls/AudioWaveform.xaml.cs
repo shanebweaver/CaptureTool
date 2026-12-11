@@ -6,6 +6,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using System.Numerics;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.ViewManagement;
@@ -15,6 +16,8 @@ namespace CaptureTool.Presentation.Windows.WinUI.Xaml.Controls;
 /// <summary>Draws timed audio; never owns a decoder, capture session, or player.</summary>
 public sealed partial class AudioWaveform : UserControl
 {
+    private const float DrawingGutter = 6;
+
     public static readonly DependencyProperty StateProperty = DependencyProperty.Register(
         nameof(State), typeof(AudioWaveformState), typeof(AudioWaveform), new PropertyMetadata(null, OnStateChanged));
 
@@ -23,6 +26,7 @@ public sealed partial class AudioWaveform : UserControl
     private AppWindow? _settingsWindow;
     private bool IsHighContrast => _themeSettings?.HighContrast == true;
     private CanvasControl? _canvas;
+    private float _drawingGutter;
     private AudioWaveformViewport? _viewport;
     private AudioWaveformLayout? _layout;
     private double _rulerHeight;
@@ -62,6 +66,8 @@ public sealed partial class AudioWaveform : UserControl
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
         if (_canvas is not null) return;
+        // Give the endpoint triangles raster space outside the timeline without
+        // moving its time anchors or changing pointer-to-time mapping.
         _canvas = new CanvasControl { IsHitTestVisible = false };
         _canvas.Draw += Draw;
         Surface.Children.Insert(0, _canvas);
@@ -115,6 +121,11 @@ public sealed partial class AudioWaveform : UserControl
     private void RebuildLayout()
     {
         if (_canvas is null || ActualWidth <= 0) return;
+        // An integral physical-pixel margin preserves the canvas's original
+        // raster alignment at fractional display scales.
+        double scale = XamlRoot.RasterizationScale;
+        _drawingGutter = (float)(Math.Ceiling(DrawingGutter * scale) / scale);
+        _canvas.Margin = new Thickness(-_drawingGutter, 0, -_drawingGutter, 0);
         var state = State;
         _viewport = state?.Mode == AudioWaveformMode.Capture
             ? AudioWaveformViewport.Capture(ActualWidth, state.Position)
@@ -149,6 +160,7 @@ public sealed partial class AudioWaveform : UserControl
     {
         if (_layout is null || _viewport is not { HasTimeline: true } viewport || State is not { } state) return;
         var drawing = args.DrawingSession;
+        drawing.Transform = Matrix3x2.CreateTranslation(_drawingGutter, 0);
         float top = (float)_rulerHeight;
         float bottom = (float)Math.Max(top + 1, ActualHeight - 4);
         float center = (top + bottom) / 2;
@@ -180,7 +192,7 @@ public sealed partial class AudioWaveform : UserControl
             float hoverX = (float)viewport.GetX(hover);
             for (float y = top; y < bottom; y += 6) drawing.DrawLine(hoverX, y, hoverX, Math.Min(y + 2, bottom), baseline, 1);
         }
-        float headX = (float)Math.Clamp(head, 1, Math.Max(1, ActualWidth - 1));
+        float headX = (float)head;
         drawing.DrawLine(headX, top, headX, bottom, headColor, 2);
         if (state.Mode == AudioWaveformMode.Playback)
         {

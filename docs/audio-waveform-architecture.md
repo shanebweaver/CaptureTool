@@ -52,6 +52,16 @@ measurement at the active font/text scale governs collision avoidance; endpoints
 take precedence over intermediate labels. Very narrow surfaces require a stacked
 endpoint treatment, not overlapping labels.
 
+All waveform timestamps share one formatter. Fractional seconds round to two
+digits and retain trailing zeroes (15.3 becomes 0:15.30); whole-second labels stay
+compact. Rounding affects text only, including duration endpoints and hover
+previews, and never changes the underlying time or geometry. Ruler intervals do
+not imply precision finer than a hundredth of a second.
+
+The drawing surface extends slightly beyond both timeline endpoints so the
+playhead triangle remains whole. This margin snaps to physical pixels; drawing
+coordinates and accessibility bounds retain the original timeline alignment.
+
 The interaction model owns preview time and the original position/play state of
 a gesture. It emits begin/commit/cancel intents; the page adapter pauses, seeks,
 and restores transport state. Only media acknowledgements update the confirmed
@@ -201,6 +211,11 @@ itself and does not depend on these incomplete live metadata fields.
 - Layer 4b, #519 integration, capture binding in 5b, and broader layer 6 acceptance
   remain pending. Product acceptance, packaged NativeAOT, broader accessibility/
   scaling, and codec coverage are not claimed complete by these checks.
+- Playback polish: fractional timestamps consistently round to two digits, with
+  trailing zeroes retained. The playhead triangle remains fully visible at both
+  endpoints with physical-pixel-aligned drawing margins. All 570 presentation
+  tests pass; desktop checks cover endpoint pixels, waveform alignment, and
+  keyboard/drag navigation from playing and paused states.
 
 ## Playback alignment correction in the existing editor
 

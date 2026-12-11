@@ -149,10 +149,40 @@ public sealed class AudioWaveformLayoutTests
     }
 
     [TestMethod]
-    public void FormatTime_PreservesExactFractionHoursAndCulture()
+    [DataRow(0L, "0:00")]
+    [DataRow(150_000_000L, "0:15")]
+    [DataRow(153_000_000L, "0:15.30")]
+    [DataRow(170_496_666L, "0:17.05")]
+    [DataRow(170_449_999L, "0:17.04")]
+    [DataRow(170_450_000L, "0:17.05")]
+    [DataRow(1L, "0:00.00")]
+    [DataRow(599_950_000L, "1:00.00")]
+    [DataRow(35_999_950_000L, "1:00:00.00")]
+    public void FormatTime_RoundsFractionToTwoDigits(long ticks, string expected)
+    {
+        AudioWaveformLayout.FormatTime(TimeSpan.FromTicks(ticks), CultureInfo.InvariantCulture).Should().Be(expected);
+    }
+
+    [TestMethod]
+    public void FormatTime_PreservesHoursAndCulture()
     {
         AudioWaveformLayout.FormatTime(Seconds(19.14), CultureInfo.GetCultureInfo("fr-FR")).Should().Be("0:19,14");
-        AudioWaveformLayout.FormatTime(TimeSpan.FromHours(27) + Seconds(.125), CultureInfo.InvariantCulture).Should().Be("27:00:00.125");
+        AudioWaveformLayout.FormatTime(Seconds(15.3), CultureInfo.GetCultureInfo("fr-FR")).Should().Be("0:15,30");
+        AudioWaveformLayout.FormatTime(TimeSpan.FromHours(27) + Seconds(.125), CultureInfo.InvariantCulture).Should().Be("27:00:00.13");
+    }
+
+    [TestMethod]
+    public void Ruler_RoundsDisplayWithoutChangingEndpointTimeOrRepeatingLabels()
+    {
+        TimeSpan duration = TimeSpan.FromTicks(170_496_666);
+        var layout = Create(AudioWaveformViewport.Playback(640, duration));
+        layout.Labels.Last().Text.Should().Be("0:17.05");
+        layout.Labels.Last().Time.Should().Be(duration);
+        layout.Labels.Last().X.Should().Be(640);
+        AssertNoOverlap(layout);
+
+        var shortClip = Create(AudioWaveformViewport.Playback(1200, TimeSpan.FromMilliseconds(14)));
+        shortClip.Labels.Select(label => label.Text).Should().OnlyHaveUniqueItems();
     }
 
     private static AudioWaveformLayout Create(AudioWaveformViewport viewport, AudioWaveformEnvelope? envelope = null)

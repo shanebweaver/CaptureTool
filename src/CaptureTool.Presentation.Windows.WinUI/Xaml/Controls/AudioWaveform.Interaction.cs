@@ -164,15 +164,13 @@ public sealed partial class AudioWaveform
     private void RefreshPreview()
     {
         if (PreviewBadge is null) return;
-        PositionText = FormatPreviewTime(_interaction?.DisplayPosition ?? State?.Position ?? TimeSpan.Zero);
+        PositionText = AudioWaveformLayout.FormatTime(_interaction?.DisplayPosition ?? State?.Position ?? TimeSpan.Zero);
         DurationText = AudioWaveformLayout.FormatTime(State?.Duration ?? TimeSpan.Zero);
         TimeSpan? target = _interaction?.PreviewPosition ?? _interaction?.HoverPosition;
         PreviewBadge.Visibility = target.HasValue ? Visibility.Visible : Visibility.Collapsed;
         if (target is { } time && _viewport is not null)
         {
-            // The exact endpoint remains available in the ruler; interactive
-            // previews use hundredths rather than exposing media-clock ticks.
-            PreviewText.Text = FormatPreviewTime(time);
+            PreviewText.Text = AudioWaveformLayout.FormatTime(time);
             PreviewBadge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Canvas.SetLeft(PreviewBadge, Math.Clamp(_viewport.GetX(time) - PreviewBadge.DesiredSize.Width / 2,
                 0, Math.Max(0, ActualWidth - PreviewBadge.DesiredSize.Width)));
@@ -181,15 +179,21 @@ public sealed partial class AudioWaveform
         _canvas?.Invalidate();
     }
 
-    private static string FormatPreviewTime(TimeSpan time)
-        => AudioWaveformLayout.FormatTime(TimeSpan.FromMilliseconds(Math.Round(time.TotalMilliseconds / 10) * 10));
-
     protected override AutomationPeer OnCreateAutomationPeer() => new WaveformPeer(this);
 
     private sealed partial class WaveformPeer(AudioWaveform owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider
     {
         protected override string GetClassNameCore() => nameof(AudioWaveform);
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+        protected override Rect GetBoundingRectangleCore()
+        {
+            Rect bounds = base.GetBoundingRectangleCore();
+            if (owner._canvas is null || bounds.IsEmpty) return bounds;
+            // The drawing overhang is decorative. Keep the accessible range's
+            // bounds aligned with the same timeline used for pointer navigation.
+            double gutter = owner._drawingGutter * owner.XamlRoot.RasterizationScale;
+            return new Rect(bounds.X + gutter, bounds.Y, Math.Max(0, bounds.Width - 2 * gutter), bounds.Height);
+        }
         protected override object GetPatternCore(PatternInterface patternInterface)
             => patternInterface == PatternInterface.RangeValue ? this : base.GetPatternCore(patternInterface);
         protected override IList<AutomationPeer> GetChildrenCore() => [];
