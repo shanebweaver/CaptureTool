@@ -2416,4 +2416,6 @@ SOFTWARE.
   </data>
   <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>Position</value></data>
   <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>Duration</value></data>
+  <data name="AudioCapture_Waveform.AutomationProperties.Name" xml:space="preserve"><value>Recorded audio timeline</value></data>
+  <data name="AudioCapture_Waveform.AutomationProperties.HelpText" xml:space="preserve"><value>Recorded time in seconds. The playhead stays centered. Seeking is unavailable while recording.</value></data>
 </root>

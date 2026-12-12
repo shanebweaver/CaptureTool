@@ -140,7 +140,7 @@ public sealed partial class ImageEditTextExtractionUiTests
         string appTempDirectory,
         string? language = null,
         bool detailsFixture = false, bool captureFixture = false, bool onboarding = false, string? textFixturePath = null,
-        bool mediaTabs = false, string? aiProfile = null, string? protocolUri = null)
+        bool mediaTabs = false, string? aiProfile = null, string? protocolUri = null, string? liveAudioFixture = null)
     {
         string[] appArguments = [
             "--capturetool-ui-test",
@@ -163,6 +163,11 @@ public sealed partial class ImageEditTextExtractionUiTests
             startInfo.ArgumentList.Add(argument);
         }
         if (onboarding) startInfo.ArgumentList.Add("--ui-test-onboarding");
+        if (liveAudioFixture is not null)
+        {
+            startInfo.ArgumentList.Add("--ui-test-live-audio");
+            startInfo.ArgumentList.Add(liveAudioFixture);
+        }
         if (protocolUri != null)
         {
             startInfo.ArgumentList.Add("--ui-test-protocol");

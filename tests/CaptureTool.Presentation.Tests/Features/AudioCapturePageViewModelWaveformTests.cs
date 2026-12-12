@@ -22,21 +22,21 @@ namespace CaptureTool.Presentation.Tests.Features;
 public sealed class AudioCapturePageViewModelWaveformTests
 {
     [TestMethod]
-    public void AddWaveformLevel_WhenViewportIsFull_ShouldKeepNewestLevelsVisible()
+    public void AcceptedFramesBeforeUiRefresh_PreservePeaksAndDriveTheCaptureClock()
     {
-        AudioCapturePageViewModel viewModel = CreateViewModel();
-
-        for (int levelIndex = 0; levelIndex < 140; levelIndex++)
-        {
-            viewModel.AddWaveformLevel(levelIndex / 200d);
-        }
-
-        viewModel.WaveformBars.Should().HaveCount(128);
-        viewModel.WaveformBars.Select(bar => bar.Level).Should().Equal(
-            Enumerable.Range(12, 128).Select(levelIndex => levelIndex / 200d));
-        viewModel.WaveformBars[0].Height.Should().BeApproximately(7.92, .001);
-        viewModel.WaveformBars[^1].Height.Should().BeApproximately(91.74, .001);
-        viewModel.Dispose();
+        var state = new TestAudioCaptureState();
+        using var viewModel = CreateViewModel(state);
+        state.Raise(new(AudioCaptureState.Recording));
+        for (int frame = 0; frame < 100; frame++)
+            state.Emit(new(state.SessionId!.Value, new(frame, 1, 1000, frame == 17 ? .75 : 0)));
+        viewModel.Waveform.RequestPublication(state.SessionId!.Value);
+        viewModel.CaptureTime.Should().Be(TimeSpan.FromMilliseconds(100));
+        viewModel.Waveform.State.Envelope![0].Peak.Should().Be(.75);
+        viewModel.Waveform.State.CanSeek.Should().BeFalse();
+        state.Raise(new(AudioCaptureState.Finalizing));
+        viewModel.CanStartRecording.Should().BeFalse();
+        viewModel.CanControlRecording.Should().BeFalse();
+        viewModel.CaptureTime.Should().Be(TimeSpan.FromMilliseconds(100));
     }
 
     [TestMethod]
@@ -49,7 +49,7 @@ public sealed class AudioCapturePageViewModelWaveformTests
             .Returns("The recording could not be finalized.");
         AudioCapturePageViewModel viewModel = CreateViewModel(audioCaptureState, localizationService.Object);
         audioCaptureState.Raise(new AudioCaptureStateChange(AudioCaptureState.Recording));
-        viewModel.AddWaveformLevel(.75);
+        audioCaptureState.Emit(new(audioCaptureState.SessionId!.Value, new(0, 50, 1000, .75)));
 
         audioCaptureState.Raise(new AudioCaptureStateChange(
             AudioCaptureState.Stopped,
@@ -59,7 +59,7 @@ public sealed class AudioCapturePageViewModelWaveformTests
         viewModel.IsPaused.Should().BeFalse();
         viewModel.CanStartRecording.Should().BeTrue();
         viewModel.CaptureTime.Should().Be(TimeSpan.Zero);
-        viewModel.WaveformBars.Should().BeEmpty();
+        viewModel.Waveform.State.Envelope.Should().BeNull();
         viewModel.HasCaptureError.Should().BeTrue();
         viewModel.CaptureErrorMessage.Should().Be("The recording could not be finalized.");
 
@@ -74,6 +74,7 @@ public sealed class AudioCapturePageViewModelWaveformTests
     {
         var audioCaptureState = new TestAudioCaptureState();
         AudioCapturePageViewModel viewModel = CreateViewModel(audioCaptureState);
+        audioCaptureState.Raise(new(AudioCaptureState.Recording));
         audioCaptureState.Raise(new AudioCaptureStateChange(
             AudioCaptureState.Stopped,
             new AudioCaptureFailure(AudioCaptureFailureStage.PostProcessing, "Completion error")));
@@ -112,7 +113,6 @@ public sealed class AudioCapturePageViewModelWaveformTests
             Mock.Of<ISelectAudioCaptureInputSourceUseCase>(),
             Mock.Of<IToggleLocalAudioCaptureUseCase>(),
             taskEnvironment.Object,
-            Mock.Of<IAudioWaveformHistory>(),
             localizationService ?? Mock.Of<ILocalizationService>());
     }
 
@@ -143,11 +143,9 @@ public sealed class AudioCapturePageViewModelWaveformTests
             remove { }
         }
 
-        public event EventHandler<AudioCaptureLevel>? AudioLevelCaptured
-        {
-            add { }
-            remove { }
-        }
+        public event EventHandler<AudioCaptureFrameBlock>? AudioFramesCaptured;
+        public Guid? SessionId { get; private set; }
+        public void Emit(AudioCaptureFrameBlock block) => AudioFramesCaptured?.Invoke(this, block);
 
         public bool IsRecording { get; private set; }
         public bool IsPaused { get; private set; }
@@ -158,10 +156,12 @@ public sealed class AudioCapturePageViewModelWaveformTests
 
         public void Raise(AudioCaptureStateChange change)
         {
+            Guid id = SessionId ?? Guid.NewGuid();
+            SessionId = change.State == AudioCaptureState.Stopped ? null : id;
             CaptureState = change.State;
-            IsRecording = change.State is AudioCaptureState.Recording or AudioCaptureState.Paused;
+            IsRecording = change.State is AudioCaptureState.Recording or AudioCaptureState.Paused or AudioCaptureState.Finalizing;
             IsPaused = change.State == AudioCaptureState.Paused;
-            CaptureStateChanged?.Invoke(this, change);
+            CaptureStateChanged?.Invoke(this, change with { SessionId = id });
         }
     }
 }

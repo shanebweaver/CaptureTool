@@ -4,9 +4,10 @@ namespace CaptureTool.Application.Capture.Audio;
 
 internal readonly record struct AudioCaptureStateSnapshot(
     AudioCaptureState CaptureState,
-    AudioCaptureSettings Settings)
+    AudioCaptureSettings Settings,
+    Guid? SessionId = null)
 {
-    public bool IsRecording => CaptureState is AudioCaptureState.Recording or AudioCaptureState.Paused;
+    public bool IsRecording => CaptureState is AudioCaptureState.Recording or AudioCaptureState.Paused or AudioCaptureState.Finalizing;
     public bool IsPaused => CaptureState == AudioCaptureState.Paused;
     public bool IsMuted => Settings.IsMuted;
     public bool IsDesktopAudioEnabled => Settings.IsDesktopAudioEnabled;
@@ -16,5 +17,5 @@ internal readonly record struct AudioCaptureStateSnapshot(
         => new(AudioCaptureState.Stopped, settings);
 
     public static AudioCaptureStateSnapshot FromSession(AudioCaptureSession session)
-        => new(session.CaptureState, session.Settings);
+        => new(session.CaptureState, session.Settings, session.Id);
 }

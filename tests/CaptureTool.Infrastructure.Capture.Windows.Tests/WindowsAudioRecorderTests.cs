@@ -9,10 +9,54 @@ namespace CaptureTool.Infrastructure.Capture.Windows.Tests;
 public sealed class WindowsAudioRecorderTests
 {
     [TestMethod]
+    public void RecordedCallbacks_KeepSessionIdentityIncludeFinalFramesAndIgnoreRetiredRegistrations()
+    {
+        var session = new Mock<IRecordedAudioCaptureSession>();
+        EventHandler<AudioSampleRecordedEventArgs>? handler = null;
+        session.SetupAdd(s => s.SampleRecorded += It.IsAny<EventHandler<AudioSampleRecordedEventArgs>>())
+            .Callback<EventHandler<AudioSampleRecordedEventArgs>>(value => handler = value);
+        var service = new Mock<IAudioCaptureService>();
+        service.Setup(s => s.CreateSession(It.IsAny<AudioCaptureOptions>())).Returns(session.Object);
+        var recorder = new WindowsAudioRecorder(service.Object);
+        var received = new List<AudioCaptureFrameBlock>();
+        recorder.AudioFramesCaptured += (_, value) => received.Add(value);
+        Guid id = Guid.NewGuid();
+        var sample = new RecordedAudioSampleData { SampleRate = 1000, NumFrames = 20 };
+        session.Setup(s => s.Start()).Callback(() => handler!(session.Object, new(sample)));
+        session.Setup(s => s.Stop()).Callback(() =>
+        {
+            sample.FirstFrame = 20;
+            handler!(session.Object, new(sample));
+        }).Returns(new AudioCaptureResult("capture.wav"));
+
+        recorder.StartCapture(new("capture.wav", true, SessionId: id));
+        recorder.StopCapture();
+        handler!(session.Object, new(sample));
+
+        received.Should().HaveCount(2).And.OnlyContain(block => block.SessionId == id);
+        received.Select(block => block.Frames.FirstFrame).Should().Equal(0, 20);
+        session.Verify(s => s.Dispose(), Times.Once);
+    }
+
+    [TestMethod]
+    public void FailedStop_DisposesSessionAndDoesNotReturnAnAudioFile()
+    {
+        var session = new Mock<IRecordedAudioCaptureSession>();
+        session.Setup(s => s.Stop()).Throws(new IOException("write failed"));
+        var service = new Mock<IAudioCaptureService>();
+        service.Setup(s => s.CreateSession(It.IsAny<AudioCaptureOptions>())).Returns(session.Object);
+        var recorder = new WindowsAudioRecorder(service.Object);
+        recorder.StartCapture(new("capture.wav", true));
+        recorder.Invoking(value => value.StopCapture()).Should().Throw<IOException>();
+        session.Verify(s => s.Dispose(), Times.Once);
+        recorder.Invoking(value => value.StopCapture()).Should().Throw<InvalidOperationException>();
+    }
+
+    [TestMethod]
     public void StartCapture_ShouldPassDesktopAudioAndInputSourceSeparately()
     {
         AudioCaptureOptions? capturedOptions = null;
-        Mock<IAudioCaptureSession> session = new();
+        Mock<IRecordedAudioCaptureSession> session = new();
         Mock<IAudioCaptureService> service = new();
         service
             .Setup(captureService => captureService.CreateSession(It.IsAny<AudioCaptureOptions>()))
@@ -35,7 +79,7 @@ public sealed class WindowsAudioRecorderTests
     [TestMethod]
     public void MicrophoneChangesWhileRecording_ShouldNotToggleDesktopAudio()
     {
-        Mock<IAudioCaptureSession> session = new();
+        Mock<IRecordedAudioCaptureSession> session = new();
         Mock<IAudioCaptureService> service = new();
         service
             .Setup(captureService => captureService.CreateSession(It.IsAny<AudioCaptureOptions>()))
@@ -54,7 +98,7 @@ public sealed class WindowsAudioRecorderTests
     [TestMethod]
     public void SetDesktopAudioWhileRecording_ShouldOnlyUpdateDesktopAudio()
     {
-        Mock<IAudioCaptureSession> session = new();
+        Mock<IRecordedAudioCaptureSession> session = new();
         Mock<IAudioCaptureService> service = new();
         service
             .Setup(captureService => captureService.CreateSession(It.IsAny<AudioCaptureOptions>()))

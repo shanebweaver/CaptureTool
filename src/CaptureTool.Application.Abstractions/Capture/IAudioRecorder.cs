@@ -4,7 +4,7 @@ namespace CaptureTool.Application.Abstractions.Capture;
 
 public interface IAudioRecorder
 {
-    event EventHandler<AudioCaptureLevel>? AudioLevelCaptured;
+    event EventHandler<AudioCaptureFrameBlock>? AudioFramesCaptured;
 
     void Pause();
     void Resume();
@@ -18,4 +18,5 @@ public readonly record struct AudioCaptureRecordingOptions(
     string OutputPath,
     bool CaptureDesktopAudio,
     string? AudioInputSourceId = null,
-    int AudioInputVolumePercentage = 100);
+    int AudioInputVolumePercentage = 100,
+    Guid SessionId = default);

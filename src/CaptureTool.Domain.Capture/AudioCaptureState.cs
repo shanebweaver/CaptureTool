@@ -4,5 +4,6 @@ public enum AudioCaptureState
 {
     Stopped,
     Recording,
-    Paused
+    Paused,
+    Finalizing
 }

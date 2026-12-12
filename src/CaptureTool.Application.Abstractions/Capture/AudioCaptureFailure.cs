@@ -22,4 +22,5 @@ public enum AudioCaptureFailureStage
 {
     RecorderStop,
     PostProcessing,
+    RecorderStart,
 }

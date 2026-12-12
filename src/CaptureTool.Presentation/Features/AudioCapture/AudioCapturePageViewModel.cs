@@ -10,12 +10,12 @@ using CaptureTool.Application.Abstractions.Capture.Audio.ToggleLocalAudioCapture
 using CaptureTool.Application.Abstractions.Localization;
 using CaptureTool.Application.Abstractions.TaskEnvironment;
 using CaptureTool.Domain.Capture;
-using CaptureTool.Domain.FileSystem;
 using CaptureTool.Presentation.Features.Audio;
 using CaptureTool.Presentation.Shared.Commands;
 using CaptureTool.Presentation.ViewModels;
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Timers;
 using Timer = System.Timers.Timer;
 
@@ -25,9 +25,6 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
 {
     private const string StopCaptureFailedMessageResourceKey = "AudioCapture_StopCaptureFailedMessage";
     private const string StopCaptureFailedMessageFallback = "Recording couldn't be finalized. Try recording again.";
-    private const int WaveformBarCount = 128;
-    private const double WaveformMinBarHeight = 0;
-    private const double WaveformMaxBarHeight = 132;
     private static readonly TimeSpan WaveformUpdateInterval = TimeSpan.FromMilliseconds(50);
     public IRelayCommand StartCommand { get; }
     public IRelayCommand StopCommand { get; }
@@ -53,6 +50,10 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
         get;
         private set => Set(ref field, value);
     }
+
+    public bool IsFinalizing { get; private set => Set(ref field, value); }
+    public bool CanControlRecording => IsRecording && !IsFinalizing;
+    public AudioCaptureWaveformSessionViewModel Waveform { get; }
 
     public bool IsMuted
     {
@@ -80,31 +81,20 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
 
     public bool HasCaptureError => !string.IsNullOrWhiteSpace(CaptureErrorMessage);
 
-    public TimeSpan CaptureTime
-    {
-        get;
-        private set => Set(ref field, value);
-    }
+    public TimeSpan CaptureTime => Waveform.State.Position;
 
     private readonly IAudioCaptureState _audioCaptureState;
     private readonly IAudioInputDetectionService _audioInputDetectionService;
     private readonly IMuteAudioCaptureUseCase _muteCommand;
     private readonly ISelectAudioCaptureInputSourceUseCase _selectAudioInputSourceCommand;
     private readonly ITaskEnvironment _taskEnvironment;
-    private readonly IAudioWaveformHistory _waveformHistory;
     private readonly ILocalizationService _localizationService;
-    private readonly List<double> _capturedWaveformLevels = [];
-    private readonly object _capturedWaveformLevelsSyncRoot = new();
-    private static readonly TimeSpan TimerInterval = TimeSpan.FromMilliseconds(100);
     private const string DefaultAudioInputSuffix = " (Default)";
     private Timer? _timer;
-    private DateTime _captureStartTime;
-    private TimeSpan _pausedDuration;
-    private DateTime? _pauseStartTime;
-    private DateTime _lastWaveformUpdateUtc = DateTime.MinValue;
+    private long _stateRevision;
+    private volatile bool _disposed;
 
     public ObservableCollection<AudioInputSource> AudioInputSources { get; }
-    public ObservableCollection<AudioWaveformBarViewModel> WaveformBars { get; }
     public IRelayCommand DismissCaptureErrorCommand { get; }
 
     public AudioInputSource? SelectedAudioInputSource
@@ -136,7 +126,6 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
         ISelectAudioCaptureInputSourceUseCase selectAudioInputSourceAction,
         IToggleLocalAudioCaptureUseCase toggleDesktopAudioAction,
         ITaskEnvironment taskEnvironment,
-        IAudioWaveformHistory waveformHistory,
         ILocalizationService localizationService)
     {
         _audioCaptureState = audioCaptureState;
@@ -144,12 +133,11 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
         _muteCommand = muteAction;
         _selectAudioInputSourceCommand = selectAudioInputSourceAction;
         _taskEnvironment = taskEnvironment;
-        _waveformHistory = waveformHistory;
         _localizationService = localizationService;
+        Waveform = new(taskEnvironment);
+        Waveform.PropertyChanged += OnWaveformChanged;
         SelectedAudioInputSourceIndex = -1;
         AudioInputSources = [];
-        WaveformBars = [];
-        ClearWaveform();
 
         StartCommand = startAction.ToRelayCommand(() => new StartAudioCaptureRequest());
         StopCommand = stopAction.ToRelayCommand(() => new StopAudioCaptureRequest());
@@ -164,12 +152,13 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
         _audioCaptureState.MutedStateChanged += OnMutedStateChanged;
         _audioCaptureState.DesktopAudioStateChanged += OnDesktopAudioStateChanged;
         _audioCaptureState.AudioInputSourceChanged += OnAudioInputSourceChanged;
-        _audioCaptureState.NewAudioCaptured += OnNewAudioCaptured;
-        _audioCaptureState.AudioLevelCaptured += OnAudioLevelCaptured;
+        _audioCaptureState.AudioFramesCaptured += OnAudioFramesCaptured;
         _audioInputDetectionService.AudioInputSourcesChanged += OnAudioInputSourcesChanged;
 
         // Initialize state from service
         RefreshAudioCaptureStateProperties();
+        if (_audioCaptureState.SessionId is { } sessionId)
+            OnCaptureStateChanged(this, new(_audioCaptureState.CaptureState, SessionId: sessionId));
         StartAudioInputDetection();
     }
 
@@ -178,14 +167,39 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
         CanStartRecording = !_audioCaptureState.IsRecording;
         IsRecording = _audioCaptureState.IsRecording;
         IsPaused = _audioCaptureState.IsPaused;
+        IsFinalizing = _audioCaptureState.CaptureState == AudioCaptureState.Finalizing;
+        RaisePropertyChanged(nameof(CanControlRecording));
         IsMuted = _audioCaptureState.IsMuted;
         IsDesktopAudioEnabled = _audioCaptureState.IsDesktopAudioEnabled;
     }
 
     private void OnCaptureStateChanged(object? sender, AudioCaptureStateChange value)
     {
+        if (_disposed || value.SessionId == Guid.Empty) return;
+        // Establish/transition aggregation synchronously, before Start/Resume can
+        // deliver buffers. Only the immutable snapshot and page flags are dispatched.
+        switch (value.State)
+        {
+            case AudioCaptureState.Recording:
+                if (Waveform.SourceId != value.SessionId) Waveform.Start(value.SessionId);
+                else Waveform.Resume(value.SessionId);
+                break;
+            case AudioCaptureState.Paused:
+                Waveform.Pause(value.SessionId);
+                break;
+            case AudioCaptureState.Finalizing:
+                Waveform.BeginFinalization(value.SessionId);
+                break;
+            case AudioCaptureState.Stopped:
+                if (Waveform.SourceId != value.SessionId) return;
+                if (value.Failure is not null) Waveform.FailCapture(value.SessionId);
+                else Waveform.Cancel(value.SessionId);
+                break;
+        }
+        long revision = Interlocked.Increment(ref _stateRevision);
         _taskEnvironment.TryExecute(() =>
         {
+            if (_disposed || revision != Volatile.Read(ref _stateRevision)) return;
             ApplyCaptureState(value.State);
 
             if (value.Failure is not null)
@@ -242,39 +256,14 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
         _taskEnvironment.TryExecute(() => ApplySelectedAudioInputSource(sourceId));
     }
 
-    private void OnAudioLevelCaptured(object? sender, AudioCaptureLevel value)
+    private void OnAudioFramesCaptured(object? sender, AudioCaptureFrameBlock block)
+        => Waveform.Append(block.SessionId, block.Frames);
+
+    private void OnWaveformChanged(object? sender, PropertyChangedEventArgs args)
     {
-        DateTime now = DateTime.UtcNow;
-        if (now - _lastWaveformUpdateUtc < WaveformUpdateInterval)
-        {
-            return;
-        }
-
-        _lastWaveformUpdateUtc = now;
-        double peakLevel = Math.Clamp(value.PeakLevel, 0, 1);
-        lock (_capturedWaveformLevelsSyncRoot)
-        {
-            _capturedWaveformLevels.Add(peakLevel);
-        }
-
-        _taskEnvironment.TryExecute(() =>
-        {
-            AddWaveformLevel(peakLevel);
-        });
+        if (args.PropertyName == nameof(AudioCaptureWaveformSessionViewModel.State))
+            RaisePropertyChanged(nameof(CaptureTime));
     }
-
-    private void OnNewAudioCaptured(object? sender, AudioFile audioFile)
-    {
-        double[] capturedLevels;
-        lock (_capturedWaveformLevelsSyncRoot)
-        {
-            capturedLevels = _capturedWaveformLevels.ToArray();
-            _capturedWaveformLevels.Clear();
-        }
-
-        _waveformHistory.Save(audioFile.FilePath, capturedLevels);
-    }
-
     private void OnAudioInputSourcesChanged(object? sender, AudioInputSourcesChangedEventArgs e)
     {
         _taskEnvironment.TryExecute(() =>
@@ -396,131 +385,37 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
 
     private void ApplyCaptureState(AudioCaptureState value)
     {
-        bool wasRecording = IsRecording;
-        bool wasPaused = IsPaused;
-
         RefreshAudioCaptureStateProperties();
-
-        switch (value)
-        {
-            case AudioCaptureState.Recording:
-                if (!wasRecording)
-                {
-                    lock (_capturedWaveformLevelsSyncRoot)
-                    {
-                        _capturedWaveformLevels.Clear();
-                    }
-
-                    ClearWaveform();
-                    StartTimer();
-                }
-                else if (wasPaused && _pauseStartTime.HasValue)
-                {
-                    _pausedDuration += DateTime.UtcNow - _pauseStartTime.Value;
-                    _pauseStartTime = null;
-                }
-                break;
-
-            case AudioCaptureState.Paused:
-                if (!wasPaused)
-                {
-                    _pauseStartTime = DateTime.UtcNow;
-                }
-                break;
-
-            case AudioCaptureState.Stopped:
-                StopTimer();
-                CaptureTime = TimeSpan.Zero;
-                _pausedDuration = TimeSpan.Zero;
-                _pauseStartTime = null;
-                ClearWaveform();
-                break;
-        }
-    }
-
-    internal void AddWaveformLevel(double peakLevel)
-    {
-        double clampedLevel = Math.Clamp(peakLevel, 0, 1);
-
-        if (WaveformBars.Count >= WaveformBarCount)
-        {
-            for (int index = 1; index < WaveformBars.Count; index++)
-            {
-                SetWaveformBar(WaveformBars[index - 1], WaveformBars[index].Level);
-            }
-
-            SetWaveformBar(WaveformBars[^1], clampedLevel);
-            return;
-        }
-
-        WaveformBars.Add(CreateWaveformBar(clampedLevel));
-    }
-
-    private static AudioWaveformBarViewModel CreateWaveformBar(double level)
-    {
-        double clampedLevel = Math.Clamp(level, 0, 1);
-        return new AudioWaveformBarViewModel(GetWaveformBarHeight(clampedLevel), level: clampedLevel);
-    }
-
-    private static void SetWaveformBar(AudioWaveformBarViewModel bar, double level)
-    {
-        double clampedLevel = Math.Clamp(level, 0, 1);
-        bar.Level = clampedLevel;
-        bar.Height = GetWaveformBarHeight(clampedLevel);
-    }
-
-    private static double GetWaveformBarHeight(double level)
-    {
-        double clampedLevel = Math.Clamp(level, 0, 1);
-        return WaveformMinBarHeight + (clampedLevel * (WaveformMaxBarHeight - WaveformMinBarHeight));
-    }
-
-    private void ClearWaveform()
-    {
-        WaveformBars.Clear();
+        if (value == AudioCaptureState.Recording) StartTimer();
+        else StopTimer();
     }
 
     private void StartTimer()
     {
-        CaptureTime = TimeSpan.Zero;
-        _captureStartTime = DateTime.UtcNow;
-        _pausedDuration = TimeSpan.Zero;
-        _pauseStartTime = null;
-
-        if (_timer == null)
+        if (_timer is null)
         {
-            _timer = new Timer(TimerInterval.TotalMilliseconds);
+            _timer = new Timer(WaveformUpdateInterval.TotalMilliseconds) { AutoReset = true };
             _timer.Elapsed += Timer_Elapsed;
-            _timer.AutoReset = true;
         }
-
         _timer.Start();
     }
 
-    private void StopTimer()
-    {
-        _timer?.Stop();
-    }
+    private void StopTimer() => _timer?.Stop();
 
     private void Timer_Elapsed(object? sender, ElapsedEventArgs e)
-    {
-        _taskEnvironment.TryExecute(() =>
-        {
-            if (IsRecording && !IsPaused)
-            {
-                CaptureTime = DateTime.UtcNow - _captureStartTime - _pausedDuration;
-            }
-        });
-    }
-
+        => Waveform.RequestPublication(Waveform.SourceId);
     public override void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        Waveform.PropertyChanged -= OnWaveformChanged;
+        Waveform.Dispose();
         _audioCaptureState.CaptureStateChanged -= OnCaptureStateChanged;
         _audioCaptureState.MutedStateChanged -= OnMutedStateChanged;
         _audioCaptureState.DesktopAudioStateChanged -= OnDesktopAudioStateChanged;
         _audioCaptureState.AudioInputSourceChanged -= OnAudioInputSourceChanged;
-        _audioCaptureState.NewAudioCaptured -= OnNewAudioCaptured;
-        _audioCaptureState.AudioLevelCaptured -= OnAudioLevelCaptured;
+
+        _audioCaptureState.AudioFramesCaptured -= OnAudioFramesCaptured;
         _audioInputDetectionService.AudioInputSourcesChanged -= OnAudioInputSourcesChanged;
 
         try

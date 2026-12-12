@@ -125,8 +125,8 @@ The original baseline at `4ad5d26d` passes 496 presentation tests. Both ViewMode
 expose pixel bars; capture discards callbacks inside a wall-clock 50 ms throttle.
 The original editor's nested RIFF reader and captured-history fallback had no
 shared timed-data contract. Layer 4a replaces both editor paths, and layer 5a
-removes playback scrolling. Capture still uses the previous callback and pixel
-projection until the live-data contract is available.
+removes playback scrolling. Live capture now consumes accepted-frame metadata
+and uses the same timed control.
 
 #519 is open and its MP3 decoder is absent from this checkout. This feature must
 integrate that work, not add a second decoder or expand into format/export work.
@@ -135,7 +135,7 @@ recording-time meaning from an undocumented timestamp or guess the PCM format.
 
 ### CaptureKit contract inspection
 
-The pinned CaptureKit.Abstractions 2.0.0 package identifies source commit
+The originally pinned CaptureKit.Abstractions 2.0.0 package identifies source commit
 `debe1ef1da86d59528c3f791f3a711a63f18829d`. Inspection of that revision found:
 
 - `AudioSampleData` exposes frame count, sample rate, channels, bits per sample,
@@ -150,10 +150,52 @@ The pinned CaptureKit.Abstractions 2.0.0 package identifies source commit
 - The WAV writer omits padding after a final odd-length data chunk. The extracted
   reader accepts that producer convention and still validates payload bounds.
 
-Layer 4b needs explicit sample encoding and successful-write semantics before it
-can promise that live data exactly describes saved media. No CaptureKit files
-were modified. The finalized-file adapter reads encoding and timing from the WAV
-itself and does not depend on these incomplete live metadata fields.
+CaptureKit commit `426e53b` supplies the missing contract through the additive
+`IRecordedAudioCaptureSession.SampleRecorded` event. It identifies PCM versus
+float (including extensible valid-bit precision), numbers only accepted frames,
+excludes pause time, and drains callbacks on stop/unregistration. Failed writes
+stop publication and report failure from `Stop()`. Existing callback layouts are
+unchanged. The finalized-file adapter still reads encoding and timing from the WAV
+itself; live display history is never a substitute for the finalized file.
+
+### Live capture integration
+
+`WindowsAudioRecorder` consumes the borrowed native buffer synchronously. It splits
+large buffers on 50 ms frame boundaries, measures every channel, and forwards
+`AudioCaptureFrameBlock` values with the recording identity. No raw pointers reach
+the UI. Unsupported formats and nonfinite samples produce unknown spans, not
+invented silence; 32-bit encoding is never inferred from sample values.
+
+The workflow announces its source identity before native Start can emit a buffer.
+It forwards accepted frames during Resume and finalization, including frames that
+arrive before the corresponding UI state update. Stale recording identities are
+rejected in the recorder, workflow, and presentation session.
+
+`AudioWaveformCaptureBuffer` keeps at most five minutes / 8,192 recent bins. Every
+accepted frame is aggregated before a 20 Hz display timer requests publication;
+at most one UI publication is queued. The capture clock uses the accepted frame
+position divided by sample rate. Pause preserves that position, finalization holds
+the last view, and cancellation/failure/restart invalidate queued work. Waveform
+failure does not stop recording or its clock. The capture page uses the shared
+control at 48 DIPs/second with a centered head and no seeking. The old untimed
+history service, bar ViewModel, sample-format heuristic, and wall-clock timer are
+removed.
+
+### Local CaptureKit packages
+
+This branch references **2.1.0-waveform.1**, a local preview, not a published NuGet
+release. Build the native assets from CaptureKit commit `426e53b`, then pack both
+managed projects with `-p:CaptureKitVersion=2.1.0-waveform.1 -o artifacts/packages`.
+Restore CaptureTool using the preview directory as an additional source:
+
+```powershell
+dotnet restore CaptureTool.slnx "-p:RestoreAdditionalProjectSources=<CaptureKit checkout>/artifacts/packages"
+```
+
+The repository's normal NuGet source remains configured. A clean checkout/CI needs
+these local packages until matching versions of both CaptureKit packages are
+published and the central version is updated. Local integration does not publish
+packages or change the release version in CaptureKit.
 
 ## Validation record
 
@@ -208,14 +250,38 @@ itself and does not depend on these incomplete live metadata fields.
   solution build finishes with zero warnings and zero errors. Test input now uses
   a single click for Home's single-click recording action, actual pointer movement
   for captured drags, and extended-key flags for Shift+Arrow.
-- Layer 4b, #519 integration, capture binding in 5b, and broader layer 6 acceptance
-  remain pending. Product acceptance, packaged NativeAOT, broader accessibility/
-  scaling, and codec coverage are not claimed complete by these checks.
 - Playback polish: fractional timestamps consistently round to two digits, with
   trailing zeroes retained. The playhead triangle remains fully visible at both
   endpoints with physical-pixel-aligned drawing margins. All 570 presentation
   tests pass; desktop checks cover endpoint pixels, waveform alignment, and
   keyboard/drag navigation from playing and paused states.
+- Layers 4b and 5b: CaptureTool consumes the local CaptureKit
+  `2.1.0-waveform.1` packages and binds the live page to the shared control.
+  Adapter tests distinguish declared integer/float encodings, preserve short
+  peaks and frame offsets, and reject malformed descriptors before reading
+  native memory. Session tests cover coalesced publication, stale callbacks,
+  pause/resume, final in-flight frames, cancellation, failure, and disposal.
+  The two-hour capture-buffer test retains bounded recent history without
+  allocating per appended block.
+- A real CaptureKit/Windows integration test runs two recordings with microphone
+  and system content disabled. Accepted silent frames remain contiguous through
+  pause/resume, restart at zero, and exactly match the finalized WAV data size.
+  No frames arrive after stop. This checks the local package's native/managed
+  boundary and writer timing without recording user audio.
+- Five desktop cases pass: live pulse alignment at widths 720/1100/1400, frozen
+  pause and read-only capture interaction, discard-confirmed cancel/restart,
+  successful finalization with matching playback duration, recoverable stop
+  failure, and existing playback alignment/navigation from paused/playing states.
+  Live pulse fixtures replace only the CaptureKit service boundary; the production
+  recorder, workflow, ViewModels, file reader, and WinUI control remain in use.
+- Final live integration regression: 589 presentation tests, 476 application
+  tests, 63 Windows capture tests (including the real native integration), and
+  all five targeted desktop cases pass. The Release/x64 solution build finishes
+  with zero warnings and zero errors. CaptureKit commit `426e53b` is local and
+  clean; no package has been published.
+- #519 decoder integration and broader layer 6 acceptance remain pending.
+  Packaged NativeAOT, manual microphone/system mixes, broader accessibility/
+  scaling, and codec coverage are not claimed complete by these checks.
 
 ## Playback alignment correction in the existing editor
 

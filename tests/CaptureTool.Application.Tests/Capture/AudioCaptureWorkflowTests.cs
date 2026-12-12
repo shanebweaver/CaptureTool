@@ -43,7 +43,8 @@ public sealed class AudioCaptureWorkflowTests
 
         workflow.IsRecording.Should().BeTrue();
         workflow.CaptureState.Should().Be(AudioCaptureState.Recording);
-        raisedState.Should().Be(new AudioCaptureStateChange(AudioCaptureState.Recording));
+        raisedState!.State.Should().Be(AudioCaptureState.Recording);
+        raisedState.SessionId.Should().Be(workflow.SessionId!.Value);
         recorder.Verify(service => service.StartCapture(It.Is<AudioCaptureRecordingOptions>(options =>
             options.OutputPath.EndsWith(".wav") &&
             options.CaptureDesktopAudio)), Times.Once);
@@ -149,6 +150,7 @@ public sealed class AudioCaptureWorkflowTests
         workflow.StartCapture();
         workflow.CaptureStateChanged += (_, change) =>
         {
+            if (change.State != AudioCaptureState.Stopped) return;
             terminalStateCount++;
             terminalState = change;
             wasRecordingWhenStoppedWasRaised = workflow.IsRecording;
@@ -157,7 +159,8 @@ public sealed class AudioCaptureWorkflowTests
         AudioFile stoppedFile = workflow.StopCapture();
 
         workflow.CaptureState.Should().Be(AudioCaptureState.Stopped);
-        terminalState.Should().Be(new AudioCaptureStateChange(AudioCaptureState.Stopped));
+        terminalState!.State.Should().Be(AudioCaptureState.Stopped);
+        terminalState.Failure.Should().BeNull();
         terminalStateCount.Should().Be(1);
         wasRecordingWhenStoppedWasRaised.Should().BeFalse();
         stoppedFile.Should().BeSameAs(audioFile);
@@ -180,6 +183,7 @@ public sealed class AudioCaptureWorkflowTests
         workflow.StartCapture();
         workflow.CaptureStateChanged += (_, change) =>
         {
+            if (change.State != AudioCaptureState.Stopped) return;
             terminalStateCount++;
             terminalState = change;
             wasRecordingWhenStoppedWasRaised = workflow.IsRecording;
@@ -221,6 +225,7 @@ public sealed class AudioCaptureWorkflowTests
         workflow.StartCapture();
         workflow.CaptureStateChanged += (_, change) =>
         {
+            if (change.State != AudioCaptureState.Stopped) return;
             terminalStateCount++;
             terminalState = change;
         };
@@ -257,7 +262,8 @@ public sealed class AudioCaptureWorkflowTests
         workflow.CancelCapture();
 
         workflow.CaptureState.Should().Be(AudioCaptureState.Stopped);
-        raisedState.Should().Be(new AudioCaptureStateChange(AudioCaptureState.Stopped));
+        raisedState!.State.Should().Be(AudioCaptureState.Stopped);
+        raisedState.Failure.Should().BeNull();
         raisedFile.Should().BeNull();
         recorder.Verify(service => service.StopCapture(), Times.Once);
         fileSystem.Verify(service => service.DeleteFile(audioFile.FilePath), Times.Once);
@@ -306,18 +312,57 @@ public sealed class AudioCaptureWorkflowTests
     }
 
     [TestMethod]
-    public void AudioLevelCaptured_WhenRecording_ForwardsLevel()
+    public void AcceptedFrames_AreForwardedDuringStartResumeAndStopWithTheSameIdentity()
     {
         var recorder = new Mock<IAudioRecorder>();
         AudioCaptureWorkflow workflow = CreateWorkflow(recorder);
-        var level = new AudioCaptureLevel(.5, .25, 42);
-        AudioCaptureLevel? raisedLevel = null;
-        workflow.AudioLevelCaptured += (_, value) => raisedLevel = value;
+        var received = new List<AudioCaptureFrameBlock>();
+        Guid announced = Guid.Empty;
+        workflow.CaptureStateChanged += (_, change) => announced = change.SessionId;
+        workflow.AudioFramesCaptured += (_, block) => received.Add(block);
+        void Emit(long frame) => recorder.Raise(service => service.AudioFramesCaptured += null,
+            recorder.Object, new AudioCaptureFrameBlock(announced, new(frame, 10, 1000, .5)));
+        recorder.Setup(service => service.StartCapture(It.IsAny<AudioCaptureRecordingOptions>()))
+            .Callback<AudioCaptureRecordingOptions>(options =>
+            {
+                announced.Should().Be(options.SessionId).And.NotBeEmpty();
+                Emit(0);
+            });
+        recorder.Setup(service => service.Resume()).Callback(() => Emit(10));
+        recorder.Setup(service => service.StopCapture()).Callback(() =>
+        {
+            workflow.CaptureState.Should().Be(AudioCaptureState.Finalizing);
+            Emit(20);
+        }).Returns(new AudioFile(@"C:\Temp\capture.wav"));
+
+        workflow.StartCapture();
+        workflow.PauseCapture();
+        workflow.PauseCapture();
+        workflow.StopCapture();
+        Emit(30);
+
+        received.Select(block => block.Frames.FirstFrame).Should().Equal(0, 10, 20);
+        received.Select(block => block.SessionId).Distinct().Should().ContainSingle();
+    }
+
+    [TestMethod]
+    public void Restart_IgnoresFramesFromThePreviousRecording()
+    {
+        var recorder = new Mock<IAudioRecorder>();
+        recorder.Setup(service => service.StopCapture()).Returns(new AudioFile(@"C:\Temp\capture.wav"));
+        AudioCaptureWorkflow workflow = CreateWorkflow(recorder);
+        var received = new List<AudioCaptureFrameBlock>();
+        workflow.AudioFramesCaptured += (_, block) => received.Add(block);
+        workflow.StartCapture();
+        Guid oldId = workflow.SessionId!.Value;
+        workflow.StopCapture();
         workflow.StartCapture();
 
-        recorder.Raise(service => service.AudioLevelCaptured += null, recorder.Object, level);
+        recorder.Raise(service => service.AudioFramesCaptured += null, recorder.Object,
+            new AudioCaptureFrameBlock(oldId, new(0, 10, 1000, 1)));
 
-        raisedLevel.Should().Be(level);
+        received.Should().BeEmpty();
+        workflow.SessionId.Should().NotBe(oldId);
     }
 
     [TestMethod]

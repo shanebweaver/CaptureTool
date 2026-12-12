@@ -29,6 +29,9 @@ internal static class UiTestServiceCollectionExtensions
         services.AddSingleton<ILogService, UiTestFileLogService>();
         if (UiTestLaunchOptions.ScreenshotMode) return services;
 
+        if (UiTestLaunchOptions.LiveAudioFixture is not null)
+            services.AddSingleton<CaptureKit.Abstractions.IAudioCaptureService, UiTestAudioCaptureService>();
+
         if (UiTestLaunchOptions.MediaTabs)
             services.AddSingleton<IFeatureManager, UiTestMediaTabsFeatureManager>();
         services.AddSingleton<IImageCanvasExporter, UiTestImageCanvasExporter>();

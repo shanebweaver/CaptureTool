@@ -62,6 +62,11 @@ internal sealed class AudioCaptureStateStore
         }
     }
 
+    public void BeginFinalization(Guid sessionId)
+    {
+        lock (_lock) GetRequiredSession(sessionId).BeginFinalization();
+    }
+
     public AudioCaptureSession? GetCancelableSession()
     {
         lock (_lock)

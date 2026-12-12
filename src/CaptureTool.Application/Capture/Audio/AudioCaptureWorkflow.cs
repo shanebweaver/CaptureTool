@@ -26,7 +26,9 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
     public event EventHandler<bool>? DesktopAudioStateChanged;
     public event EventHandler<string?>? AudioInputSourceChanged;
     public event EventHandler<AudioFile>? NewAudioCaptured;
-    public event EventHandler<AudioCaptureLevel>? AudioLevelCaptured;
+    public event EventHandler<AudioCaptureFrameBlock>? AudioFramesCaptured;
+
+    public Guid? SessionId => Snapshot.SessionId;
 
     public bool IsRecording => Snapshot.IsRecording;
     public bool IsPaused => Snapshot.IsPaused;
@@ -58,7 +60,7 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
         _fileNameGenerator = fileNameGenerator;
         _telemetryService = telemetryService;
 
-        _audioRecorder.AudioLevelCaptured += OnAudioLevelCaptured;
+        _audioRecorder.AudioFramesCaptured += OnAudioFramesCaptured;
     }
 
     public void StartCapture()
@@ -81,14 +83,18 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
             lock (_audioRoutingLock)
             {
                 session = _stateStore.StartSession(tempAudioPath);
+                // Establish the source before Start can deliver the first accepted buffer.
+                CaptureStateChanged?.Invoke(this, new(AudioCaptureState.Recording, SessionId: session.Id));
                 _audioRecorder.StartCapture(session.CreateRecordingOptions());
             }
         }
-        catch
+        catch (Exception exception)
         {
             if (session is not null)
             {
                 _stateStore.StopSession(session.Id);
+                CaptureStateChanged?.Invoke(this, new(AudioCaptureState.Stopped,
+                    AudioCaptureFailure.FromException(AudioCaptureFailureStage.RecorderStart, exception), session.Id));
             }
 
             _fileAllocator.TryDeleteFile(tempAudioPath);
@@ -96,18 +102,19 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
             throw;
         }
 
-        CaptureStateChanged?.Invoke(this, new AudioCaptureStateChange(AudioCaptureState.Recording));
         TrackCapture(TelemetryEvents.CaptureStarted);
     }
 
     public AudioFile StopCapture()
     {
         Guid sessionId = _stateStore.GetRequiredActiveSessionId();
+        _stateStore.BeginFinalization(sessionId);
         AudioCaptureFailure? failure = null;
         AudioCaptureFailureStage failureStage = AudioCaptureFailureStage.RecorderStop;
 
         try
         {
+            CaptureStateChanged?.Invoke(this, new(AudioCaptureState.Finalizing, SessionId: sessionId));
             AudioFile audioFile = _audioRecorder.StopCapture();
             failureStage = AudioCaptureFailureStage.PostProcessing;
 
@@ -127,7 +134,7 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
             _stateStore.StopSession(sessionId);
             CaptureStateChanged?.Invoke(
                 this,
-                new AudioCaptureStateChange(AudioCaptureState.Stopped, failure));
+                new AudioCaptureStateChange(AudioCaptureState.Stopped, failure, sessionId));
         }
     }
 
@@ -152,7 +159,7 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
         finally
         {
             _stateStore.StopSession(session.Id);
-            CaptureStateChanged?.Invoke(this, new AudioCaptureStateChange(AudioCaptureState.Stopped));
+            CaptureStateChanged?.Invoke(this, new AudioCaptureStateChange(AudioCaptureState.Stopped, SessionId: session.Id));
         }
 
         try
@@ -176,6 +183,8 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
     public void PauseCapture()
     {
         Guid sessionId = _stateStore.GetRequiredActiveSessionId();
+        if (CaptureState is not (AudioCaptureState.Recording or AudioCaptureState.Paused))
+            throw new InvalidOperationException("Audio capture cannot pause while finalizing.");
         bool shouldResume = IsPaused;
 
         if (shouldResume)
@@ -188,7 +197,7 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
         }
 
         AudioCaptureState newState = _stateStore.PauseOrResume(sessionId);
-        CaptureStateChanged?.Invoke(this, new AudioCaptureStateChange(newState));
+        CaptureStateChanged?.Invoke(this, new AudioCaptureStateChange(newState, SessionId: sessionId));
     }
 
     public void ToggleLocalAudio()
@@ -249,11 +258,14 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
         }
     }
 
-    private void OnAudioLevelCaptured(object? sender, AudioCaptureLevel level)
+    private void OnAudioFramesCaptured(object? sender, AudioCaptureFrameBlock block)
     {
-        if (IsRecording && !IsPaused)
+        AudioCaptureStateSnapshot snapshot = Snapshot;
+        // CaptureKit has already confirmed acceptance. A final in-flight buffer,
+        // or one arriving inside Resume(), must not be discarded by UI state.
+        if (snapshot.IsRecording && snapshot.SessionId == block.SessionId)
         {
-            AudioLevelCaptured?.Invoke(this, level);
+            AudioFramesCaptured?.Invoke(this, block);
         }
     }
 

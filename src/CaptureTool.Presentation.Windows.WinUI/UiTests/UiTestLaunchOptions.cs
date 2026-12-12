@@ -39,6 +39,7 @@ internal sealed class UiTestLaunchOptions
     public static bool DetailsFixture { get; private set; }
     public static bool MediaTabs { get; private set; }
     public static bool CaptureFixture { get; private set; }
+    public static string? LiveAudioFixture { get; private set; }
     public static bool Onboarding { get; private set; }
     public static string? AiProfile { get; private set; }
     public static string? TextFixturePath { get; private set; }
@@ -71,6 +72,7 @@ internal sealed class UiTestLaunchOptions
         DetailsFixture = isEnabled && args.Contains("--ui-test-details", StringComparer.OrdinalIgnoreCase);
         MediaTabs = isEnabled && args.Contains("--ui-test-media-tabs", StringComparer.OrdinalIgnoreCase);
         CaptureFixture = DetailsFixture && args.Contains("--ui-test-capture", StringComparer.OrdinalIgnoreCase);
+        LiveAudioFixture = isEnabled ? GetOptionValue(args, "--ui-test-live-audio") : null;
 
         Current = new(
             isEnabled,

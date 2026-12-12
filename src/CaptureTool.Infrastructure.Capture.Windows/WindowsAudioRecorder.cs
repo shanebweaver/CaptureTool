@@ -1,52 +1,56 @@
 using CaptureKit.Abstractions;
 using CaptureTool.Application.Abstractions.Capture;
+using CaptureTool.Domain.Audio;
 using CaptureTool.Domain.FileSystem;
 
 namespace CaptureTool.Infrastructure.Capture.Windows;
 
-public class WindowsAudioRecorder : IAudioRecorder
+public class WindowsAudioRecorder(IAudioCaptureService audioCaptureService) : IAudioRecorder
 {
-    private readonly IAudioCaptureService _audioCaptureService;
-    private IAudioCaptureSession? _session;
+    private IRecordedAudioCaptureSession? _session;
+    private EventHandler<AudioSampleRecordedEventArgs>? _sampleHandler;
     private string? _outputPath;
 
-    public event EventHandler<AudioCaptureLevel>? AudioLevelCaptured;
+    public event EventHandler<AudioCaptureFrameBlock>? AudioFramesCaptured;
 
-    public WindowsAudioRecorder(IAudioCaptureService audioCaptureService)
-    {
-        _audioCaptureService = audioCaptureService;
-    }
-
-    public void Pause()
-    {
-        GetActiveSession().Pause();
-    }
-
-    public void Resume()
-    {
-        GetActiveSession().Resume();
-    }
+    public void Pause() => GetActiveSession().Pause();
+    public void Resume() => GetActiveSession().Resume();
 
     public void StartCapture(AudioCaptureRecordingOptions options)
     {
         if (string.IsNullOrWhiteSpace(options.OutputPath))
-        {
             throw new ArgumentException("Audio output path is required.", nameof(options));
-        }
+        if (_session is not null)
+            throw new InvalidOperationException("Audio capture is already recording.");
 
         _outputPath = options.OutputPath;
-
-        var captureOptions = new AudioCaptureOptions(
-            options.OutputPath,
-            options.CaptureDesktopAudio,
-            options.AudioInputSourceId,
-            options.AudioInputVolumePercentage);
-
         try
         {
-            _session = _audioCaptureService.CreateSession(captureOptions);
-            _session.SampleCaptured += OnSampleCaptured;
-            _session.Start();
+            var created = audioCaptureService.CreateSession(new AudioCaptureOptions(
+                options.OutputPath, options.CaptureDesktopAudio,
+                options.AudioInputSourceId, options.AudioInputVolumePercentage));
+            if (created is not IRecordedAudioCaptureSession session)
+            {
+                created.Dispose();
+                throw new NotSupportedException("The audio recorder must provide recorded sample metadata.");
+            }
+
+            Guid sessionId = options.SessionId == Guid.Empty ? Guid.NewGuid() : options.SessionId;
+            Volatile.Write(ref _session, session);
+            // Capture identity in the registration, never infer it from whichever
+            // recording happens to be current when a delayed callback arrives.
+            Action<AudioWaveformFrameBlock> accept = block =>
+            {
+                if (ReferenceEquals(Volatile.Read(ref _session), session))
+                    AudioFramesCaptured?.Invoke(this, new(sessionId, block));
+            };
+            _sampleHandler = (_, args) =>
+            {
+                if (ReferenceEquals(Volatile.Read(ref _session), session))
+                    RecordedAudioWaveformAdapter.Visit(args.SampleData, accept);
+            };
+            session.SampleRecorded += _sampleHandler;
+            session.Start();
         }
         catch
         {
@@ -59,10 +63,7 @@ public class WindowsAudioRecorder : IAudioRecorder
     public AudioFile StopCapture()
     {
         if (string.IsNullOrWhiteSpace(_outputPath))
-        {
             throw new InvalidOperationException("Cannot stop, no audio is recording.");
-        }
-
         try
         {
             GetActiveSession().Stop();
@@ -75,129 +76,19 @@ public class WindowsAudioRecorder : IAudioRecorder
         }
     }
 
-    public void SetDesktopAudioEnabled(bool enabled)
-    {
-        GetActiveSession().SetAudioCaptureEnabled(enabled);
-    }
-
+    public void SetDesktopAudioEnabled(bool enabled) => GetActiveSession().SetAudioCaptureEnabled(enabled);
     public void SetAudioInputSource(string? sourceId)
-    {
-        string? normalizedSourceId = string.IsNullOrWhiteSpace(sourceId)
-            ? null
-            : sourceId;
-        GetActiveSession().SetAudioInputSource(normalizedSourceId);
-    }
+        => GetActiveSession().SetAudioInputSource(string.IsNullOrWhiteSpace(sourceId) ? null : sourceId);
 
-    private IAudioCaptureSession GetActiveSession()
+    private IRecordedAudioCaptureSession GetActiveSession()
         => _session ?? throw new InvalidOperationException("No audio capture session is active.");
-
-    private void OnSampleCaptured(object? sender, AudioSampleCapturedEventArgs e)
-    {
-        AudioLevelCaptured?.Invoke(this, AudioLevelCalculator.Calculate(e.SampleData));
-    }
 
     private void DisposeSession()
     {
-        if (_session is null)
-        {
-            return;
-        }
-
-        _session.SampleCaptured -= OnSampleCaptured;
-        _session.Dispose();
-        _session = null;
-    }
-
-    private static class AudioLevelCalculator
-    {
-        public static unsafe AudioCaptureLevel Calculate(AudioSampleData sampleData)
-        {
-            long sampleCount = (long)sampleData.NumFrames * sampleData.Channels;
-            if (sampleData.DataPointer == IntPtr.Zero || sampleCount <= 0)
-            {
-                return new AudioCaptureLevel(0, 0, sampleData.Timestamp);
-            }
-
-            return sampleData.BitsPerSample switch
-            {
-                8 => CalculateUnsigned8Bit((byte*)sampleData.DataPointer, sampleCount, sampleData.Timestamp),
-                16 => CalculateSigned16Bit((short*)sampleData.DataPointer, sampleCount, sampleData.Timestamp),
-                24 => CalculateSigned24Bit((byte*)sampleData.DataPointer, sampleCount, sampleData.Timestamp),
-                32 => Calculate32Bit(sampleData.DataPointer, sampleCount, sampleData.Timestamp),
-                _ => new AudioCaptureLevel(0, 0, sampleData.Timestamp)
-            };
-        }
-
-        private static unsafe AudioCaptureLevel CalculateUnsigned8Bit(byte* samples, long sampleCount, long timestamp)
-        {
-            return Calculate(sampleCount, timestamp, index => (samples[index] - 128) / 128d);
-        }
-
-        private static unsafe AudioCaptureLevel CalculateSigned16Bit(short* samples, long sampleCount, long timestamp)
-        {
-            return Calculate(sampleCount, timestamp, index => samples[index] / 32768d);
-        }
-
-        private static unsafe AudioCaptureLevel CalculateSigned24Bit(byte* samples, long sampleCount, long timestamp)
-        {
-            return Calculate(sampleCount, timestamp, index =>
-            {
-                long offset = index * 3;
-                int value = samples[offset] | (samples[offset + 1] << 8) | (samples[offset + 2] << 16);
-                if ((value & 0x800000) != 0)
-                {
-                    value |= unchecked((int)0xFF000000);
-                }
-
-                return value / 8388608d;
-            });
-        }
-
-        private static unsafe AudioCaptureLevel Calculate32Bit(IntPtr dataPointer, long sampleCount, long timestamp)
-        {
-            float* floatSamples = (float*)dataPointer;
-            bool looksLikeFloat = true;
-            long probeCount = Math.Min(sampleCount, 16);
-            for (long i = 0; i < probeCount; i++)
-            {
-                float sample = floatSamples[i];
-                if (!float.IsFinite(sample) || Math.Abs(sample) > 4)
-                {
-                    looksLikeFloat = false;
-                    break;
-                }
-            }
-
-            if (looksLikeFloat)
-            {
-                return Calculate(sampleCount, timestamp, index => floatSamples[index]);
-            }
-
-            int* intSamples = (int*)dataPointer;
-            return Calculate(sampleCount, timestamp, index => intSamples[index] / 2147483648d);
-        }
-
-        private static AudioCaptureLevel Calculate(long sampleCount, long timestamp, Func<long, double> getSample)
-        {
-            double peak = 0;
-            double sumOfSquares = 0;
-
-            for (long i = 0; i < sampleCount; i++)
-            {
-                double sample = getSample(i);
-                if (!double.IsFinite(sample))
-                {
-                    continue;
-                }
-
-                double normalized = Math.Clamp(sample, -1, 1);
-                double absolute = Math.Abs(normalized);
-                peak = Math.Max(peak, absolute);
-                sumOfSquares += normalized * normalized;
-            }
-
-            double rms = Math.Sqrt(sumOfSquares / sampleCount);
-            return new AudioCaptureLevel(peak, rms, timestamp);
-        }
+        var session = Interlocked.Exchange(ref _session, null);
+        if (session is null) return;
+        session.SampleRecorded -= _sampleHandler;
+        _sampleHandler = null;
+        session.Dispose();
     }
 }
