@@ -70,7 +70,8 @@ internal sealed class UiTestAudioCaptureService(ISettingsService settings) : IAu
                 {
                     DataPointer = _pin.AddrOfPinnedObject(), FirstFrame = _frames, NumFrames = FramesPerCallback,
                     SampleRate = Rate, Channels = 1, BitsPerSample = 32, ValidBitsPerSample = 32,
-                    BlockAlign = 4, Encoding = AudioSampleEncoding.IeeeFloat,
+                    BlockAlign = 4, Encoding = UiTestLaunchOptions.LiveAudioFixture == "unknown-waveform"
+                        ? AudioSampleEncoding.Unknown : AudioSampleEncoding.IeeeFloat,
                 };
                 _frames += FramesPerCallback;
                 SampleRecorded?.Invoke(this, new(data));

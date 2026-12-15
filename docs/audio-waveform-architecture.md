@@ -113,6 +113,13 @@ control neither opens files nor owns a player, capture session, or decoder.
    details-pane resizing, display/text scaling, and packaged NativeAOT. Exercise
    microphone/system mixes, mute, pause, cancel, finalization, WAV and mono/stereo
    CBR/VBR MP3. Coordinate codec compatibility evidence with #521.
+   - **6a, status and accessibility**: expose recording state without depending on
+     color, distinguish visualization loss from capture failure, and provide
+     readable accessible time/state without announcements on every display tick.
+     Check the recording page at the current minimum window size, and retain
+     existing playback/capture interaction regression coverage.
+   - Subsequent gates cover touch, themes and scaling, packaged NativeAOT, and
+     real source mixes; MP3 integration depends on #519.
 
 Every layer must pass its targeted tests before starting the next. Re-run the
 presentation suite for regressions; build the solution after public contracts or
@@ -180,6 +187,26 @@ failure does not stop recording or its clock. The capture page uses the shared
 control at 48 DIPs/second with a centered head and no seeking. The old untimed
 history service, bar ViewModel, sample-format heuristic, and wall-clock timer are
 removed.
+
+### Status and accessibility
+
+The capture page projects ready/recording/paused/finalizing/failed state as
+localized text and changes the pause action to Resume when appropriate. Loading
+and missing waveform data are separate from recording errors. The capture session
+tracks missing accepted-frame measurements independently of bounded display
+history, so normal history eviction does not produce a false warning. Cancelling
+or starting a new source clears that history and its warning together.
+
+The shared automation peer exposes capture as an enabled, read-only text readout,
+and playback as the existing keyboard-accessible range. It supplies localized
+state through ItemStatus and formatted recorded time or position/duration through
+a read-only Value pattern alongside the numeric RangeValue seeking pattern.
+WinUI automatically announces changes to ItemStatus, so running time must never
+be part of that property.
+Time remains queryable during recording/playback; only media-state transitions
+and explicit seeks raise accessibility property-change events. Bars and ruler
+labels remain absent from the automation children. Automated UIA checks verify
+these contracts; they do not replace a full manual screen-reader acceptance pass.
 
 ### Local CaptureKit packages
 
@@ -282,6 +309,27 @@ packages or change the release version in CaptureKit.
 - #519 decoder integration and broader layer 6 acceptance remain pending.
   Packaged NativeAOT, manual microphone/system mixes, broader accessibility/
   scaling, and codec coverage are not claimed complete by these checks.
+- Live integration checkpoint committed as `f394b291` before beginning layer 6a.
+- Layer 6a: localized capture status, Pause/Resume action names, loading/missing
+  visualization notices, and accessible state/formatted time are implemented.
+  Four new model tests cover state transitions, notification stability, missing
+  data versus verified silence, localization, restart cleanup, and normal history
+  eviction without a warning. All 593 presentation tests pass.
+- Windows UIA tests initially detected 15–16 ItemStatus notifications during
+  half a second of recorded time. Keeping ItemStatus limited to media state and
+  exposing formatted time through a read-only Value pattern eliminates these
+  repeated notifications. Tests now verify quiet recording and playback ticks,
+  pause-state notifications, explicit seek notifications, and queryable time.
+- Eight desktop cases pass, including normal/missing live visualization, capture
+  and playback alignment, failure/retry, pause/cancel/restart, and playing/paused
+  keyboard/drag navigation. Capture status and warnings fit at 500×374, 720×540,
+  and 1100×760 requested window sizes without changing paused time. The unavailable
+  live visualization fixture still finalizes into playable, seekable audio.
+- The layer 6a Release/x64 solution build and updated desktop test build finish
+  with zero warnings and zero errors. Manual screen-reader behavior, touch,
+  themes/text/display scaling, packaged NativeAOT, real mixed-source acceptance,
+  and #519/#521 codec integration remain subsequent gates. No NuGet publication
+  or remote branch changes were made.
 
 ## Playback alignment correction in the existing editor
 

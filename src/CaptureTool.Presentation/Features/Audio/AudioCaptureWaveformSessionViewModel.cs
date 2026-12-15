@@ -16,6 +16,7 @@ public sealed class AudioCaptureWaveformSessionViewModel : ViewModelBase
     private Guid _sourceId = Guid.NewGuid();
     private AudioWaveformMediaState _phase = AudioWaveformMediaState.Ready;
     private bool _visualizationFailed;
+    private bool _hasMissingFrames;
     private bool _dirty;
     private bool _disposed;
     private long _nextPublication;
@@ -30,6 +31,7 @@ public sealed class AudioCaptureWaveformSessionViewModel : ViewModelBase
     }
 
     public AudioWaveformState State { get; private set => Set(ref field, value); }
+    public bool HasMissingWaveformData { get; private set => Set(ref field, value); }
     public Guid SourceId { get { lock (_sync) return _sourceId; } }
 
     public void Start(Guid sourceId)
@@ -52,6 +54,7 @@ public sealed class AudioCaptureWaveformSessionViewModel : ViewModelBase
             try
             {
                 _buffer ??= new(block.SampleRate);
+                _hasMissingFrames |= block.Peak is null || block.FirstFrame > _buffer.FramePosition;
                 _buffer.Append(_visualizationFailed
                     ? new(block.FirstFrame, block.FrameCount, block.SampleRate, null) : block);
             }
@@ -156,6 +159,7 @@ public sealed class AudioCaptureWaveformSessionViewModel : ViewModelBase
             : duration == TimeSpan.Zero && _phase == AudioWaveformMediaState.Recording ? AudioWaveformAvailability.Loading
             : AudioWaveformAvailability.Unavailable;
         _dirty = false;
+        HasMissingWaveformData = _visualizationFailed || _hasMissingFrames;
         State = new(_sourceId, AudioWaveformMode.Capture, duration, duration, _phase, availability, envelope);
     }
 
@@ -165,6 +169,7 @@ public sealed class AudioCaptureWaveformSessionViewModel : ViewModelBase
         _phase = phase;
         _buffer = null;
         _visualizationFailed = false;
+        _hasMissingFrames = false;
         _dirty = true;
         _pendingPublication = 0;
     }

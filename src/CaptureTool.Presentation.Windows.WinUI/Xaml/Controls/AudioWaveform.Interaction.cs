@@ -1,4 +1,5 @@
 using CaptureTool.Presentation.Features.Audio;
+using CaptureTool.Presentation.Windows.WinUI.Utils;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -6,6 +7,8 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.Windows.ApplicationModel.Resources;
+using System.Globalization;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
@@ -24,6 +27,7 @@ public sealed partial class AudioWaveform
     private AudioWaveformInteraction? _interaction;
     private uint? _pointerId;
     private bool _announceSeek;
+    private ResourceLoader? _accessibilityResources;
 
     public event EventHandler<AudioWaveformNavigationIntent>? NavigationRequested;
 
@@ -64,6 +68,8 @@ public sealed partial class AudioWaveform
         }
         IsTabStop = current?.CanSeek == true;
         RefreshPreview();
+        if (previous is not null && current is not null && previous.MediaState != current.MediaState)
+            (FrameworkElementAutomationPeer.FromElement(this) as WaveformPeer)?.NotifyState(previous, current);
     }
 
     private void PointerDown(object sender, PointerRoutedEventArgs args)
@@ -181,10 +187,45 @@ public sealed partial class AudioWaveform
 
     protected override AutomationPeer OnCreateAutomationPeer() => new WaveformPeer(this);
 
-    private sealed partial class WaveformPeer(AudioWaveform owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider
+    private string AccessibleStatus(AudioWaveformState? state)
+    {
+        if (state is null) return Resource("AudioWaveform_StatusUnavailable", "Audio unavailable");
+        var (key, fallback) = (state.Mode, state.MediaState) switch
+        {
+            (AudioWaveformMode.Capture, AudioWaveformMediaState.Recording) => ("AudioCapture_StatusRecording", "Recording"),
+            (AudioWaveformMode.Capture, AudioWaveformMediaState.Paused) => ("AudioCapture_StatusPaused", "Recording paused"),
+            (AudioWaveformMode.Capture, AudioWaveformMediaState.Finalizing) => ("AudioCapture_StatusFinalizing", "Finalizing recording…"),
+            (AudioWaveformMode.Capture, AudioWaveformMediaState.Failed) => ("AudioCapture_StatusFailed", "Recording failed"),
+            (AudioWaveformMode.Capture, _) => ("AudioCapture_StatusReady", "Ready to record"),
+            (_, AudioWaveformMediaState.Playing) => ("AudioWaveform_StatusPlaying", "Playing"),
+            (_, AudioWaveformMediaState.Paused) => ("AudioWaveform_StatusPaused", "Paused"),
+            (_, AudioWaveformMediaState.Ready) => ("AudioWaveform_StatusReady", "Ready"),
+            (_, AudioWaveformMediaState.Loading) => ("AudioWaveform_StatusLoading", "Loading audio…"),
+            (_, AudioWaveformMediaState.Failed) => ("AudioWaveform_StatusFailed", "Playback failed"),
+            _ => ("AudioWaveform_StatusUnavailable", "Audio unavailable")
+        };
+        return Resource(key, fallback);
+    }
+
+    private string AccessibleTime(TimeSpan? position = null)
+    {
+        var state = State;
+        string time = AudioWaveformLayout.FormatTime(position ?? state?.Position ?? TimeSpan.Zero);
+        return state?.Mode == AudioWaveformMode.Capture
+            ? string.Format(CultureInfo.CurrentCulture, Resource("AudioWaveform_RecordedTime", "Recorded {0}"), time)
+            : string.Format(CultureInfo.CurrentCulture, Resource("AudioWaveform_PositionOfDuration", "{0} of {1}"), time,
+                state?.Duration is { } duration ? AudioWaveformLayout.FormatTime(duration)
+                    : Resource("AudioWaveform_UnknownDuration", "unknown duration"));
+    }
+
+    private string Resource(string key, string fallback) => WinUIResourceLoader.GetString(ref _accessibilityResources, key, fallback);
+
+    private sealed partial class WaveformPeer(AudioWaveform owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider, IValueProvider
     {
         protected override string GetClassNameCore() => nameof(AudioWaveform);
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+        protected override AutomationControlType GetAutomationControlTypeCore()
+            => owner.State?.Mode == AudioWaveformMode.Capture ? AutomationControlType.Text : AutomationControlType.Slider;
+        protected override string GetItemStatusCore() => owner.AccessibleStatus(owner.State);
         protected override Rect GetBoundingRectangleCore()
         {
             Rect bounds = base.GetBoundingRectangleCore();
@@ -195,15 +236,22 @@ public sealed partial class AudioWaveform
             return new Rect(bounds.X + gutter, bounds.Y, Math.Max(0, bounds.Width - 2 * gutter), bounds.Height);
         }
         protected override object GetPatternCore(PatternInterface patternInterface)
-            => patternInterface == PatternInterface.RangeValue ? this : base.GetPatternCore(patternInterface);
+            => patternInterface is PatternInterface.RangeValue or PatternInterface.Value ? this : base.GetPatternCore(patternInterface);
         protected override IList<AutomationPeer> GetChildrenCore() => [];
-        protected override bool IsEnabledCore() => owner.IsEnabled && owner.State?.CanSeek == true;
-        public bool IsReadOnly => !IsEnabled();
+        protected override bool IsEnabledCore()
+            => owner.IsEnabled && (owner.State?.Mode == AudioWaveformMode.Capture || owner.State?.CanSeek == true);
+        public bool IsReadOnly => !owner.IsEnabled || owner.State?.CanSeek != true;
         public double Minimum => 0;
         public double Maximum => owner.State?.Duration?.TotalSeconds ?? 0;
         public double SmallChange => 1;
         public double LargeChange => 10;
         public double Value => owner.State?.Position.TotalSeconds ?? 0;
+        // ItemStatus is cached/diffed by WinUI and must not include a running clock.
+        // This read-only formatted companion to RangeValue remains queryable without
+        // automatic tick announcements. Seeking uses the numeric range provider.
+        string IValueProvider.Value => owner.AccessibleTime();
+        bool IValueProvider.IsReadOnly => true;
+        void IValueProvider.SetValue(string value) => throw new InvalidOperationException("Use the numeric time range to seek.");
         public void SetValue(double value)
         {
             if (!double.IsFinite(value) || value < Minimum || value > Maximum) throw new ArgumentOutOfRangeException(nameof(value));
@@ -212,6 +260,12 @@ public sealed partial class AudioWaveform
         }
         // Playback ticks remain queryable but do not produce repeated announcements.
         public void NotifySeek(TimeSpan previous, TimeSpan current)
-            => RaisePropertyChangedEvent(RangeValuePatternIdentifiers.ValueProperty, previous.TotalSeconds, current.TotalSeconds);
+        {
+            RaisePropertyChangedEvent(RangeValuePatternIdentifiers.ValueProperty, previous.TotalSeconds, current.TotalSeconds);
+            RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, owner.AccessibleTime(previous), owner.AccessibleTime(current));
+        }
+        public void NotifyState(AudioWaveformState previous, AudioWaveformState current)
+            => RaisePropertyChangedEvent(AutomationElementIdentifiers.ItemStatusProperty,
+                owner.AccessibleStatus(previous), owner.AccessibleStatus(current));
     }
 }

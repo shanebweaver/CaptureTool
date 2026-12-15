@@ -54,6 +54,15 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
     public bool IsFinalizing { get; private set => Set(ref field, value); }
     public bool CanControlRecording => IsRecording && !IsFinalizing;
     public AudioCaptureWaveformSessionViewModel Waveform { get; }
+    public string CaptureStatusText { get; private set => Set(ref field, value); } = string.Empty;
+    public string WaveformNoticeText
+    {
+        get;
+        private set { if (Set(ref field, value)) RaisePropertyChanged(nameof(HasWaveformNotice)); }
+    } = string.Empty;
+    public bool HasWaveformNotice => WaveformNoticeText.Length > 0;
+    public string PauseResumeLabel { get; private set => Set(ref field, value); } = string.Empty;
+    public string PauseResumeHelpText { get; private set => Set(ref field, value); } = string.Empty;
 
     public bool IsMuted
     {
@@ -136,6 +145,7 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
         _localizationService = localizationService;
         Waveform = new(taskEnvironment);
         Waveform.PropertyChanged += OnWaveformChanged;
+        RefreshWaveformPresentation();
         SelectedAudioInputSourceIndex = -1;
         AudioInputSources = [];
 
@@ -262,7 +272,41 @@ public sealed partial class AudioCapturePageViewModel : ViewModelBase
     private void OnWaveformChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(AudioCaptureWaveformSessionViewModel.State))
+        {
             RaisePropertyChanged(nameof(CaptureTime));
+            RefreshWaveformPresentation();
+        }
+    }
+
+    private void RefreshWaveformPresentation()
+    {
+        var state = Waveform.State;
+        var (key, fallback) = state.MediaState switch
+        {
+            AudioWaveformMediaState.Recording => ("AudioCapture_StatusRecording", "Recording"),
+            AudioWaveformMediaState.Paused => ("AudioCapture_StatusPaused", "Recording paused"),
+            AudioWaveformMediaState.Finalizing => ("AudioCapture_StatusFinalizing", "Finalizing recording…"),
+            AudioWaveformMediaState.Failed => ("AudioCapture_StatusFailed", "Recording failed"),
+            _ => ("AudioCapture_StatusReady", "Ready to record")
+        };
+        CaptureStatusText = Localize(key, fallback);
+        bool active = state.MediaState is AudioWaveformMediaState.Recording or AudioWaveformMediaState.Paused or AudioWaveformMediaState.Finalizing;
+        WaveformNoticeText = !active ? string.Empty
+            : Waveform.HasMissingWaveformData
+                ? state.Availability == AudioWaveformAvailability.Partial
+                    ? Localize("AudioCapture_WaveformPartial", "Some waveform data is unavailable. Recorded audio is unaffected.")
+                    : Localize("AudioCapture_WaveformUnavailable", "The waveform is unavailable. Recorded audio is unaffected.")
+                : state.Availability == AudioWaveformAvailability.Loading
+                    ? Localize("AudioWaveform_Loading", "Preparing waveform…") : string.Empty;
+        bool paused = state.MediaState == AudioWaveformMediaState.Paused;
+        PauseResumeLabel = paused ? Localize("AudioCapture_ResumeAction", "Resume") : Localize("AudioCapture_PauseAction", "Pause");
+        PauseResumeHelpText = paused ? Localize("AudioCapture_ResumeActionHelp", "Resume recording") : Localize("AudioCapture_PauseActionHelp", "Pause recording");
+    }
+
+    private string Localize(string key, string fallback)
+    {
+        string? text = _localizationService.GetString(key);
+        return string.IsNullOrWhiteSpace(text) ? fallback : text;
     }
     private void OnAudioInputSourcesChanged(object? sender, AudioInputSourcesChangedEventArgs e)
     {

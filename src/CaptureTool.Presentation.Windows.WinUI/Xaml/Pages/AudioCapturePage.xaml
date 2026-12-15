@@ -52,11 +52,12 @@
 
             <!--  Pause  -->
             <AppBarButton
-                x:Uid="AudioCapture_PauseButton"
                 AutomationProperties.AutomationId="AudioCapture_PauseButton"
+                AutomationProperties.Name="{x:Bind ViewModel.PauseResumeHelpText, Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind ViewModel.PauseResumeHelpText, Mode=OneWay}"
                 Command="{x:Bind ViewModel.PauseCommand}"
                 IsEnabled="{x:Bind ViewModel.CanControlRecording, Mode=OneWay}"
-                Label="Pause">
+                Label="{x:Bind ViewModel.PauseResumeLabel, Mode=OneWay}">
                 <AppBarButton.Icon>
                     <SymbolIcon Symbol="{x:Bind GetPauseResumeSymbol(ViewModel.IsPaused), Mode=OneWay}" />
                 </AppBarButton.Icon>
@@ -132,21 +133,43 @@
             Message="{x:Bind ViewModel.CaptureErrorMessage, Mode=OneWay}"
             Severity="Error" />
 
-        <Grid Grid.Row="2" MinHeight="220">
+        <Grid Grid.Row="2">
             <Border
-                Padding="20,32"
+                Padding="20,16"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
                 Background="{ThemeResource CardBackgroundFillColorDefault}"
                 BorderBrush="{ThemeResource CardStrokeColorDefault}"
                 BorderThickness="0,1">
-                <controls:AudioWaveform
-                    x:Name="LiveWaveform"
-                    x:Uid="AudioCapture_Waveform"
-                    AutomationProperties.AutomationId="AudioWaveform_Time"
-                    MinHeight="220"
-                    MaxHeight="300"
-                    State="{x:Bind ViewModel.Waveform.State, Mode=OneWay}" />
+                <Grid RowSpacing="8" MaxHeight="340">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock
+                        AutomationProperties.AutomationId="AudioCapture_Status"
+                        Text="{x:Bind ViewModel.CaptureStatusText, Mode=OneWay}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <controls:AudioWaveform
+                        Grid.Row="1"
+                        x:Name="LiveWaveform"
+                        x:Uid="AudioCapture_Waveform"
+                        AutomationProperties.AutomationId="AudioWaveform_Time"
+                        MinHeight="100"
+                        MaxHeight="300"
+                        State="{x:Bind ViewModel.Waveform.State, Mode=OneWay}" />
+                    <TextBlock
+                        Grid.Row="2"
+                        AutomationProperties.AutomationId="AudioCapture_WaveformNotice"
+                        Text="{x:Bind ViewModel.WaveformNoticeText, Mode=OneWay}"
+                        Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.HasWaveformNotice), Mode=OneWay}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
             </Border>
         </Grid>
     </Grid>
