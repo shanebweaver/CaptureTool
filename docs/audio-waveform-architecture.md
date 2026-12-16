@@ -70,16 +70,46 @@ abandons the old gesture without resuming the old media. Unknown duration and
 unavailable media prohibit navigation. Keyboard and accessibility requests use
 the same clamping rules as pointer input.
 
+The WinUI adapter assigns each pointer gesture to its first contact and consumes
+additional contacts so their default handling cannot steal focus or end the
+gesture. During a drag it tracks horizontal movement in physical screen space.
+Stationary touch updates and release after reflow retain the preview time; only
+new horizontal movement maps through the resized viewport. Pointer cancellation
+and focus loss restore the original position and transport state.
+
 The WinUI control uses the existing Win2D dependency to draw bars, a dotted
 baseline, elapsed/future styling, and the playback/recording heads. XAML text above
 the drawing surface supplies the ruler and status messages, with measurements
 at the current text scale passed into the layout model. This avoids allocating a
 XAML element for every audio span. Playback caches bar/ruler layout until data or
-geometry changes; position updates redraw the head and elapsed styling. Capture
-can refresh at up to 20 Hz, independently of audio aggregation. A single automation
-peer exposes time; bars never become automation children. Theme resources and
-text scaling are resolved by the control. No motion animation is required. The
-control neither opens files nor owns a player, capture session, or decoder.
+geometry changes; position updates redraw the head and elapsed styling.
+
+Capture publishes accepted audio at up to 20 Hz, independently of display motion.
+Its bars use fixed recording-time intervals, so completed peaks translate without
+being regrouped into screen columns. The renderer caches five-second Win2D tiles
+and redraws only tiles receiving new audio. History tiles outside the visible
+window are disposed. Ruler labels are reused with one tile of overscan on each
+side, and text measurement occurs when that range or the geometry changes.
+
+The Windows compositor applies the same translation to history and ruler text,
+beneath a stationary head. A presentation-only clock starts with a 100 ms buffer
+and is capped by confirmed recorded frames. Each publication retargets a short
+linear segment from the compositor's actual current value to accepted audio.
+This preserves continuity while preventing a long-running animation clock from
+drifting away from the recording. Tile and label anchors also use compositor
+translations, avoiding independent XAML layout rounding at fractional scaling.
+If samples stop arriving, scrolling freezes at the last recorded frame. A moderate
+backlog catches up at a nominal rate of up to 1.25×. A gap of more than one second
+resynchronizes the view to recent confirmed audio. Pause and finalization settle
+at the exact recorded position. The control resets the local coordinate origin
+about once a minute to retain precision in long recordings. Unloading the control
+or changing the source clears the previous animation.
+
+A single automation peer exposes authoritative recorded/media time; animated
+presentation time never emits seek intents or accessible tick notifications.
+Bars never become automation children. Theme resources and text scaling are
+resolved by the control. The control neither opens files nor owns a player,
+capture session, or decoder.
 
 ## Delivery and gates
 
@@ -118,8 +148,13 @@ control neither opens files nor owns a player, capture session, or decoder.
      readable accessible time/state without announcements on every display tick.
      Check the recording page at the current minimum window size, and retain
      existing playback/capture interaction regression coverage.
-   - Subsequent gates cover touch, themes and scaling, packaged NativeAOT, and
-     real source mixes; MP3 integration depends on #519.
+   - **6b, touch and interruption**: exercise actual Windows touch frames for
+     silent drag, stationary resize/release, additional contacts, cancellation,
+     focus loss, silence taps, and boundary clamping from playing/paused states.
+     Keep capture touch interaction observational and verify the same stationary
+     resize/release behavior with a mouse.
+   - Subsequent gates cover themes and scaling, manual screen-reader behavior,
+     packaged NativeAOT, and real source mixes; MP3 integration depends on #519.
 
 Every layer must pass its targeted tests before starting the next. Re-run the
 presentation suite for regressions; build the solution after public contracts or
@@ -330,6 +365,47 @@ packages or change the release version in CaptureKit.
   themes/text/display scaling, packaged NativeAOT, real mixed-source acceptance,
   and #519/#521 codec integration remain subsequent gates. No NuGet publication
   or remote branch changes were made.
+- Status/accessibility checkpoint committed as `98ae2db6` before layer 6b.
+- Layer 6b: actual Windows touch injection reproduced a second-contact release
+  stealing focus and canceling the first drag. The control now consumes extra
+  contacts. Stationary touch updates and pointer release after resize retain the
+  selected time instead of mapping it again through the changed geometry.
+- Playing and paused touch cases pass for silence taps, silent preview, held
+  resize/release, additional fingers, OS cancellation, focus loss, and endpoint
+  clamping. Mouse cases also commit the preserved preview after a stationary
+  resize/release. Capture touch taps and drags remain read-only at three widths.
+  The touch driver maintains stationary contacts on a timer and applies physical
+  pixel DPI awareness on that thread; these checks ran at 125% display scaling.
+- All 593 presentation tests pass. Six playback desktop cases pass, including
+  alignment, failure/retry, mouse/keyboard navigation, and touch. Four live cases
+  pass after correcting fixture setup to invoke Home's recording button through
+  UIA; a background-window click had initially prevented navigation. The live
+  set retains quiet accessible ticks, missing-visualization handling, pause,
+  cancel/restart, finalization, and stop-failure coverage.
+- The full Release/x64 solution build and final desktop-test build finish with
+  zero warnings and zero errors. Broader theme/text/display-scale acceptance,
+  manual screen-reader behavior, packaged NativeAOT, real mixed-source recording,
+  and #519/#521 integration remain pending. Packages remain local.
+- Smooth capture follow-up: fixed recording-time bins, cached five-second tiles,
+  reused ruler labels, and compositor translation replace the stepped capture
+  redraw. Seven new model cases cover stable peaks at three widths, interpolation,
+  jitter, starvation, bounded catch-up, pause/resume, source changes, long-recording
+  precision, and suspension recovery. All 600 presentation tests pass.
+- Three desktop motion cases sample presented screen pixels under regular and
+  uneven (10–65 ms) callback delivery and during a recording crossing one minute.
+  They check movement between publications, no backward jumps or prolonged holds,
+  synchronized ruler text, and exact paused alignment. The final runs measured
+  137–143 distinct peak positions over approximately 1.2 seconds at 125% display
+  scaling; ruler/peak movement differed by at most 1.12 physical pixels. These are
+  screen measurements, not a claim that every device sustains a particular FPS.
+- The longer motion check exposed drift when relying on a continuous animation
+  clock. Short segments retargeted from the compositor's actual current value
+  keep motion synchronized to newly accepted audio. Subpixel tile/label anchors
+  also remain in the compositor, avoiding separate XAML layout rounding.
+- Final scrolling regression: all 600 presentation tests and 13 desktop cases
+  pass (three motion cases plus the ten existing playback, capture, accessibility,
+  mouse/keyboard, and touch cases). The full Release/x64 solution build finishes
+  with zero warnings and zero errors.
 
 ## Playback alignment correction in the existing editor
 

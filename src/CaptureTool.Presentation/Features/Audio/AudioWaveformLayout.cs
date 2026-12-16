@@ -52,7 +52,9 @@ public sealed class AudioWaveformLayout
         int count = (int)Math.Clamp(Math.Floor(viewport.Width / (style.BarWidth + style.Spacing)), 1, MaximumBarCount);
         double stride = viewport.Width / count;
         double span = viewport.EndSeconds - viewport.StartSeconds;
-        for (int i = 0; i < count; i++)
+        if (viewport.Mode == AudioWaveformMode.Capture)
+            bars.AddRange(CreateCaptureBars(viewport.StartSeconds, viewport.EndSeconds, viewport.Duration, envelope, style));
+        else for (int i = 0; i < count; i++)
         {
             double startSeconds = Math.Max(0, viewport.StartSeconds + span * i / count);
             double endSeconds = Math.Min(viewport.Duration.TotalSeconds, viewport.StartSeconds + span * (i + 1) / count);
@@ -118,6 +120,37 @@ public sealed class AudioWaveformLayout
 
         labels.Sort((a, b) => a.Time.CompareTo(b.Time));
         return new(style, bars, labels);
+    }
+
+    /// <summary>
+    /// Capture bins are anchored to recording time, independent of the viewport.
+    /// X is relative to startSeconds. Completed bins translate without regrouping
+    /// their samples as the recording advances. The latest bin may still grow.
+    /// </summary>
+    public static IReadOnlyList<AudioWaveformDisplayBar> CreateCaptureBars(double startSeconds, double endSeconds,
+        TimeSpan duration, AudioWaveformEnvelope? envelope, AudioWaveformVisualStyle style)
+    {
+        List<AudioWaveformDisplayBar> bars = [];
+        double end = Math.Min(endSeconds, duration.TotalSeconds);
+        if (end <= Math.Max(0, startSeconds)) return bars;
+        double pitch = style.BarWidth + style.Spacing;
+        pitch *= Math.Max(1, Math.Ceiling((end - Math.Max(0, startSeconds)) * AudioWaveformViewport.CapturePixelsPerSecond
+            / (pitch * (MaximumBarCount - 1))));
+        double interval = pitch / AudioWaveformViewport.CapturePixelsPerSecond;
+        double first = Math.Floor(Math.Max(0, startSeconds) / interval);
+        for (int i = 0; i < MaximumBarCount; i++)
+        {
+            TimeSpan start = AudioWaveformViewport.FromSeconds((first + i) * interval);
+            TimeSpan stop = AudioWaveformViewport.FromSeconds(Math.Min(end, (first + i + 1) * interval));
+            if (stop <= start) break;
+            AudioWaveformRange range = envelope?.Query(start, stop) ?? new(0, TimeSpan.Zero, stop - start);
+            range = range with { Duration = stop - start };
+            double left = (start.TotalSeconds - startSeconds) * AudioWaveformViewport.CapturePixelsPerSecond;
+            double right = (stop.TotalSeconds - startSeconds) * AudioWaveformViewport.CapturePixelsPerSecond;
+            double width = Math.Min(style.BarWidth, right - left);
+            bars.Add(new((left + right - width) / 2, width, start, stop, range));
+        }
+        return bars;
     }
 
     private static double GetRulerStep(double minimum)

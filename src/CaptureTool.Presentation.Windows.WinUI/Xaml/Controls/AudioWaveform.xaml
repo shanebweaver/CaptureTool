@@ -12,7 +12,9 @@
         <Border x:Name="Palette" Background="{ThemeResource AccentTextFillColorPrimaryBrush}"
                 BorderBrush="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
         <Border x:Name="RecordingPalette" Background="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed" />
-        <Canvas x:Name="Ruler" IsHitTestVisible="False" />
+        <Grid x:Name="RulerViewport" IsHitTestVisible="False">
+            <Canvas x:Name="Ruler" />
+        </Grid>
         <Canvas IsHitTestVisible="False">
             <Border x:Name="PreviewBadge" Padding="6,2" CornerRadius="4" Visibility="Collapsed"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"

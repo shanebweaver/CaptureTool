@@ -54,6 +54,12 @@ public sealed partial class AudioWaveform : UserControl
         var previous = args.OldValue as AudioWaveformState;
         var current = args.NewValue as AudioWaveformState;
         control.UpdateInteraction(previous, current);
+        if (current?.Mode == AudioWaveformMode.Capture)
+        {
+            control.UpdateCaptureVisuals();
+            return;
+        }
+        if (previous?.Mode == AudioWaveformMode.Capture) control.ClearCaptureVisuals();
         // A playback tick only redraws the head/elapsed styling. Waveform queries
         // and text measurements run only when data or geometry changes.
         if (previous?.SourceId != current?.SourceId || previous?.Mode != current?.Mode ||
@@ -85,6 +91,7 @@ public sealed partial class AudioWaveform : UserControl
     private void OnUnloaded(object sender, RoutedEventArgs args)
     {
         AbandonInteraction();
+        ClearCaptureVisuals();
         if (_observedRoot is not null) _observedRoot.Changed -= RootChanged;
         _observedRoot = null;
         _uiSettings.TextScaleFactorChanged -= TextScaleChanged;
@@ -127,6 +134,11 @@ public sealed partial class AudioWaveform : UserControl
         _drawingGutter = (float)(Math.Ceiling(DrawingGutter * scale) / scale);
         _canvas.Margin = new Thickness(-_drawingGutter, 0, -_drawingGutter, 0);
         var state = State;
+        if (state?.Mode == AudioWaveformMode.Capture)
+        {
+            UpdateCaptureVisuals(rebuild: true);
+            return;
+        }
         _viewport = state?.Mode == AudioWaveformMode.Capture
             ? AudioWaveformViewport.Capture(ActualWidth, state.Position)
             : AudioWaveformViewport.Playback(ActualWidth, state?.Duration ?? TimeSpan.Zero);
@@ -158,7 +170,7 @@ public sealed partial class AudioWaveform : UserControl
 
     private void Draw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        if (_layout is null || _viewport is not { HasTimeline: true } viewport || State is not { } state) return;
+        if (_viewport is not { HasTimeline: true } viewport || State is not { } state) return;
         var drawing = args.DrawingSession;
         drawing.Transform = Matrix3x2.CreateTranslation(_drawingGutter, 0);
         float top = (float)_rulerHeight;
@@ -169,6 +181,15 @@ public sealed partial class AudioWaveform : UserControl
         Color accent = ColorOf(Palette.Background);
         Color baseline = ColorOf(Palette.BorderBrush);
         bool contrast = IsHighContrast;
+        if (state.Mode == AudioWaveformMode.Capture)
+        {
+            // The head is a stationary overlay. Cached history and ruler visuals
+            // scroll together on the compositor, independently of XAML updates.
+            drawing.DrawLine((float)viewport.HeadX, top, (float)viewport.HeadX, bottom,
+                contrast ? primary : ColorOf(RecordingPalette.Background), 2);
+            return;
+        }
+        if (_layout is null) return;
         double head = state.Mode == AudioWaveformMode.Capture ? viewport.HeadX : viewport.GetX(_interaction?.DisplayPosition ?? state.Position);
         double baselineStart = Math.Clamp(viewport.GetX(TimeSpan.Zero), 0, ActualWidth);
         double baselineEnd = state.Mode == AudioWaveformMode.Capture ? viewport.HeadX : ActualWidth;
