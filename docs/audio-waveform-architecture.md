@@ -192,7 +192,7 @@ The originally pinned CaptureKit.Abstractions 2.0.0 package identifies source co
 - The WAV writer omits padding after a final odd-length data chunk. The extracted
   reader accepts that producer convention and still validates payload bounds.
 
-CaptureKit commit `426e53b` supplies the missing contract through the additive
+CaptureKit 2.1.0 supplies the missing contract through the additive
 `IRecordedAudioCaptureSession.SampleRecorded` event. It identifies PCM versus
 float (including extensible valid-bit precision), numbers only accepted frames,
 excludes pause time, and drains callbacks on stop/unregistration. Failed writes
@@ -245,19 +245,17 @@ these contracts; they do not replace a full manual screen-reader acceptance pass
 
 ### Local CaptureKit packages
 
-This branch references **2.1.0-waveform.1**, a local preview, not a published NuGet
-release. Build the native assets from CaptureKit commit `426e53b`, then pack both
-managed projects with `-p:CaptureKitVersion=2.1.0-waveform.1 -o artifacts/packages`.
-Restore CaptureTool using the preview directory as an additional source:
+CaptureTool references **2.1.0** of both `CaptureKit.Abstractions` and
+`CaptureKit.Windows`. Once NuGet indexes both packages, a normal restore is enough.
+To test before publication, run `.\build.ps1 -Configuration Release -Platforms x64,ARM64`
+in the CaptureKit 2.1.0 checkout. From the CaptureTool root, add the package output
+directory for that restore only.
 
 ```powershell
 dotnet restore CaptureTool.slnx "-p:RestoreAdditionalProjectSources=<CaptureKit checkout>/artifacts/packages"
 ```
 
-The repository's normal NuGet source remains configured. A clean checkout/CI needs
-these local packages until matching versions of both CaptureKit packages are
-published and the central version is updated. Local integration does not publish
-packages or change the release version in CaptureKit.
+The additional source leaves the repository's NuGet configuration unchanged.
 
 ## Validation record
 
@@ -317,8 +315,8 @@ packages or change the release version in CaptureKit.
   endpoints with physical-pixel-aligned drawing margins. All 570 presentation
   tests pass; desktop checks cover endpoint pixels, waveform alignment, and
   keyboard/drag navigation from playing and paused states.
-- Layers 4b and 5b: CaptureTool consumes the local CaptureKit
-  `2.1.0-waveform.1` packages and binds the live page to the shared control.
+- Layers 4b and 5b: CaptureTool consumes the local CaptureKit packages and binds
+  the live page to the shared control.
   Adapter tests distinguish declared integer/float encodings, preserve short
   peaks and frame offsets, and reject malformed descriptors before reading
   native memory. Session tests cover coalesced publication, stale callbacks,
@@ -339,8 +337,8 @@ packages or change the release version in CaptureKit.
 - Final live integration regression: 589 presentation tests, 476 application
   tests, 63 Windows capture tests (including the real native integration), and
   all five targeted desktop cases pass. The Release/x64 solution build finishes
-  with zero warnings and zero errors. CaptureKit commit `426e53b` is local and
-  clean; no package has been published.
+  with zero warnings and zero errors. These checks used local packages built
+  from CaptureKit commit `426e53b`.
 - #519 decoder integration and broader layer 6 acceptance remain pending.
   Packaged NativeAOT, manual microphone/system mixes, broader accessibility/
   scaling, and codec coverage are not claimed complete by these checks.

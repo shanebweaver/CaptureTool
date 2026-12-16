@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <CaptureKitPackageVersion>2.1.0-waveform.1</CaptureKitPackageVersion>
+    <CaptureKitPackageVersion>2.1.0</CaptureKitPackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="CaptureKit.Abstractions" Version="$(CaptureKitPackageVersion)" />
