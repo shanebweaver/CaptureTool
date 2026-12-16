@@ -124,8 +124,8 @@
     <PropertyGroup>
       <_CaptureToolCaptureKitRuntimeIdentifier Condition="'$(RuntimeIdentifier)' == 'win-x64' or ('$(RuntimeIdentifier)' == '' and '$(Platform)' == 'x64')">win-x64</_CaptureToolCaptureKitRuntimeIdentifier>
       <_CaptureToolCaptureKitRuntimeIdentifier Condition="'$(RuntimeIdentifier)' == 'win-arm64' or ('$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64')">win-arm64</_CaptureToolCaptureKitRuntimeIdentifier>
-      <_CaptureToolCaptureKitWindowsRoot>$(NuGetPackageRoot)capturekit.windows\$(CaptureKitPackageVersion)\</_CaptureToolCaptureKitWindowsRoot>
-      <_CaptureToolCaptureKitAbstractionsRoot>$(NuGetPackageRoot)capturekit.abstractions\$(CaptureKitPackageVersion)\</_CaptureToolCaptureKitAbstractionsRoot>
+      <_CaptureToolCaptureKitWindowsRoot>$([MSBuild]::NormalizeDirectory('$(NuGetPackageRoot)', 'capturekit.windows', '$(CaptureKitPackageVersion)'))</_CaptureToolCaptureKitWindowsRoot>
+      <_CaptureToolCaptureKitAbstractionsRoot>$([MSBuild]::NormalizeDirectory('$(NuGetPackageRoot)', 'capturekit.abstractions', '$(CaptureKitPackageVersion)'))</_CaptureToolCaptureKitAbstractionsRoot>
     </PropertyGroup>
 
     <Error Condition="('$(RuntimeIdentifier)' == 'win-x64' and '$(Platform)' == 'ARM64') or ('$(RuntimeIdentifier)' == 'win-arm64' and '$(Platform)' == 'x64')"
