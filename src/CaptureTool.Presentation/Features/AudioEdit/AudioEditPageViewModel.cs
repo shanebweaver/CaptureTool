@@ -12,7 +12,6 @@ using CaptureTool.Presentation.Features.Audio;
 using CaptureTool.Presentation.Features.Media;
 using CaptureTool.Presentation.ViewModels;
 using CommunityToolkit.Mvvm.Input;
-using System.Collections.ObjectModel;
 
 namespace CaptureTool.Presentation.Features.AudioEdit;
 
@@ -29,13 +28,14 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
             if (Matches(_loadedFile.FilePath)) _loadedFile.FilePath = rename.NewPath;
             if (Matches(_loadedFile.PersistentFilePath)) _loadedFile.PersistentFilePath = rename.NewPath;
         }
-        if (Matches(AudioPath)) AudioPath = rename.NewPath;
+        if (Matches(AudioPath))
+        {
+            AudioPath = rename.NewPath;
+            WaveformPreparation = Waveform.OpenAsync(rename.NewPath);
+            BeginMediaLoading();
+        }
         if (Matches(DetailsSourcePath)) DetailsSourcePath = rename.NewPath;
     }
-
-
-    private const double WaveformMinBarHeight = 0;
-    private const double WaveformMaxBarHeight = 132;
 
     public IAsyncRelayCommand SaveCommand { get; }
     public IAsyncRelayCommand CopyCommand { get; }
@@ -92,24 +92,19 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     private readonly ICopyAudioFileUseCase _copyAction;
     private readonly IOpenExternalEditorUseCase _openExternalEditorAction;
     private readonly IOpenAudioFolderUseCase _openAudioFolderAction;
-    private readonly IAudioWaveformHistory _waveformHistory;
+    public AudioWaveformSessionViewModel Waveform { get; }
+    public Task WaveformPreparation { get; private set; } = Task.CompletedTask;
     private readonly ILocalizationService? _localizationService;
     private readonly ITelemetryService? _telemetryService;
     private readonly IScratchArtifactStore? _scratchArtifactStore;
     private readonly IFileSystem? _fileSystem;
-
-    public ObservableCollection<AudioWaveformBarViewModel> WaveformBars
-    {
-        get;
-        private set => Set(ref field, value);
-    }
 
     public AudioEditPageViewModel(
         ISaveAudioFileUseCase saveAction,
         ICopyAudioFileUseCase copyAction,
         IOpenExternalEditorUseCase openExternalEditorAction,
         IOpenAudioFolderUseCase openAudioFolderAction,
-        IAudioWaveformHistory waveformHistory,
+        AudioWaveformSessionViewModel waveform,
         ITelemetryService? telemetryService = null,
         ILocalizationService? localizationService = null,
         IScratchArtifactStore? scratchArtifactStore = null,
@@ -119,7 +114,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         _copyAction = copyAction;
         _openExternalEditorAction = openExternalEditorAction;
         _openAudioFolderAction = openAudioFolderAction;
-        _waveformHistory = waveformHistory;
+        Waveform = waveform;
         _telemetryService = telemetryService;
         _localizationService = localizationService;
         _scratchArtifactStore = scratchArtifactStore;
@@ -134,12 +129,11 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         IsAudioReady = false;
         MediaLoadState = MediaLoadState.Loading;
         MediaFailureMessage = string.Empty;
-        WaveformBars = [];
-        ResetWaveform();
     }
 
     public override void Dispose()
     {
+        Waveform.Dispose();
         if (!string.IsNullOrWhiteSpace(AudioPath))
         {
             _scratchArtifactStore?.DeleteArtifact(AudioPath);
@@ -158,16 +152,18 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
         AudioPath = audio.FilePath;
         DetailsSourcePath = audio.PersistentFilePath ?? audio.FilePath;
+        WaveformPreparation = Waveform.OpenAsync(audio.FilePath);
         IsAudioReady = true;
         BeginMediaLoading();
-        ResetWaveform();
 
         base.Load(audio);
         TrackEditorOpened();
     }
 
-    public void ReportMediaOpened()
+    public void ReportMediaOpened(TimeSpan? duration = null, TimeSpan? position = null, bool isPlaying = false)
     {
+        Waveform.ReportMedia(Waveform.State.SourceId, duration, position ?? TimeSpan.Zero,
+            isPlaying ? AudioWaveformMediaState.Playing : AudioWaveformMediaState.Ready);
         MediaFailureCategory = null;
         MediaFailureMessage = string.Empty;
         MediaLoadState = MediaLoadState.Ready;
@@ -175,6 +171,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
     public void ReportMediaFailed(MediaFailureCategory category)
     {
+        Waveform.ReportMedia(Waveform.State.SourceId, Waveform.State.Duration, Waveform.State.Position, AudioWaveformMediaState.Failed);
         MediaFailureCategory = category;
         MediaFailureMessage = GetMediaFailureMessage(category);
         MediaLoadState = MediaLoadState.Failed;
@@ -192,6 +189,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
     private void BeginMediaLoading()
     {
+        Waveform.ReportMedia(Waveform.State.SourceId, null, TimeSpan.Zero, AudioWaveformMediaState.Loading);
         MediaFailureCategory = null;
         MediaFailureMessage = string.Empty;
         MediaLoadState = MediaLoadState.Loading;
@@ -210,32 +208,10 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         return string.IsNullOrWhiteSpace(localized) ? resourceKey : localized;
     }
 
-    public IReadOnlyList<double>? GetCapturedWaveformLevels(string audioPath)
-        => _waveformHistory.TryGet(audioPath);
-
-    public void SetWaveformLevels(IReadOnlyList<double> levels)
+    public void ReloadMedia()
     {
-        ObservableCollection<AudioWaveformBarViewModel> bars = [];
-
-        foreach (double level in levels)
-        {
-            double clampedLevel = Math.Clamp(level, 0, 1);
-            double height = GetWaveformBarHeight(clampedLevel);
-            bars.Add(new AudioWaveformBarViewModel(height, level: clampedLevel));
-        }
-
-        WaveformBars = bars;
-    }
-
-    private static double GetWaveformBarHeight(double level)
-    {
-        double clampedLevel = Math.Clamp(level, 0, 1);
-        return WaveformMinBarHeight + (clampedLevel * (WaveformMaxBarHeight - WaveformMinBarHeight));
-    }
-
-    private void ResetWaveform()
-    {
-        WaveformBars = [];
+        BeginMediaLoading();
+        if (Waveform.CanRetry) WaveformPreparation = Waveform.RetryAsync();
     }
 
     private async Task SaveAsync()

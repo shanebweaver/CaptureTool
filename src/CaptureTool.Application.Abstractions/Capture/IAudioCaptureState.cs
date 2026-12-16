@@ -10,7 +10,9 @@ public interface IAudioCaptureState
     event EventHandler<bool>? DesktopAudioStateChanged;
     event EventHandler<string?>? AudioInputSourceChanged;
     event EventHandler<AudioFile>? NewAudioCaptured;
-    event EventHandler<AudioCaptureLevel>? AudioLevelCaptured;
+    event EventHandler<AudioCaptureFrameBlock>? AudioFramesCaptured;
+
+    Guid? SessionId { get; }
 
     bool IsRecording { get; }
     bool IsPaused { get; }

@@ -29,7 +29,6 @@ public static class PresentationServiceCollectionExtensions
 {
     public static IServiceCollection AddViewModels(this IServiceCollection services)
     {
-        services.AddSingleton<IAudioWaveformHistory, AudioWaveformHistory>();
         services.AddSingleton<IAppNotificationService, AppNotificationService>();
         services.AddSingleton<IOutputFailureNotifier, OutputFailureNotifier>();
         services.AddSingleton<CaptureMemoryViewModel>();
@@ -60,6 +59,7 @@ public static class PresentationServiceCollectionExtensions
         services.AddTransient<VideoEditPageViewModel>();
         services.AddTransient<AudioCapturePageViewModel>();
         services.AddTransient<AudioEditPageViewModel>();
+        services.AddTransient<AudioWaveformSessionViewModel>();
         services.AddTransient<AppMenuViewModel>();
         services.AddTransient<DiagnosticsViewModel>();
         services.AddTransient<SelectionOverlayHostViewModel>();

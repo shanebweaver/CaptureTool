@@ -4,10 +4,7 @@ using CaptureTool.Presentation.Features.AudioEdit;
 using CaptureTool.Presentation.Features.Media;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
-using System.Buffers.Binary;
 using System.ComponentModel;
 using Windows.Media.Core;
 using Windows.Media.Playback;
@@ -17,22 +14,19 @@ namespace CaptureTool.Presentation.Windows.WinUI.Xaml.Pages;
 
 public sealed partial class AudioEditPage : AudioEditPageBase
 {
-    private const double WaveformBarDefaultSpacing = 4;
-    private const double WaveformBarMinWidth = 2;
-    private const double WaveformBarMinSpacing = 1;
-    private const double WaveformDefaultSurfaceHeight = 140;
-    private const double WaveformDefaultMaxBarHeight = 132;
-    private const double WaveformPlayheadScrollMargin = 24;
     private static readonly TimeSpan WaveformUpdateInterval = TimeSpan.FromMilliseconds(50);
 
     private readonly ILogService _logService;
     private MediaPlayer? _mediaPlayer;
     private string? _currentAudioPath;
     private TimeSpan _audioDuration;
-    private WaveformTimeline? _waveformTimeline;
+    private Guid _mediaSourceId;
+    private long _mediaRequestVersion;
+    private MediaSource? _mediaSource;
     private DispatcherQueueTimer? _waveformTimer;
     private TimeSpan? _resumePosition;
     private bool _isMediaPlaybackSuspended;
+    private bool _mediaAtEnd;
 
     public AudioEditPage()
     {
@@ -42,9 +36,11 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         DetailsHost.Navigate = passage =>
         {
             if (!ViewModel.IsMediaReady || _mediaPlayer == null || passage.SelectedLocation?.Time is not { } time || time > _audioDuration) return false;
+            Waveform.AbandonInteraction();
+            _mediaAtEnd = false;
             _mediaPlayer.Pause();
             _mediaPlayer.PlaybackSession.Position = time;
-            UpdateWaveformPlayhead(time, scrollIntoView: true);
+            ReportPosition(_mediaPlayer.PlaybackSession.Position);
             return true;
         };
         _logService = App.Current.ServiceProvider.GetService<ILogService>();
@@ -62,6 +58,7 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
         mediaPlayer.PlaybackSession.PositionChanged += PlaybackSession_PositionChanged;
         mediaPlayer.PlaybackSession.PlaybackStateChanged += PlaybackSession_PlaybackStateChanged;
+        mediaPlayer.PlaybackSession.SeekCompleted += PlaybackSession_SeekCompleted;
         return mediaPlayer;
     }
 
@@ -93,12 +90,14 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         }
 
         _isMediaPlaybackSuspended = false;
+        ViewModel.ReloadMedia();
         TryInitializeAudio();
     }
 
     private void AudioPlayer_Unloaded(object sender, RoutedEventArgs e)
     {
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        ViewModel.Waveform.PropertyChanged -= Waveform_PropertyChanged;
         AudioPlayer.SetMediaPlayer(null);
         StopAndClearMediaPlayer();
         DisposeWaveformTimer();
@@ -108,6 +107,9 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     private void PauseMediaPlayer()
     {
+        Waveform.AbandonInteraction();
+        _mediaRequestVersion++;
+        ViewModel.Waveform.CancelPreparation();
         StopWaveformTimer();
         _currentAudioPath = null;
         _mediaPlayer?.Pause();
@@ -123,6 +125,8 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         }
 
         _mediaPlayer.Source = null;
+        _mediaSource?.Dispose();
+        _mediaSource = null;
     }
 
     private void DisposeMediaPlayer()
@@ -137,14 +141,18 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         _mediaPlayer.MediaFailed -= MediaPlayer_MediaFailed;
         _mediaPlayer.PlaybackSession.PositionChanged -= PlaybackSession_PositionChanged;
         _mediaPlayer.PlaybackSession.PlaybackStateChanged -= PlaybackSession_PlaybackStateChanged;
+        _mediaPlayer.PlaybackSession.SeekCompleted -= PlaybackSession_SeekCompleted;
         _mediaPlayer.Source = null;
         _mediaPlayer.Dispose();
+        _mediaSource?.Dispose();
+        _mediaSource = null;
     }
 
     private void AudioPlayer_Loaded(object sender, RoutedEventArgs e)
     {
         TryInitializeAudio();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ViewModel.Waveform.PropertyChanged += Waveform_PropertyChanged;
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -157,12 +165,25 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         }
     }
 
+    private void Waveform_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // A new source can arrive while media is already Loading, including at
+        // the same path. In that case the page's other properties do not change.
+        if (e.PropertyName == nameof(AudioWaveformSessionViewModel.State) &&
+            _mediaSourceId != ViewModel.Waveform.State.SourceId)
+        {
+            TryInitializeAudio();
+        }
+    }
+
     private bool TryInitializeAudio()
     {
-        if (!string.IsNullOrEmpty(ViewModel.AudioPath) &&
+        if (!_isMediaPlaybackSuspended && !string.IsNullOrEmpty(ViewModel.AudioPath) &&
             ViewModel.IsAudioReady &&
             ViewModel.MediaLoadState == MediaLoadState.Loading)
         {
+            if (_mediaSourceId == ViewModel.Waveform.State.SourceId &&
+                string.Equals(_currentAudioPath, ViewModel.AudioPath, StringComparison.OrdinalIgnoreCase)) return true;
             _ = InitializeAudioAsync(ViewModel.AudioPath);
             return true;
         }
@@ -172,62 +193,46 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     private async Task InitializeAudioAsync(string filePath)
     {
+        long request = ++_mediaRequestVersion;
+        Guid sourceId = ViewModel.Waveform.State.SourceId;
+        _currentAudioPath = filePath;
+        _mediaSourceId = sourceId;
         try
         {
-            _currentAudioPath = filePath;
+            // Each open gets its own player, so already-queued events from a previous
+            // source (including the same path) cannot confirm the new timeline.
+            AudioPlayer.SetMediaPlayer(null);
+            DisposeMediaPlayer();
+            _mediaPlayer = CreateMediaPlayer();
+            AudioPlayer.SetMediaPlayer(_mediaPlayer);
             _audioDuration = TimeSpan.Zero;
-            _waveformTimeline = null;
+            _mediaAtEnd = false;
             StopWaveformTimer();
-            ViewModel.SetWaveformLevels([]);
-            UpdateWaveformSizing();
-            WaveformScrollViewer.ChangeView(0, null, null, true);
-            UpdateWaveformPlayhead(TimeSpan.Zero);
+            ReportPosition(TimeSpan.Zero);
 
             StorageFile file = await StorageFile.GetFileFromPathAsync(filePath);
-            var mediaSource = MediaSource.CreateFromStorageFile(file);
-            _mediaPlayer?.Source = mediaSource;
-            _ = LoadWaveformAsync(filePath);
+            if (request != _mediaRequestVersion || sourceId != ViewModel.Waveform.State.SourceId || _mediaPlayer is null) return;
+            _mediaSource = MediaSource.CreateFromStorageFile(file);
+            _mediaPlayer.Source = _mediaSource;
         }
         catch (Exception exception)
         {
+            if (request != _mediaRequestVersion || sourceId != ViewModel.Waveform.State.SourceId) return;
+            _currentAudioPath = null;
             _logService.LogException(exception, "Failed to initialize audio playback.");
             ViewModel.ReportMediaFailed(MediaFailureCategory.FileUnavailable);
         }
-    }
-
-    private async Task LoadWaveformAsync(string filePath)
-    {
-        IReadOnlyList<double>? capturedLevels = ViewModel.GetCapturedWaveformLevels(filePath);
-        WaveformTimeline timeline = capturedLevels is { Count: > 0 }
-            ? WaveformTimeline.FromCapturedLevels(capturedLevels, WaveformUpdateInterval, _audioDuration)
-            : await Task.Run(() => AudioWaveformFileReader.ReadPeakTimeline(filePath, WaveformUpdateInterval));
-
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (string.Equals(_currentAudioPath, filePath, StringComparison.OrdinalIgnoreCase))
-            {
-                _waveformTimeline = timeline;
-                ViewModel.SetWaveformLevels(timeline.Levels);
-                UpdateWaveformSizing();
-
-                if (_audioDuration <= TimeSpan.Zero)
-                {
-                    _audioDuration = timeline.Duration;
-                }
-
-                UpdateWaveformPlayhead(_mediaPlayer?.PlaybackSession.Position ?? TimeSpan.Zero);
-            }
-        });
     }
 
     private void MediaPlayer_MediaOpened(MediaPlayer sender, object args)
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            ViewModel.ReportMediaOpened();
+            if (!IsCurrentPlayer(sender)) return;
             _audioDuration = sender.PlaybackSession.NaturalDuration;
+            ViewModel.ReportMediaOpened(_audioDuration, sender.PlaybackSession.Position,
+                sender.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
             DetailsHost.EndSeconds = _audioDuration.TotalSeconds;
-            bool shouldScrollToResumePosition = _resumePosition is not null;
             if (_resumePosition is { } resumePosition)
             {
                 sender.PlaybackSession.Position = _audioDuration > TimeSpan.Zero && resumePosition < _audioDuration
@@ -236,8 +241,7 @@ public sealed partial class AudioEditPage : AudioEditPageBase
                 _resumePosition = null;
             }
 
-            AlignCapturedWaveformTimelineToDuration(_audioDuration);
-            UpdateWaveformPlayhead(sender.PlaybackSession.Position, scrollIntoView: shouldScrollToResumePosition);
+            ReportPosition(sender.PlaybackSession.Position);
             UpdateWaveformTimer(sender.PlaybackSession);
         });
     }
@@ -246,6 +250,8 @@ public sealed partial class AudioEditPage : AudioEditPageBase
     {
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (!IsCurrentPlayer(sender)) return;
+            _currentAudioPath = null;
             StopWaveformTimer();
             _logService.LogWarning($"Audio playback failed ({args.Error}): {args.ErrorMessage}");
             MediaFailureCategory category = args.Error == MediaPlayerError.SourceNotSupported
@@ -259,206 +265,87 @@ public sealed partial class AudioEditPage : AudioEditPageBase
     {
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (!IsCurrentPlayer(sender)) return;
+            _mediaAtEnd = true;
             StopWaveformTimer();
-            UpdateWaveformPlayhead(GetAudioDuration(), scrollIntoView: true);
+            ReportPosition(_audioDuration);
         });
     }
 
     private void PlaybackSession_PositionChanged(MediaPlaybackSession sender, object args)
     {
         DispatcherQueue.TryEnqueue(() =>
-            UpdateWaveformPlayhead(sender.Position, scrollIntoView: sender.PlaybackState == MediaPlaybackState.Playing));
+        {
+            if (!IsCurrentSession(sender)) return;
+            ReportPosition(sender.Position);
+        });
     }
 
     private void PlaybackSession_PlaybackStateChanged(MediaPlaybackSession sender, object args)
     {
-        DispatcherQueue.TryEnqueue(() => UpdateWaveformTimer(sender));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!IsCurrentSession(sender)) return;
+            if (sender.PlaybackState == MediaPlaybackState.Playing) _mediaAtEnd = false;
+            ReportPosition(sender.Position);
+            UpdateWaveformTimer(sender);
+        });
+    }
+
+    private bool IsCurrentPlayer(MediaPlayer player)
+        => !_isMediaPlaybackSuspended && _currentAudioPath is not null && ReferenceEquals(_mediaPlayer, player) &&
+            _mediaSourceId == ViewModel.Waveform.State.SourceId;
+
+    private bool IsCurrentSession(MediaPlaybackSession session)
+        => _mediaPlayer is { } player && IsCurrentPlayer(player) && ReferenceEquals(player.PlaybackSession, session);
+
+    private void PlaybackSession_SeekCompleted(MediaPlaybackSession sender, object args)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsCurrentSession(sender)) ReportPosition(sender.Position);
+        });
+    }
+
+    private void Waveform_NavigationRequested(object? sender, AudioWaveformNavigationIntent intent)
+    {
+        if (_mediaPlayer is not { } player || !IsCurrentPlayer(player) || intent.SourceId != _mediaSourceId ||
+            !ViewModel.Waveform.State.CanSeek || !player.PlaybackSession.CanSeek) return;
+        if (intent.Kind == AudioWaveformNavigationKind.BeginPreview)
+        {
+            player.Pause();
+        }
+        else
+        {
+            _mediaAtEnd = false;
+            player.PlaybackSession.Position = intent.Position;
+            if (intent.ShouldPlay) player.Play();
+            else player.Pause();
+        }
+        // Read the media clock rather than publishing the requested seek as if
+        // it had completed. PositionChanged/SeekCompleted confirm later results.
+        ReportPosition(player.PlaybackSession.Position);
     }
 
     private void WaveformTimer_Tick(DispatcherQueueTimer sender, object args)
     {
-        if (_mediaPlayer is null)
+        if (_mediaPlayer is null || !IsCurrentPlayer(_mediaPlayer))
         {
             StopWaveformTimer();
             return;
         }
 
-        UpdateWaveformPlayhead(_mediaPlayer.PlaybackSession.Position, scrollIntoView: true);
+        ReportPosition(_mediaPlayer.PlaybackSession.Position);
     }
 
-    private void WaveformSurface_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void ReportPosition(TimeSpan position)
     {
-        UpdateWaveformSizing();
-        TimeSpan position = _mediaPlayer?.PlaybackSession.Position ?? TimeSpan.Zero;
-        UpdateWaveformPlayhead(position);
-        DispatcherQueue.TryEnqueue(() => UpdateWaveformPlayhead(_mediaPlayer?.PlaybackSession.Position ?? position));
-    }
-
-    private void WaveformBarsRepeater_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        UpdateWaveformPlayhead(_mediaPlayer?.PlaybackSession.Position ?? TimeSpan.Zero);
-    }
-
-    private void UpdateWaveformSizing()
-    {
-        int barCount = ViewModel.WaveformBars.Count;
-        if (barCount == 0)
+        if (_mediaPlayer is { } player && IsCurrentPlayer(player) && ViewModel.IsMediaReady)
         {
-            SetWaveformTrackSize(GetWaveformSizing(barCount).TrackWidth);
-            return;
+            if (_mediaAtEnd && player.PlaybackSession.PlaybackState != MediaPlaybackState.Playing) position = _audioDuration;
+            ViewModel.Waveform.ReportMedia(_mediaSourceId, _audioDuration > TimeSpan.Zero ? _audioDuration : null, position,
+                player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing ? AudioWaveformMediaState.Playing : AudioWaveformMediaState.Paused);
         }
-
-        WaveformSizing sizing = GetWaveformSizing(barCount);
-        double maxBarHeight = GetWaveformMaxBarHeight();
-
-        SetWaveformTrackSize(sizing.TrackWidth);
-
-        if (WaveformBarsRepeater.Layout is StackLayout layout)
-        {
-            layout.Spacing = sizing.Spacing;
-        }
-
-        foreach (var bar in ViewModel.WaveformBars)
-        {
-            bar.Width = sizing.BarWidth;
-            bar.Height = bar.Level * maxBarHeight;
-        }
-    }
-
-    private void SetWaveformTrackSize(double trackWidth)
-    {
-        double surfaceWidth = Math.Max(0, WaveformSurface.ActualWidth);
-        double surfaceHeight = WaveformSurface.ActualHeight > 0
-            ? WaveformSurface.ActualHeight
-            : WaveformDefaultSurfaceHeight;
-
-        WaveformScrollContent.Width = Math.Max(surfaceWidth, trackWidth);
-        WaveformScrollContent.Height = surfaceHeight;
-        WaveformTrack.Width = trackWidth;
-        WaveformTrack.Height = surfaceHeight;
-        WaveformBarsRepeater.Width = trackWidth;
-        WaveformBarsRepeater.Height = surfaceHeight;
-    }
-
-    private double GetWaveformMaxBarHeight()
-    {
-        double surfaceHeight = WaveformSurface.ActualHeight;
-        if (surfaceHeight <= 0)
-        {
-            return WaveformDefaultMaxBarHeight;
-        }
-
-        return surfaceHeight * (WaveformDefaultMaxBarHeight / WaveformDefaultSurfaceHeight);
-    }
-
-    private void WaveformSurface_PointerPressed(object sender, PointerRoutedEventArgs e)
-    {
-        TimeSpan duration = GetAudioDuration();
-        if (_mediaPlayer is null || duration <= TimeSpan.Zero || WaveformSurface.ActualWidth <= 0)
-        {
-            return;
-        }
-
-        double trackWidth = GetWaveformTrackWidth();
-        if (trackWidth <= 0)
-        {
-            return;
-        }
-
-        double pointerX = e.GetCurrentPoint(WaveformTrack).Position.X;
-        double progress = Math.Clamp(pointerX / trackWidth, 0, 1);
-        TimeSpan position = TimeSpan.FromTicks((long)(duration.Ticks * progress));
-        _mediaPlayer.PlaybackSession.Position = position;
-        UpdateWaveformPlayhead(position, scrollIntoView: true);
-    }
-
-    private void UpdateWaveformPlayhead(TimeSpan position, bool scrollIntoView = false)
-    {
-        TimeSpan duration = GetAudioDuration();
-        double progress = duration > TimeSpan.Zero
-            ? Math.Clamp(position.TotalMilliseconds / duration.TotalMilliseconds, 0, 1)
-            : 0;
-
-        double trackWidth = Math.Max(0, GetWaveformTrackWidth() - WaveformPlayhead.ActualWidth);
-        double playheadX = trackWidth * progress;
-        WaveformPlayheadTransform.X = playheadX;
-
-        if (scrollIntoView)
-        {
-            ScrollWaveformPlayheadIntoView(playheadX);
-        }
-    }
-
-    private double GetWaveformTrackWidth()
-    {
-        double width = WaveformTrack.Width;
-        if (!double.IsNaN(width) && width > 0)
-        {
-            return width;
-        }
-
-        return GetWaveformSizing(ViewModel.WaveformBars.Count).TrackWidth;
-    }
-
-    private void ScrollWaveformPlayheadIntoView(double playheadX)
-    {
-        double viewportWidth = WaveformScrollViewer.ViewportWidth;
-        if (viewportWidth <= 0 || WaveformScrollViewer.ScrollableWidth <= 0)
-        {
-            return;
-        }
-
-        double trackLeft = Math.Max(0, (WaveformScrollContent.Width - GetWaveformTrackWidth()) / 2);
-        double contentPlayheadX = trackLeft + playheadX;
-        double viewportLeft = WaveformScrollViewer.HorizontalOffset;
-        double viewportRight = viewportLeft + viewportWidth;
-
-        if (contentPlayheadX < viewportLeft + WaveformPlayheadScrollMargin)
-        {
-            double targetOffset = Math.Max(0, contentPlayheadX - WaveformPlayheadScrollMargin);
-            WaveformScrollViewer.ChangeView(targetOffset, null, null, true);
-        }
-        else if (contentPlayheadX > viewportRight - WaveformPlayheadScrollMargin)
-        {
-            double targetOffset = Math.Min(
-                WaveformScrollViewer.ScrollableWidth,
-                contentPlayheadX - viewportWidth + WaveformPlayheadScrollMargin);
-            WaveformScrollViewer.ChangeView(targetOffset, null, null, true);
-        }
-    }
-
-    private WaveformSizing GetWaveformSizing(int barCount)
-    {
-        if (barCount <= 0)
-        {
-            double width = Math.Max(0, WaveformSurface.ActualWidth);
-            return new WaveformSizing(AudioWaveformBarViewModel.DefaultWidth, WaveformBarDefaultSpacing, width);
-        }
-
-        double naturalWidth = GetWaveformWidth(
-            barCount,
-            AudioWaveformBarViewModel.DefaultWidth,
-            WaveformBarDefaultSpacing);
-        double availableWidth = Math.Max(0, WaveformSurface.ActualWidth);
-        double scale = naturalWidth > 0 && availableWidth > 0
-            ? Math.Min(1, availableWidth / naturalWidth)
-            : 1;
-
-        double barWidth = Math.Max(WaveformBarMinWidth, AudioWaveformBarViewModel.DefaultWidth * scale);
-        double spacing = Math.Max(WaveformBarMinSpacing, WaveformBarDefaultSpacing * scale);
-        double trackWidth = GetWaveformWidth(barCount, barWidth, spacing);
-
-        return new WaveformSizing(barWidth, spacing, trackWidth);
-    }
-
-    private static double GetWaveformWidth(int barCount, double barWidth, double spacing)
-    {
-        if (barCount <= 0)
-        {
-            return 0;
-        }
-
-        return (barCount * barWidth) + ((barCount - 1) * spacing);
     }
 
     private void UpdateWaveformTimer(MediaPlaybackSession playbackSession)
@@ -509,266 +396,4 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         _waveformTimer = null;
     }
 
-    private void AlignCapturedWaveformTimelineToDuration(TimeSpan duration)
-    {
-        if (_waveformTimeline is not { ShouldStretchToDuration: true } timeline || duration <= TimeSpan.Zero)
-        {
-            return;
-        }
-
-        _waveformTimeline = timeline.WithDuration(duration);
-    }
-
-    private TimeSpan GetAudioDuration()
-    {
-        TimeSpan naturalDuration = _mediaPlayer?.PlaybackSession.NaturalDuration ?? TimeSpan.Zero;
-        if (naturalDuration > TimeSpan.Zero)
-        {
-            return naturalDuration;
-        }
-
-        TimeSpan waveformDuration = _waveformTimeline?.Duration ?? TimeSpan.Zero;
-        return _audioDuration > TimeSpan.Zero ? _audioDuration : waveformDuration;
-    }
-
-    private readonly record struct WaveformSizing(double BarWidth, double Spacing, double TrackWidth);
-
-    private readonly record struct WaveformTimeline(
-        IReadOnlyList<double> Levels,
-        TimeSpan Interval,
-        TimeSpan Duration,
-        bool ShouldStretchToDuration)
-    {
-        public static WaveformTimeline FromCapturedLevels(IReadOnlyList<double> levels, TimeSpan interval, TimeSpan duration)
-        {
-            TimeSpan fallbackDuration = TimeSpan.FromTicks(interval.Ticks * levels.Count);
-            TimeSpan alignedDuration = duration > TimeSpan.Zero ? duration : fallbackDuration;
-            return new WaveformTimeline(levels, interval, alignedDuration, true);
-        }
-
-        public WaveformTimeline WithDuration(TimeSpan duration)
-            => this with { Duration = duration };
-    }
-
-    private static class AudioWaveformFileReader
-    {
-        public static WaveformTimeline ReadPeakTimeline(string filePath, TimeSpan interval)
-        {
-            try
-            {
-                using FileStream stream = File.OpenRead(filePath);
-                using BinaryReader reader = new(stream);
-
-                if (ReadFourCc(reader) != "RIFF")
-                {
-                    return CreateEmptyTimeline(interval);
-                }
-
-                _ = reader.ReadUInt32();
-                if (ReadFourCc(reader) != "WAVE")
-                {
-                    return CreateEmptyTimeline(interval);
-                }
-
-                WaveFormat? format = null;
-                long dataOffset = 0;
-                long dataLength = 0;
-
-                while (stream.Position + 8 <= stream.Length)
-                {
-                    string chunkId = ReadFourCc(reader);
-                    uint chunkSize = reader.ReadUInt32();
-                    long chunkDataOffset = stream.Position;
-
-                    if (chunkId == "fmt ")
-                    {
-                        format = ReadWaveFormat(reader, chunkSize);
-                    }
-                    else if (chunkId == "data")
-                    {
-                        dataOffset = chunkDataOffset;
-                        dataLength = chunkSize;
-                    }
-
-                    stream.Position = chunkDataOffset + chunkSize + (chunkSize % 2);
-                }
-
-                if (format is null || dataOffset == 0 || dataLength == 0)
-                {
-                    return CreateEmptyTimeline(interval);
-                }
-
-                return ReadPeakTimeline(stream, format.Value, dataOffset, dataLength, interval);
-            }
-            catch
-            {
-                return CreateEmptyTimeline(interval);
-            }
-        }
-
-        private static WaveformTimeline ReadPeakTimeline(
-            FileStream stream,
-            WaveFormat format,
-            long dataOffset,
-            long dataLength,
-            TimeSpan interval)
-        {
-            if (!format.IsSupported || format.BlockAlign <= 0 || format.SampleRate <= 0 || interval <= TimeSpan.Zero)
-            {
-                return CreateEmptyTimeline(interval);
-            }
-
-            long totalFrames = dataLength / format.BlockAlign;
-            if (totalFrames <= 0)
-            {
-                return CreateEmptyTimeline(interval);
-            }
-
-            long framesPerBucket = Math.Max(1, (long)Math.Round(format.SampleRate * interval.TotalSeconds));
-            int bucketCount = (int)Math.Min(int.MaxValue, ((totalFrames + framesPerBucket - 1) / framesPerBucket));
-            double[] peaks = new double[bucketCount];
-            stream.Position = dataOffset;
-
-            int bufferSize = Math.Max(format.BlockAlign, (64 * 1024 / format.BlockAlign) * format.BlockAlign);
-            byte[] buffer = new byte[bufferSize];
-            long framesRead = 0;
-            long remainingBytes = dataLength;
-
-            while (remainingBytes > 0)
-            {
-                int bytesToRead = (int)Math.Min(buffer.Length, remainingBytes);
-                int bytesRead = stream.Read(buffer, 0, bytesToRead);
-                if (bytesRead <= 0)
-                {
-                    break;
-                }
-
-                int frameCount = bytesRead / format.BlockAlign;
-                for (int frameIndex = 0; frameIndex < frameCount; frameIndex++)
-                {
-                    int barIndex = (int)Math.Min(bucketCount - 1, framesRead / framesPerBucket);
-                    int frameOffset = frameIndex * format.BlockAlign;
-                    double peak = GetFramePeak(buffer.AsSpan(frameOffset, format.BlockAlign), format);
-                    peaks[barIndex] = Math.Max(peaks[barIndex], peak);
-                    framesRead++;
-                }
-
-                remainingBytes -= bytesRead;
-            }
-
-            TimeSpan duration = TimeSpan.FromSeconds(totalFrames / (double)format.SampleRate);
-            return new WaveformTimeline(peaks, interval, duration, false);
-        }
-
-        private static WaveFormat ReadWaveFormat(BinaryReader reader, uint chunkSize)
-        {
-            ushort audioFormat = reader.ReadUInt16();
-            ushort channels = reader.ReadUInt16();
-            uint sampleRate = reader.ReadUInt32();
-            _ = reader.ReadUInt32();
-            ushort blockAlign = reader.ReadUInt16();
-            ushort bitsPerSample = reader.ReadUInt16();
-
-            if (audioFormat == 0xFFFE && chunkSize >= 40)
-            {
-                ushort extensionSize = reader.ReadUInt16();
-                _ = reader.ReadUInt16();
-                _ = reader.ReadUInt32();
-                byte[] subFormat = reader.ReadBytes(16);
-                if (extensionSize >= 22 && subFormat.Length == 16)
-                {
-                    audioFormat = BinaryPrimitives.ReadUInt16LittleEndian(subFormat);
-                }
-            }
-
-            return new WaveFormat(audioFormat, channels, sampleRate, blockAlign, bitsPerSample);
-        }
-
-        private static double GetFramePeak(ReadOnlySpan<byte> frame, WaveFormat format)
-        {
-            int bytesPerSample = format.BitsPerSample / 8;
-            double peak = 0;
-
-            for (int channel = 0; channel < format.Channels; channel++)
-            {
-                int offset = channel * bytesPerSample;
-                if (offset + bytesPerSample > frame.Length)
-                {
-                    break;
-                }
-
-                peak = Math.Max(peak, Math.Abs(ReadSample(frame[offset..], format)));
-            }
-
-            return Math.Clamp(peak, 0, 1);
-        }
-
-        private static double ReadSample(ReadOnlySpan<byte> sample, WaveFormat format)
-        {
-            return format.AudioFormat switch
-            {
-                1 => ReadPcmSample(sample, format.BitsPerSample),
-                3 when format.BitsPerSample == 32 => ReadFloatSample(sample),
-                _ => 0
-            };
-        }
-
-        private static double ReadPcmSample(ReadOnlySpan<byte> sample, ushort bitsPerSample)
-        {
-            return bitsPerSample switch
-            {
-                8 => (sample[0] - 128) / 128d,
-                16 => BinaryPrimitives.ReadInt16LittleEndian(sample) / 32768d,
-                24 => ReadSigned24BitSample(sample) / 8388608d,
-                32 => BinaryPrimitives.ReadInt32LittleEndian(sample) / 2147483648d,
-                _ => 0
-            };
-        }
-
-        private static int ReadSigned24BitSample(ReadOnlySpan<byte> sample)
-        {
-            int value = sample[0] | (sample[1] << 8) | (sample[2] << 16);
-            if ((value & 0x800000) != 0)
-            {
-                value |= unchecked((int)0xFF000000);
-            }
-
-            return value;
-        }
-
-        private static double ReadFloatSample(ReadOnlySpan<byte> sample)
-        {
-            float value = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(sample));
-            return float.IsFinite(value) ? value : 0;
-        }
-
-        private static string ReadFourCc(BinaryReader reader)
-        {
-            Span<byte> bytes = stackalloc byte[4];
-            if (reader.Read(bytes) != bytes.Length)
-            {
-                return string.Empty;
-            }
-
-            return System.Text.Encoding.ASCII.GetString(bytes);
-        }
-
-        private static WaveformTimeline CreateEmptyTimeline(TimeSpan interval)
-            => new([], interval, TimeSpan.Zero, false);
-
-        private readonly record struct WaveFormat(
-            ushort AudioFormat,
-            ushort Channels,
-            uint SampleRate,
-            ushort BlockAlign,
-            ushort BitsPerSample)
-        {
-            public bool IsSupported =>
-                Channels > 0 &&
-                SampleRate > 0 &&
-                BlockAlign > 0 &&
-                BitsPerSample is 8 or 16 or 24 or 32 &&
-                (AudioFormat == 1 || AudioFormat == 3 && BitsPerSample == 32);
-        }
-    }
 }

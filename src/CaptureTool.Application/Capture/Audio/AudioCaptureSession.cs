@@ -16,18 +16,19 @@ internal sealed class AudioCaptureSession
         Settings = settings;
     }
 
-    public bool IsRecording => CaptureState is AudioCaptureState.Recording or AudioCaptureState.Paused;
+    public bool IsRecording => CaptureState is AudioCaptureState.Recording or AudioCaptureState.Paused or AudioCaptureState.Finalizing;
     public bool IsPaused => CaptureState == AudioCaptureState.Paused;
 
     public AudioCaptureRecordingOptions CreateRecordingOptions()
         => new(
             TempAudioPath,
             Settings.IsDesktopAudioEnabled,
-            Settings.ActiveAudioInputSourceId);
+            Settings.ActiveAudioInputSourceId,
+            SessionId: Id);
 
     public AudioCaptureState PauseOrResume()
     {
-        if (!IsRecording)
+        if (CaptureState is not (AudioCaptureState.Recording or AudioCaptureState.Paused))
         {
             throw new InvalidOperationException("Audio capture is not in progress.");
         }
@@ -42,5 +43,12 @@ internal sealed class AudioCaptureSession
     public void SetSettings(AudioCaptureSettings settings)
     {
         Settings = settings;
+    }
+
+    public void BeginFinalization()
+    {
+        if (CaptureState is not (AudioCaptureState.Recording or AudioCaptureState.Paused))
+            throw new InvalidOperationException("Audio capture is not ready to finalize.");
+        CaptureState = AudioCaptureState.Finalizing;
     }
 }

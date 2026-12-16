@@ -121,7 +121,8 @@ public sealed class MediaFailureStateTests
             Mock.Of<ICopyAudioFileUseCase>(),
             Mock.Of<IOpenExternalEditorUseCase>(),
             Mock.Of<IOpenAudioFolderUseCase>(),
-            Mock.Of<IAudioWaveformHistory>(),
+            new AudioWaveformSessionViewModel(Mock.Of<CaptureTool.Application.Abstractions.Audio.IAudioWaveformSource>(),
+                Mock.Of<CaptureTool.Application.Abstractions.TaskEnvironment.ITaskEnvironment>()),
             localizationService: CreateLocalizationService());
     }
 

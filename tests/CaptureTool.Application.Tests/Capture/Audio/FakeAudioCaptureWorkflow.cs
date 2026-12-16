@@ -12,11 +12,13 @@ internal sealed class FakeAudioCaptureWorkflow : IAudioCaptureWorkflow
     public event EventHandler<bool>? DesktopAudioStateChanged;
     public event EventHandler<string?>? AudioInputSourceChanged;
     public event EventHandler<AudioFile>? NewAudioCaptured;
-    public event EventHandler<AudioCaptureLevel>? AudioLevelCaptured
+    public event EventHandler<AudioCaptureFrameBlock>? AudioFramesCaptured
     {
         add { }
         remove { }
     }
+
+    public Guid? SessionId { get; set; }
 
     public bool IsRecording { get; set; }
     public bool IsPaused { get; set; }

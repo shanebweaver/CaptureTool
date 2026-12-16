@@ -6,6 +6,9 @@ using CaptureTool.Application.Abstractions.Settings.OpenAudioFolder;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
 using CaptureTool.Domain.FileSystem;
+using CaptureTool.Domain.Audio;
+using CaptureTool.Application.Abstractions.Audio;
+using CaptureTool.Application.Abstractions.TaskEnvironment;
 using CaptureTool.Presentation.Features.Audio;
 using CaptureTool.Presentation.Features.AudioEdit;
 using FluentAssertions;
@@ -17,32 +20,48 @@ namespace CaptureTool.Presentation.Tests.Features;
 public sealed class AudioEditPageViewModelWaveformTests
 {
     [TestMethod]
-    public void SetWaveformLevels_ShouldCreateOneBarPerLevel()
+    public async Task Load_PreparesTimedFileDataWithoutBlockingPlayableMedia()
     {
-        AudioEditPageViewModel viewModel = CreateViewModel();
+        var completion = new TaskCompletionSource<AudioWaveformEnvelope>();
+        var source = new Mock<IAudioWaveformSource>();
+        source.Setup(value => value.PrepareAsync("sample.wav", It.IsAny<CancellationToken>())).Returns(completion.Task);
+        var tasks = new Mock<ITaskEnvironment>();
+        tasks.Setup(value => value.TryExecute(It.IsAny<Action>())).Callback<Action>(action => action()).Returns(true);
+        using var viewModel = CreateViewModel(waveform: new(source.Object, tasks.Object));
+        viewModel.Load(new AudioFile("sample.wav"));
+        viewModel.ReportMediaOpened(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(1), isPlaying: true);
 
-        viewModel.SetWaveformLevels([-1, .5, 2]);
+        viewModel.IsMediaReady.Should().BeTrue();
+        viewModel.Waveform.IsPreparing.Should().BeTrue();
+        viewModel.Waveform.State.CanSeek.Should().BeTrue();
+        completion.SetResult(new(TimeSpan.FromSeconds(2),
+            [new(TimeSpan.Zero, TimeSpan.FromSeconds(1), 0), new(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), .3)]));
+        await viewModel.WaveformPreparation;
 
-        viewModel.WaveformBars.Should().HaveCount(3);
-        viewModel.WaveformBars[0].Height.Should().Be(0);
-        viewModel.WaveformBars[1].Height.Should().Be(66);
-        viewModel.WaveformBars[2].Height.Should().Be(132);
-        viewModel.WaveformBars[0].Level.Should().Be(0);
-        viewModel.WaveformBars[1].Level.Should().Be(.5);
-        viewModel.WaveformBars[2].Level.Should().Be(1);
+        viewModel.Waveform.State.Envelope![0].Peak.Should().Be(0);
+        viewModel.Waveform.State.Envelope![1].Start.Should().Be(TimeSpan.FromSeconds(1));
+        viewModel.Waveform.State.Position.Should().Be(TimeSpan.FromSeconds(1));
+        viewModel.Waveform.State.IsPlaying.Should().BeTrue();
     }
 
     [TestMethod]
-    public void SetWaveformLevels_ShouldReplaceExistingBars()
+    public async Task WaveformOnlyFailure_DoesNotFailMediaOrDisableTimeline()
     {
-        AudioEditPageViewModel viewModel = CreateViewModel();
+        var source = new Mock<IAudioWaveformSource>();
+        source.Setup(value => value.PrepareAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("Unreadable waveform"));
+        var tasks = new Mock<ITaskEnvironment>();
+        tasks.Setup(value => value.TryExecute(It.IsAny<Action>())).Callback<Action>(action => action()).Returns(true);
+        using var viewModel = CreateViewModel(waveform: new(source.Object, tasks.Object));
+        viewModel.Load(new AudioFile("sample.wav"));
+        viewModel.ReportMediaOpened(TimeSpan.FromSeconds(2));
+        await viewModel.WaveformPreparation;
 
-        viewModel.SetWaveformLevels([0, .25, .5, .75, 1]);
-        viewModel.SetWaveformLevels([.5]);
-
-        viewModel.WaveformBars.Should().ContainSingle();
-        viewModel.WaveformBars[0].Height.Should().Be(66);
-        viewModel.WaveformBars[0].Level.Should().Be(.5);
+        viewModel.HasMediaFailure.Should().BeFalse();
+        viewModel.IsMediaReady.Should().BeTrue();
+        viewModel.Waveform.CanRetry.Should().BeTrue();
+        viewModel.Waveform.State.CanSeek.Should().BeTrue();
+        viewModel.Waveform.State.Envelope.Should().BeNull();
     }
 
     [TestMethod]
@@ -148,14 +167,15 @@ public sealed class AudioEditPageViewModelWaveformTests
         IOpenExternalEditorUseCase? openExternalEditorAction = null,
         IOpenAudioFolderUseCase? openAudioFolderAction = null,
         IScratchArtifactStore? scratchArtifactStore = null,
-        IFileSystem? fileSystem = null)
+        IFileSystem? fileSystem = null,
+        AudioWaveformSessionViewModel? waveform = null)
     {
         return new AudioEditPageViewModel(
             Mock.Of<ISaveAudioFileUseCase>(),
             Mock.Of<ICopyAudioFileUseCase>(),
             openExternalEditorAction ?? Mock.Of<IOpenExternalEditorUseCase>(),
             openAudioFolderAction ?? Mock.Of<IOpenAudioFolderUseCase>(),
-            Mock.Of<IAudioWaveformHistory>(),
+            waveform ?? new AudioWaveformSessionViewModel(Mock.Of<IAudioWaveformSource>(), Mock.Of<ITaskEnvironment>()),
             scratchArtifactStore: scratchArtifactStore,
             fileSystem: fileSystem);
     }

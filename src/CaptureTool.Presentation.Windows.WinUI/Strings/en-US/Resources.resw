@@ -2403,4 +2403,39 @@ SOFTWARE.
   <data name="Settings_Navigation_Advanced.Content" xml:space="preserve">
     <value>Advanced</value>
   </data>
+  <data name="AudioWaveform_Loading" xml:space="preserve"><value>Preparing waveform…</value></data>
+  <data name="AudioWaveform_Failed" xml:space="preserve"><value>The waveform couldn't be prepared. You can still play and seek through the audio.</value></data>
+  <data name="AudioWaveform_Partial" xml:space="preserve"><value>Some waveform data is unavailable. Audio playback is still available.</value></data>
+  <data name="AudioWaveform_Unavailable" xml:space="preserve"><value>Waveform data is unavailable. Audio playback is still available.</value></data>
+  <data name="AudioWaveform_RetryButton.Content" xml:space="preserve"><value>Try again</value></data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.Name" xml:space="preserve">
+    <value>Playback position</value>
+  </data>
+  <data name="AudioWaveform_TimeControl.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Position and duration in seconds. Left and Right seek one second; hold Shift for ten seconds. Home and End go to the beginning and end. Escape cancels a drag.</value>
+  </data>
+  <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>Position</value></data>
+  <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>Duration</value></data>
+  <data name="AudioCapture_Waveform.AutomationProperties.Name" xml:space="preserve"><value>Recorded audio timeline</value></data>
+  <data name="AudioCapture_Waveform.AutomationProperties.HelpText" xml:space="preserve"><value>Recorded time in seconds. The playhead stays centered. Seeking is unavailable while recording.</value></data>
+  <data name="AudioCapture_StatusReady" xml:space="preserve"><value>Ready to record</value></data>
+  <data name="AudioCapture_StatusRecording" xml:space="preserve"><value>Recording</value></data>
+  <data name="AudioCapture_StatusPaused" xml:space="preserve"><value>Recording paused</value></data>
+  <data name="AudioCapture_StatusFinalizing" xml:space="preserve"><value>Finalizing recording…</value></data>
+  <data name="AudioCapture_StatusFailed" xml:space="preserve"><value>Recording failed</value></data>
+  <data name="AudioCapture_PauseAction" xml:space="preserve"><value>Pause</value></data>
+  <data name="AudioCapture_ResumeAction" xml:space="preserve"><value>Resume</value></data>
+  <data name="AudioCapture_PauseActionHelp" xml:space="preserve"><value>Pause recording</value></data>
+  <data name="AudioCapture_ResumeActionHelp" xml:space="preserve"><value>Resume recording</value></data>
+  <data name="AudioCapture_WaveformPartial" xml:space="preserve"><value>Some waveform data is unavailable. Recorded audio is unaffected.</value></data>
+  <data name="AudioCapture_WaveformUnavailable" xml:space="preserve"><value>The waveform is unavailable. Recorded audio is unaffected.</value></data>
+  <data name="AudioWaveform_StatusPlaying" xml:space="preserve"><value>Playing</value></data>
+  <data name="AudioWaveform_StatusPaused" xml:space="preserve"><value>Paused</value></data>
+  <data name="AudioWaveform_StatusReady" xml:space="preserve"><value>Ready</value></data>
+  <data name="AudioWaveform_StatusLoading" xml:space="preserve"><value>Loading audio…</value></data>
+  <data name="AudioWaveform_StatusFailed" xml:space="preserve"><value>Playback failed</value></data>
+  <data name="AudioWaveform_StatusUnavailable" xml:space="preserve"><value>Audio unavailable</value></data>
+  <data name="AudioWaveform_RecordedTime" xml:space="preserve"><value>Recorded {0}</value></data>
+  <data name="AudioWaveform_PositionOfDuration" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="AudioWaveform_UnknownDuration" xml:space="preserve"><value>unknown duration</value></data>
 </root>

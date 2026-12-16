@@ -76,18 +76,18 @@ public sealed partial class ImageEditTextExtractionUiTests
         Element("CapturePane_DetailsTab").Patterns.SelectionItem.Pattern.Select();
         WaitForElementByName(pane, automation, video ? "Video" : "Audio", InteractionTimeout);
         AssertDetailsLayout(window, automation, video ? "VideoEdit_CommandBar" : "AudioEdit_CommandBar",
-            video ? null : "ProgressSlider");
+            video ? null : "AudioWaveform_PositionText");
         Element("Editor_DetailsToggle").Click();
         WaitForElementRemoved(window, automation, "CaptureDetailsPane", InteractionTimeout);
         Assert.AreEqual(ToggleState.Off, Element("Editor_DetailsToggle").Patterns.Toggle.Pattern.ToggleState.Value);
         Element("Editor_DetailsToggle").Click();
         AssertDetailsLayout(window, automation, video ? "VideoEdit_CommandBar" : "AudioEdit_CommandBar",
-            video ? null : "ProgressSlider");
+            video ? null : "AudioWaveform_PositionText");
         window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Normal);
         window.Patterns.Transform.Pattern.Resize(720, 760);
         Thread.Sleep(350);
         AssertDetailsLayout(window, automation, video ? "VideoEdit_CommandBar" : "AudioEdit_CommandBar",
-            video ? null : "ProgressSlider");
+            video ? null : "AudioWaveform_PositionText");
         string compact = Path.Combine(artifacts, "compact-details.png");
         window.CaptureToFile(compact); TestContext.AddResultFile(compact);
         MaximizeWindow(window);
@@ -164,7 +164,11 @@ public sealed partial class ImageEditTextExtractionUiTests
             "Transcript search is only shown after results arrive.");
         Element("CaptureAction_Transcript").Patterns.Invoke.Pattern.Invoke();
         Element("CaptureAction_Transcript_Loading");
-        Assert.IsFalse(Element("CaptureAction_Transcript").IsEnabled);
+        WaitFor(() =>
+        {
+            var action = Element("CaptureAction_Transcript");
+            return action.IsEnabled && action.Properties.HelpText.Value == resources["CaptureMemory_Cancel"] ? action : null;
+        }, InteractionTimeout, "running transcription offers cancellation");
         var search = Element("CaptureSpeech_Search").AsTextBox();
         search.Text = "spoken";
         WaitForElementByName(window, automation, "Second spoken passage", TimeSpan.FromSeconds(45));
@@ -179,7 +183,7 @@ public sealed partial class ImageEditTextExtractionUiTests
         WaitForElementByName(Element("CaptureSpeech_Passages"), automation, "Second spoken passage", InteractionTimeout).Click();
         WaitFor(() =>
         {
-            var progress = Element("ProgressSlider").Patterns.RangeValue.Pattern;
+            var progress = Element(video ? "ProgressSlider" : "AudioWaveform_Time").Patterns.RangeValue.Pattern;
             double fraction = (progress.Value.Value - progress.Minimum.Value) / (progress.Maximum.Value - progress.Minimum.Value);
             return Math.Abs(fraction - .6) < .02 ? window : null;
         },
@@ -252,22 +256,25 @@ public sealed partial class ImageEditTextExtractionUiTests
         AutomationElement Element(string id) => WaitForElement(window, automation, id, InteractionTimeout);
         void Menu(string id)
         {
-            window.Focus(); WaitForElementByName(window, automation, "File", InteractionTimeout).Click();
+            window.SetForeground();
+            WaitForElementByName(window, automation, "File", InteractionTimeout).Patterns.ExpandCollapse.Pattern.Expand();
             Element(id).Patterns.Invoke.Pattern.Invoke();
         }
         void OpenRecording()
         {
             var grid = Element("Home_RecentCaptures");
-            WaitFor(() => grid.FindFirstDescendant(automation.ConditionFactory.ByControlType(ControlType.ListItem)), InteractionTimeout, "recording").DoubleClick();
+            WaitFor(() => grid.FindFirstDescendant(automation.ConditionFactory.ByControlType(ControlType.ListItem)), InteractionTimeout, "recording").Click();
             Assert.AreEqual(ToggleState.Off, Element("Editor_DetailsToggle").Patterns.Toggle.Pattern.ToggleState.Value,
                 "Loading a recording starts with Details closed, even if the previous editor left it open.");
             WaitForElementRemoved(window, automation, "CaptureDetailsPane", InteractionTimeout);
+            string readyControl = video ? "VideoEdit_TrimButton" : "AudioWaveform_Time";
+            WaitFor(() => Element(readyControl).IsEnabled ? window : null, InteractionTimeout, "recording media is ready");
         }
         void OpenPane()
         {
             var toggle = Element("Editor_DetailsToggle").Patterns.Toggle.Pattern;
             if (toggle.ToggleState.Value != ToggleState.On) toggle.Toggle();
-            Thread.Sleep(350);
+            Element("CaptureDetailsPane");
         }
         void Confirm(string prompt, string answer)
         {
