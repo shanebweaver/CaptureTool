@@ -31,7 +31,7 @@ public sealed partial class ImageEditTextExtractionUiTests
     [TestCategory("UI")]
     public void AudioWaveform_FullDurationFitsAvailableWidth(double seconds) => RunWaveformScenario(false, durationSeconds: seconds);
 
-    private void RunWaveformScenario(bool malformedRiffLength, bool? navigationPlaying = null, double durationSeconds = 10)
+    private void RunWaveformScenario(bool malformedRiffLength, bool? navigationPlaying = null, double durationSeconds = 10, bool? touchPlaying = null)
     {
         if (!ShouldRunUiTests()) Assert.Inconclusive("Enable isolated desktop UI tests.");
         using var dpi = new DesktopDpiScope();
@@ -97,6 +97,11 @@ public sealed partial class ImageEditTextExtractionUiTests
         WaitFor(() => timeline.IsEnabled && Math.Abs(progress.Maximum.Value - durationSeconds) < .0001 ? window : null, InteractionTimeout, "confirmed audio duration");
         Assert.IsFalse(window.FindAllDescendants(automation.ConditionFactory.ByAutomationId("ProgressSlider"))
             .Any(slider => !slider.IsOffscreen), "The waveform replaces the transport seek slider.");
+        if (touchPlaying is { } touch)
+        {
+            VerifyTouchWaveformNavigation(window, automation, timeline, touch, isolated);
+            return;
+        }
         if (navigationPlaying is { } playing)
         {
             VerifyWaveformNavigation(window, automation, timeline, playing, isolated);
@@ -257,10 +262,15 @@ public sealed partial class ImageEditTextExtractionUiTests
         {
             WaitFor(() => play.Name == "Play" ? window : null, InteractionTimeout, "second preview pauses playback");
             MovePointer(PointAt(.75));
+            Thread.Sleep(200);
+            double original = progress.Value.Value;
+            window.Patterns.Transform.Pattern.Resize(1100, 760);
+            Thread.Sleep(200);
+            Assert.AreEqual(original, progress.Value.Value, .02, "Resize must preserve the confirmed clock until release.");
         }
         finally { Mouse.Up(MouseButton.Left); }
         WaitFor(() => Math.Abs(progress.Value.Value - 7.5) < .5 && play.Name == (playing ? "Pause" : "Play") ? window : null,
-            InteractionTimeout, "release seeks once and restores transport state");
+            InteractionTimeout, "release after resize commits the preserved preview and restores transport state");
 
         MovePointer(PointAt(.05)); Mouse.Click(); // Leading silence is a time-bearing target.
         WaitFor(() => Math.Abs(progress.Value.Value - .5) < .5 && play.Name == (playing ? "Pause" : "Play") ? window : null,

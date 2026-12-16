@@ -25,7 +25,8 @@ public sealed partial class ImageEditTextExtractionUiTests
         var window = WaitForMainWindow(app, automation, AppLaunchTimeout);
         try
         {
-            WaitForElementByName(window, automation, "Audio recording", InteractionTimeout).Click();
+            window.SetForeground();
+            WaitForElementByName(window, automation, "Audio recording", InteractionTimeout).AsButton().Invoke();
             var record = Element("AudioCapture_StartRecordingButton");
             var timeline = Element("AudioWaveform_Time");
             var position = timeline.Patterns.RangeValue.Pattern;
@@ -51,6 +52,16 @@ public sealed partial class ImageEditTextExtractionUiTests
                     var bounds = timeline.BoundingRectangle;
                     Mouse.Click(new Point(bounds.Left + bounds.Width / 4, bounds.Top + bounds.Height / 2));
                     Assert.AreEqual(paused, position.Value.Value, .00001, "Capture waveform clicks cannot seek.");
+                    using (var touch = new TouchInput())
+                    {
+                        touch.Down(1, new Point(bounds.Left + bounds.Width / 4, bounds.Top + bounds.Height / 2));
+                        touch.Up(1);
+                        touch.Down(1, new Point(bounds.Left + bounds.Width / 4, bounds.Top + bounds.Height / 2));
+                        touch.Move(1, new Point(bounds.Left + bounds.Width * 3 / 4, bounds.Top + bounds.Height / 2));
+                        touch.Up(1);
+                    }
+                    Thread.Sleep(100);
+                    Assert.AreEqual(paused, position.Value.Value, .00001, "Capture waveform touch taps and drags cannot seek or resume recording.");
                     string screenshot = Path.Combine(isolated, $"paused-{width}.png");
                     window.CaptureToFile(screenshot); TestContext.AddResultFile(screenshot);
                     AssertLiveHeadAndPulse(screenshot, window, timeline, paused);

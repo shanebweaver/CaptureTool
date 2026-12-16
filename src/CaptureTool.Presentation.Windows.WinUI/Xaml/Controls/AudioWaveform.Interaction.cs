@@ -26,6 +26,7 @@ public sealed partial class AudioWaveform
 
     private AudioWaveformInteraction? _interaction;
     private uint? _pointerId;
+    private double? _lastPointerScreenX;
     private bool _announceSeek;
     private ResourceLoader? _accessibilityResources;
 
@@ -58,6 +59,7 @@ public sealed partial class AudioWaveform
             {
                 _announceSeek = false;
                 _pointerId = null;
+                _lastPointerScreenX = null;
                 ReleasePointerCaptures();
             }
             else if (_announceSeek && previous.Position != current.Position)
@@ -74,12 +76,14 @@ public sealed partial class AudioWaveform
 
     private void PointerDown(object sender, PointerRoutedEventArgs args)
     {
-        if (State?.CanSeek != true || _viewport is null || _pointerId is not null) return;
+        if (State?.CanSeek != true || _viewport is null) return;
+        if (_pointerId is not null) { args.Handled = true; return; }
         var point = args.GetCurrentPoint(this);
         if (!point.Properties.IsLeftButtonPressed) return;
         Focus(FocusState.Pointer);
         if (!CapturePointer(args.Pointer)) return;
         _pointerId = args.Pointer.PointerId;
+        _lastPointerScreenX = PointerScreenX(args);
         Emit(_interaction?.BeginDrag(_viewport.GetTime(point.Position.X)));
         RefreshPreview();
         args.Handled = true;
@@ -88,11 +92,12 @@ public sealed partial class AudioWaveform
     private void PointerMove(object sender, PointerRoutedEventArgs args)
     {
         if (_viewport is null) return;
+        if (IgnoreOtherPointer(args)) return;
         TimeSpan target = _viewport.GetTime(args.GetCurrentPoint(this).Position.X);
 
         if (_pointerId == args.Pointer.PointerId)
         {
-            _interaction?.MoveDrag(target);
+            UpdateDragPosition(args);
             args.Handled = true;
         }
         else if (_pointerId is null && args.Pointer.PointerDeviceType != PointerDeviceType.Touch)
@@ -102,10 +107,11 @@ public sealed partial class AudioWaveform
 
     private void PointerUp(object sender, PointerRoutedEventArgs args)
     {
-        if (_pointerId != args.Pointer.PointerId || _viewport is null) return;
-        _interaction?.MoveDrag(_viewport.GetTime(args.GetCurrentPoint(this).Position.X));
+        if (IgnoreOtherPointer(args) || _pointerId != args.Pointer.PointerId || _viewport is null) return;
+        UpdateDragPosition(args);
         var intent = _interaction?.CommitDrag();
         _pointerId = null;
+        _lastPointerScreenX = null;
         ReleasePointerCapture(args.Pointer);
         Emit(intent);
         RefreshPreview();
@@ -117,10 +123,34 @@ public sealed partial class AudioWaveform
         if (_pointerId == args.Pointer.PointerId) CancelInteraction();
     }
 
+    private bool IgnoreOtherPointer(PointerRoutedEventArgs args)
+    {
+        if (_pointerId is not { } active || active == args.Pointer.PointerId) return false;
+        // Extra contacts belong to the existing gesture, not to parent/default
+        // pointer handling that could steal focus or activate another action.
+        args.Handled = true;
+        return true;
+    }
+
+    private double PointerScreenX(PointerRoutedEventArgs args)
+        => args.GetCurrentPoint(null).Position.X * XamlRoot.RasterizationScale + (_settingsWindow?.Position.X ?? 0);
+
+    private void UpdateDragPosition(PointerRoutedEventArgs args)
+    {
+        double x = PointerScreenX(args);
+        // Stationary touch frames and pointer-up can arrive after reflow. Only
+        // physical horizontal motion should map through the new viewport; lifting
+        // a stationary finger commits the preview time the user already chose.
+        if (_lastPointerScreenX is { } previous && Math.Abs(previous - x) < .1) return;
+        _lastPointerScreenX = x;
+        if (_viewport is not null) _interaction?.MoveDrag(_viewport.GetTime(args.GetCurrentPoint(this).Position.X));
+    }
+
     private void CancelInteraction()
     {
         var intent = _interaction?.CancelDrag();
         _pointerId = null;
+        _lastPointerScreenX = null;
         ReleasePointerCaptures();
         Emit(intent);
         RefreshPreview();
@@ -132,6 +162,7 @@ public sealed partial class AudioWaveform
         _interaction?.CancelDrag();
         _interaction?.Hover(null);
         _pointerId = null;
+        _lastPointerScreenX = null;
         _announceSeek = false;
         ReleasePointerCaptures();
         RefreshPreview();

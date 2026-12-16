@@ -23,7 +23,8 @@ public sealed partial class ImageEditTextExtractionUiTests
         var window = WaitForMainWindow(app, automation, AppLaunchTimeout);
         try
         {
-            WaitForElementByName(window, automation, "Audio recording", InteractionTimeout).Click();
+            window.SetForeground();
+            WaitForElementByName(window, automation, "Audio recording", InteractionTimeout).AsButton().Invoke();
             var timeline = Element("AudioWaveform_Time");
             var progress = timeline.Patterns.RangeValue.Pattern;
             Assert.AreEqual(ControlType.Text, timeline.ControlType);
