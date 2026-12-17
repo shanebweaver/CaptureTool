@@ -1,6 +1,6 @@
 # Capture Tool
 
-[![License: Polyform Noncommercial](https://img.shields.io/badge/License-PolyForm%20Noncommercial-blue)](https://polyformproject.org/licenses/noncommercial/1.0.0/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE.md)
 [![C# 15](https://img.shields.io/badge/C%23-15-blue)](https://dotnet.microsoft.com/en-us/languages/csharp)
 [![.NET 11](https://img.shields.io/badge/.NET-11-blue)](https://dotnet.microsoft.com/)
 [![Windows App SDK](https://img.shields.io/badge/Windows%20App%20SDK-2.2-blue)](https://github.com/microsoft/WindowsAppSDK)
@@ -11,9 +11,8 @@
 [![Publish to Microsoft Store](https://github.com/shanebweaver/CaptureTool/actions/workflows/publish.yml/badge.svg)](https://github.com/shanebweaver/CaptureTool/actions/workflows/publish.yml)
 [![codecov](https://codecov.io/gh/shanebweaver/CaptureTool/branch/main/graph/badge.svg)](https://codecov.io/gh/shanebweaver/CaptureTool)
 
-Capture, edit, and share screenshots—fast.
-
-Capture Tool is a lightweight and efficient screen capture utility designed for Windows. Whether you're grabbing a quick screenshot or preparing an image for sharing, Capture Tool helps you get it done with ease.
+Capture Tool for Windows lets you take screenshots, record your screen, and
+capture system audio and microphone input.
 
 Developed by Shane Weaver
 
@@ -25,6 +24,20 @@ winget install 9N7W6J13C4W0 --source msstore
 
 ![Home screen](StoreAssets/home_light.png)
 ![Crop mode](StoreAssets/crop-mode_light.png)
+
+## License
+
+Anyone can use Capture Tool at work, including on commercial projects.
+Organizations of any size can deploy it internally. You can publish and
+sell the work you create with it. Respect the rights of others and obtain
+any required consent before recording or sharing.
+
+The [MIT License](LICENSE.md) lets you use, modify, distribute, and sell
+Capture Tool's code. Include the copyright and permission notices in all
+copies or substantial portions of the software. [Third-party components](THIRD-PARTY-NOTICES.txt)
+have their own licenses.
+
+Read the app's [privacy policy](site/privacy.html) and [terms of use](site/terms.html).
 
 ## Website
 

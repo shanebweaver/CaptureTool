@@ -41,7 +41,11 @@ public sealed class ViewModelContractTests
 
         Assert.IsNotNull(dialog);
         Assert.AreEqual("Third-party", dialog.Value.title);
-        Assert.AreEqual("Notices", dialog.Value.content);
+        StringAssert.StartsWith(dialog.Value.content, "Notices\n\n");
+        StringAssert.Contains(dialog.Value.content, "MIT License");
+        StringAssert.Contains(dialog.Value.content, "ZXing.Net");
+        StringAssert.Contains(dialog.Value.content, "Apache License");
+        StringAssert.Contains(dialog.Value.content, "END OF TERMS AND CONDITIONS");
     }
 
     [TestMethod]

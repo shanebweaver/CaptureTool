@@ -133,6 +133,13 @@ h1 { margin-block: 1.5rem 1.2rem; font-size: clamp(2.8rem, 4.8vw, 4rem); letter-
 .footer-credit { text-decoration: none; }
 .footer-credit:hover { text-decoration: underline; text-underline-offset: .25em; }
 
+.policy { max-width: 43rem; margin-inline: auto; padding-block: 2.5rem 4rem; overflow-wrap: anywhere; }
+.policy h1 { font-size: clamp(2rem, 5vw, 3rem); margin-top: 0; }
+.policy h2 { font-size: 1.4rem; margin-block: 2rem .75rem; letter-spacing: -.02em; }
+.policy p + p { margin-top: .85rem; }
+.policy code { display: block; margin-block: 1rem; padding: 1rem; background: var(--control); user-select: all; }
+.policy a { text-underline-offset: .2em; }
+
 .screenshot-dialog { max-width: min(64rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); padding: 1.25rem; border: 1px solid var(--line); border-radius: 14px; color: var(--text); background: var(--page); }
 .screenshot-dialog::backdrop { background: #080b16c9; }
 .screenshot-dialog form { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
