@@ -7,12 +7,14 @@ internal sealed class AudioCaptureSession
 {
     public Guid Id { get; } = Guid.NewGuid();
     public string TempAudioPath { get; }
+    public AudioFileFormat Format { get; }
     public AudioCaptureState CaptureState { get; private set; } = AudioCaptureState.Recording;
     public AudioCaptureSettings Settings { get; private set; }
 
-    public AudioCaptureSession(string tempAudioPath, AudioCaptureSettings settings)
+    public AudioCaptureSession(string tempAudioPath, AudioCaptureSettings settings, AudioFileFormat format)
     {
         TempAudioPath = tempAudioPath;
+        Format = format;
         Settings = settings;
     }
 
@@ -24,7 +26,8 @@ internal sealed class AudioCaptureSession
             TempAudioPath,
             Settings.IsDesktopAudioEnabled,
             Settings.ActiveAudioInputSourceId,
-            SessionId: Id);
+            SessionId: Id,
+            Format: Format);
 
     public AudioCaptureState PauseOrResume()
     {

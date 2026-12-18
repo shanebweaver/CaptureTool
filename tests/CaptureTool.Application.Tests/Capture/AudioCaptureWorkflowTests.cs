@@ -1,3 +1,4 @@
+using CaptureTool.Application.Abstractions.Analysis;
 using CaptureTool.Application.Abstractions.Capture;
 using CaptureTool.Application.Abstractions.Clipboard;
 using CaptureTool.Application.Abstractions.Files;
@@ -24,7 +25,7 @@ public sealed class AudioCaptureWorkflowTests
         AudioCaptureSettings settings = AudioCaptureSettings.Default
             .WithAudioInputSource("microphone-id")
             .WithMuted(true);
-        var session = new AudioCaptureSession(@"C:\Temp\capture.wav", settings);
+        var session = new AudioCaptureSession(@"C:\Temp\capture.wav", settings, AudioFileFormat.Wav);
 
         AudioCaptureRecordingOptions options = session.CreateRecordingOptions();
 
@@ -245,13 +246,13 @@ public sealed class AudioCaptureWorkflowTests
     }
 
     [TestMethod]
-    public void CancelCapture_WhenRecording_StopsRecorderDeletesTempFileAndDoesNotRaiseCapturedEvent()
+    public void CancelCapture_WhenRecording_CancelsRecorderDeletesReservedWavAndDoesNotRaiseCapturedEvent()
     {
         var recorder = new Mock<IAudioRecorder>();
-        var audioFile = new AudioFile(@"C:\Temp\CaptureTool_AudioCapture_2026-01-02_030405.wav");
-        recorder.Setup(service => service.StopCapture()).Returns(audioFile);
+        string? reserved = null;
         var fileSystem = new Mock<IFileSystem>();
-        fileSystem.Setup(service => service.FileExists(audioFile.FilePath)).Returns(true);
+        fileSystem.Setup(f => f.CreateEmptyFile(It.IsAny<string>())).Callback<string>(p => reserved = p);
+        fileSystem.Setup(service => service.FileExists(It.IsAny<string>())).Returns(true);
         AudioCaptureWorkflow workflow = CreateWorkflow(recorder, fileSystem: fileSystem);
         AudioFile? raisedFile = null;
         AudioCaptureStateChange? raisedState = null;
@@ -265,8 +266,9 @@ public sealed class AudioCaptureWorkflowTests
         raisedState!.State.Should().Be(AudioCaptureState.Stopped);
         raisedState.Failure.Should().BeNull();
         raisedFile.Should().BeNull();
-        recorder.Verify(service => service.StopCapture(), Times.Once);
-        fileSystem.Verify(service => service.DeleteFile(audioFile.FilePath), Times.Once);
+        recorder.Verify(service => service.CancelCapture(), Times.Once);
+        recorder.Verify(service => service.StopCapture(), Times.Never);
+        fileSystem.Verify(service => service.DeleteFile(reserved!), Times.Once);
     }
 
     [TestMethod]
@@ -500,13 +502,218 @@ public sealed class AudioCaptureWorkflowTests
         eventRaised.Should().BeFalse();
     }
 
+    [TestMethod]
+    [DataRow(".mp3", AudioFileFormat.Mp3, true)]
+    [DataRow(".MP3", AudioFileFormat.Mp3, false)]
+    [DataRow(".wav", AudioFileFormat.Wav, true)]
+    [DataRow(".wav", AudioFileFormat.Wav, false)]
+    [DataRow("invalid", AudioFileFormat.Wav, true)]
+    [DataRow(null, AudioFileFormat.Wav, false)]
+    public void Recording_UsesStartFormatThroughFinalizationAndAllOutputs(
+        string? stored, AudioFileFormat expected, bool autoSave)
+    {
+        var recorder = new Mock<IAudioRecorder>();
+        var fileSystem = new Mock<IFileSystem>();
+        var clipboard = new Mock<IClipboardService>();
+        var catalog = new Mock<IRecentCaptureCatalog>();
+        var memory = new Mock<ICaptureMemoryService>();
+        var settings = CreateSettings(autoSave: autoSave, autoCopy: true);
+        settings.Setup(s => s.Get(CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat)).Returns(() => stored!);
+        var workflow = CreateWorkflow(recorder, settings, fileSystem: fileSystem,
+            clipboard: clipboard, recentCaptureCatalog: catalog, memory: memory);
+        AudioCaptureRecordingOptions started = default;
+        recorder.Setup(r => r.StartCapture(It.IsAny<AudioCaptureRecordingOptions>()))
+            .Callback<AudioCaptureRecordingOptions>(options => started = options);
+        var order = new List<string>();
+        recorder.Setup(r => r.StopCapture()).Returns(() =>
+        {
+            workflow.CaptureState.Should().Be(AudioCaptureState.Finalizing);
+            order.Add("finalized");
+            return new AudioFile(started.OutputPath);
+        });
+        workflow.NewAudioCaptured += (_, file) =>
+        {
+            file.FilePath.Should().Be(started.OutputPath);
+            order.Add("published");
+        };
+        memory.Setup(m => m.RegisterCaptureAsync(It.IsAny<CaptureAsset>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("analysis")).Returns(Task.CompletedTask);
+        catalog.Setup(c => c.RecordCaptured(It.IsAny<string>(), CaptureFileType.Audio))
+            .Callback(() => order.Add("recent"));
+
+        workflow.StartCapture();
+        string retained = started.OutputPath;
+        started.Format.Should().Be(expected);
+        retained.Should().StartWith(@"C:\Captures\").And.EndWith(expected.GetExtension());
+        fileSystem.Verify(f => f.CreateEmptyFile(retained), expected == AudioFileFormat.Wav ? Times.Once() : Times.Never());
+        var next = expected == AudioFileFormat.Mp3 ? AudioFileFormat.Wav : AudioFileFormat.Mp3;
+        stored = next.GetExtension();
+        workflow.PauseCapture();
+        workflow.ToggleLocalAudio();
+        workflow.PauseCapture();
+        workflow.StopCapture().FilePath.Should().Be(retained);
+
+        order.Should().Equal("finalized", "published", "analysis", "recent");
+        settings.Verify(s => s.Get(CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat), Times.Once);
+        memory.Verify(m => m.RegisterCaptureAsync(It.Is<CaptureAsset>(a =>
+            a.SourcePath == retained && a.MediaType == CaptureFileType.Audio &&
+            a.SourceOwnership == CaptureSourceOwnership.Application), It.IsAny<CancellationToken>()), Times.Once);
+        clipboard.Verify(c => c.CopyFileAsync(It.Is<ClipboardFile>(f => f.FilePath == retained)), Times.Once);
+        catalog.Verify(c => c.RecordCaptured(retained, CaptureFileType.Audio), Times.Once);
+        fileSystem.Verify(f => f.DeleteFile(It.IsAny<string>()), Times.Never);
+        if (autoSave)
+        {
+            var copy = fileSystem.Invocations.Single(i => i.Method.Name == nameof(IFileSystem.CopyFile));
+            var saved = (string)copy.Arguments[1]!;
+            saved.Should().StartWith(@"C:\Music\").And.EndWith(expected.GetExtension());
+            fileSystem.Verify(f => f.CopyFile(retained, saved, false), Times.Once);
+            catalog.Verify(c => c.ReplacePath(retained, saved), Times.Once);
+            memory.Verify(m => m.SetPreferredPathAsync(retained, saved, It.IsAny<CancellationToken>()), Times.Once);
+        }
+        else
+        {
+            fileSystem.Verify(f => f.CopyFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
+            catalog.Verify(c => c.ReplacePath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        workflow.StartCapture();
+        started.Format.Should().Be(next);
+        started.OutputPath.Should().NotBe(retained).And.EndWith(next.GetExtension());
+        workflow.CancelCapture();
+    }
+
+    [TestMethod]
+    [DataRow("start")]
+    [DataRow("stop")]
+    [DataRow("cancel")]
+    [DataRow("cancelFailure")]
+    public void Mp3FailureOrCancel_NeverPublishesOrDeletesAnUnownedTarget(string operation)
+    {
+        var recorder = new Mock<IAudioRecorder>();
+        var settings = CreateSettings(autoSave: true, autoCopy: true);
+        settings.Setup(s => s.Get(CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat)).Returns(".mp3");
+        var files = new Mock<IFileSystem>();
+        var clipboard = new Mock<IClipboardService>();
+        var catalog = new Mock<IRecentCaptureCatalog>();
+        var memory = new Mock<ICaptureMemoryService>();
+        var workflow = CreateWorkflow(recorder, settings, fileSystem: files,
+            clipboard: clipboard, recentCaptureCatalog: catalog, memory: memory);
+        bool published = false;
+        workflow.NewAudioCaptured += (_, _) => published = true;
+        AudioCaptureStateChange? terminal = null;
+        workflow.CaptureStateChanged += (_, change) => terminal = change;
+
+        if (operation == "start")
+        {
+            recorder.Setup(r => r.StartCapture(It.IsAny<AudioCaptureRecordingOptions>())).Throws(new IOException());
+            workflow.Invoking(w => w.StartCapture()).Should().Throw<IOException>();
+            terminal!.Failure!.Stage.Should().Be(AudioCaptureFailureStage.RecorderStart);
+        }
+        else
+        {
+            workflow.StartCapture();
+            files.Setup(f => f.FileExists(It.IsAny<string>())).Returns(true);
+            if (operation == "stop")
+            {
+                recorder.Setup(r => r.StopCapture()).Throws(new IOException());
+                workflow.Invoking(w => w.StopCapture()).Should().Throw<IOException>();
+                terminal!.Failure!.Stage.Should().Be(AudioCaptureFailureStage.RecorderStop);
+            }
+            else
+            {
+                if (operation == "cancelFailure")
+                {
+                    recorder.Setup(r => r.CancelCapture()).Throws(new IOException());
+                    workflow.Invoking(w => w.CancelCapture()).Should().Throw<IOException>();
+                }
+                else
+                {
+                    workflow.CancelCapture();
+                }
+                recorder.Verify(r => r.CancelCapture(), Times.Once);
+                recorder.Verify(r => r.StopCapture(), Times.Never);
+            }
+        }
+        terminal!.State.Should().Be(AudioCaptureState.Stopped);
+        workflow.IsRecording.Should().BeFalse();
+        published.Should().BeFalse();
+        files.Verify(f => f.CreateEmptyFile(It.IsAny<string>()), Times.Never);
+        files.Verify(f => f.DeleteFile(It.IsAny<string>()), Times.Never);
+        files.Verify(f => f.CopyFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
+        catalog.VerifyNoOtherCalls();
+        clipboard.VerifyNoOtherCalls();
+        memory.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public void Finalizing_RejectsLateCancellationWithoutDiscardingTheRecording()
+    {
+        var recorder = new Mock<IAudioRecorder>();
+        var workflow = CreateWorkflow(recorder);
+        recorder.Setup(r => r.StopCapture()).Returns(new AudioFile("done.wav"));
+        workflow.CaptureStateChanged += (_, update) =>
+        {
+            if (update.State == AudioCaptureState.Finalizing)
+                workflow.CancelCapture();
+        };
+
+        workflow.StartCapture();
+        workflow.StopCapture().FilePath.Should().Be("done.wav");
+
+        recorder.Verify(r => r.StopCapture(), Times.Once);
+        recorder.Verify(r => r.CancelCapture(), Times.Never);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void FailedWavStopOrCancel_CleansUpOnlyTheReservation(bool cancel)
+    {
+        var files = new Mock<IFileSystem>();
+        string? reserved = null;
+        files.Setup(f => f.CreateEmptyFile(It.IsAny<string>())).Callback<string>(p => reserved = p);
+        var recorder = new Mock<IAudioRecorder>();
+        recorder.Setup(r => r.CancelCapture()).Throws(new IOException("discard failed"));
+        recorder.Setup(r => r.StopCapture()).Throws(new IOException("patch failed"));
+        var workflow = CreateWorkflow(recorder, fileSystem: files);
+        workflow.StartCapture();
+
+        if (cancel) workflow.Invoking(w => w.CancelCapture()).Should().Throw<IOException>();
+        else workflow.Invoking(w => w.StopCapture()).Should().Throw<IOException>();
+
+        workflow.IsRecording.Should().BeFalse();
+        reserved.Should().EndWith(".wav");
+        files.Verify(f => f.DeleteFile(reserved!), Times.Once);
+    }
+
+    [TestMethod]
+    public void MismatchedResult_FailsBeforePublishingAnyOutput()
+    {
+        var recorder = new Mock<IAudioRecorder>();
+        recorder.Setup(r => r.StopCapture()).Returns(new AudioFile("wrong.wav"));
+        var settings = CreateSettings();
+        settings.Setup(s => s.Get(CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat)).Returns(".mp3");
+        var catalog = new Mock<IRecentCaptureCatalog>();
+        var workflow = CreateWorkflow(recorder, settings, recentCaptureCatalog: catalog);
+        bool published = false;
+        workflow.NewAudioCaptured += (_, _) => published = true;
+        workflow.StartCapture();
+
+        workflow.Invoking(w => w.StopCapture()).Should().Throw<InvalidDataException>();
+
+        published.Should().BeFalse();
+        workflow.IsRecording.Should().BeFalse();
+        catalog.VerifyNoOtherCalls();
+    }
+
     private static AudioCaptureWorkflow CreateWorkflow(
         Mock<IAudioRecorder> recorder,
         Mock<ISettingsService>? settings = null,
         Mock<IStorageService>? storage = null,
         Mock<IFileSystem>? fileSystem = null,
         Mock<IClipboardService>? clipboard = null,
-        Mock<IRecentCaptureCatalog>? recentCaptureCatalog = null)
+        Mock<IRecentCaptureCatalog>? recentCaptureCatalog = null,
+        Mock<ICaptureMemoryService>? memory = null)
     {
         settings ??= CreateSettings();
         fileSystem ??= new Mock<IFileSystem>();
@@ -531,7 +738,8 @@ public sealed class AudioCaptureWorkflowTests
             taskEnvironment.Object,
             Mock.Of<ILogService>(),
             fileNameGenerator,
-            recentCaptureCatalog?.Object ?? Mock.Of<IRecentCaptureCatalog>());
+            recentCaptureCatalog?.Object ?? Mock.Of<IRecentCaptureCatalog>(),
+            analysis: memory is null ? null : new CaptureAnalysisIntake(memory.Object));
 
         return new AudioCaptureWorkflow(
             recorder.Object,

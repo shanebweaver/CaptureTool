@@ -1,6 +1,7 @@
 using CaptureKit.Abstractions;
 using CaptureTool.Application.Abstractions.Capture;
 using CaptureTool.Domain.Audio;
+using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
 
 namespace CaptureTool.Infrastructure.Capture.Windows;
@@ -9,7 +10,6 @@ public class WindowsAudioRecorder(IAudioCaptureService audioCaptureService) : IA
 {
     private IRecordedAudioCaptureSession? _session;
     private EventHandler<AudioSampleRecordedEventArgs>? _sampleHandler;
-    private string? _outputPath;
 
     public event EventHandler<AudioCaptureFrameBlock>? AudioFramesCaptured;
 
@@ -23,12 +23,22 @@ public class WindowsAudioRecorder(IAudioCaptureService audioCaptureService) : IA
         if (_session is not null)
             throw new InvalidOperationException("Audio capture is already recording.");
 
-        _outputPath = options.OutputPath;
+        if (AudioFileFormats.FromExtension(Path.GetExtension(options.OutputPath)) != options.Format)
+            throw new ArgumentException("The recording format must match the output extension.", nameof(options));
+
         try
         {
             var created = audioCaptureService.CreateSession(new AudioCaptureOptions(
                 options.OutputPath, options.CaptureDesktopAudio,
-                options.AudioInputSourceId, options.AudioInputVolumePercentage));
+                options.AudioInputSourceId, options.AudioInputVolumePercentage)
+            {
+                Format = options.Format switch
+                {
+                    AudioFileFormat.Wav => AudioRecordingFormat.Wav,
+                    AudioFileFormat.Mp3 => AudioRecordingFormat.Mp3,
+                    _ => throw new ArgumentOutOfRangeException(nameof(options))
+                }
+            });
             if (created is not IRecordedAudioCaptureSession session)
             {
                 created.Dispose();
@@ -54,7 +64,6 @@ public class WindowsAudioRecorder(IAudioCaptureService audioCaptureService) : IA
         }
         catch
         {
-            _outputPath = null;
             DisposeSession();
             throw;
         }
@@ -62,16 +71,26 @@ public class WindowsAudioRecorder(IAudioCaptureService audioCaptureService) : IA
 
     public AudioFile StopCapture()
     {
-        if (string.IsNullOrWhiteSpace(_outputPath))
-            throw new InvalidOperationException("Cannot stop, no audio is recording.");
+        var session = GetActiveSession();
         try
         {
-            GetActiveSession().Stop();
-            return new AudioFile(_outputPath);
+            return new AudioFile(session.Stop().FilePath);
         }
         finally
         {
-            _outputPath = null;
+            DisposeSession();
+        }
+    }
+
+    public void CancelCapture()
+    {
+        var session = GetActiveSession();
+        try
+        {
+            session.Cancel();
+        }
+        finally
+        {
             DisposeSession();
         }
     }

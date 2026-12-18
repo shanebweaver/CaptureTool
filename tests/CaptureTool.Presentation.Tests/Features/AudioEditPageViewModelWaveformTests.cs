@@ -2,6 +2,7 @@ using CaptureTool.Application.Abstractions.Edit.Audio.CopyAudioFile;
 using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Files;
+using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Application.Abstractions.Settings.OpenAudioFolder;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
@@ -113,18 +114,20 @@ public sealed class AudioEditPageViewModelWaveformTests
     }
 
     [TestMethod]
-    public void Load_AfterPreviousEditorDisposed_ShouldRecreateWorkingCopy()
+    [DataRow(".wav")]
+    [DataRow(".MP3")]
+    public void Load_AfterPreviousEditorDisposed_ShouldRecreateWorkingCopy(string extension)
     {
-        var existingFiles = new HashSet<string> { "scratch\\working.wav", "recordings\\source.wav" };
+        var existingFiles = new HashSet<string> { "scratch\\working" + extension, "recordings\\source" + extension };
         var files = new Mock<IFileSystem>();
         files.Setup(service => service.FileExists(It.IsAny<string>()))
             .Returns<string>(existingFiles.Contains);
         var scratchArtifactStore = new Mock<IScratchArtifactStore>();
         scratchArtifactStore.Setup(store => store.DeleteArtifact(It.IsAny<string>()))
             .Callback<string>(path => existingFiles.Remove(path));
-        scratchArtifactStore.Setup(store => store.CreateLeasedArtifactPath(It.IsAny<string>(), ".wav"))
-            .Returns("scratch\\restored.wav");
-        var navigationFile = new AudioFile("scratch\\working.wav", "recordings\\source.wav");
+        scratchArtifactStore.Setup(store => store.CreateLeasedArtifactPath(It.IsAny<string>(), extension))
+            .Returns("scratch\\restored" + extension);
+        var navigationFile = new AudioFile("scratch\\working" + extension, "recordings\\source" + extension);
         var previous = CreateViewModel(scratchArtifactStore: scratchArtifactStore.Object, fileSystem: files.Object);
         previous.Load(navigationFile);
         files.Verify(service => service.CopyFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
@@ -133,14 +136,14 @@ public sealed class AudioEditPageViewModelWaveformTests
         var reopened = CreateViewModel(scratchArtifactStore: scratchArtifactStore.Object, fileSystem: files.Object);
         reopened.Load(navigationFile);
 
-        reopened.AudioPath.Should().Be("scratch\\restored.wav");
-        reopened.DetailsSourcePath.Should().Be("recordings\\source.wav");
-        navigationFile.FilePath.Should().Be("scratch\\restored.wav");
-        files.Verify(service => service.CopyFile("recordings\\source.wav", "scratch\\restored.wav", true), Times.Once);
+        reopened.AudioPath.Should().Be("scratch\\restored" + extension);
+        reopened.DetailsSourcePath.Should().Be("recordings\\source" + extension);
+        navigationFile.FilePath.Should().Be("scratch\\restored" + extension);
+        files.Verify(service => service.CopyFile("recordings\\source" + extension, "scratch\\restored" + extension, true), Times.Once);
         reopened.Dispose();
-        scratchArtifactStore.Verify(store => store.DeleteArtifact("scratch\\working.wav"), Times.Once);
-        scratchArtifactStore.Verify(store => store.DeleteArtifact("scratch\\restored.wav"), Times.Once);
-        scratchArtifactStore.Verify(store => store.DeleteArtifact("recordings\\source.wav"), Times.Never);
+        scratchArtifactStore.Verify(store => store.DeleteArtifact("scratch\\working" + extension), Times.Once);
+        scratchArtifactStore.Verify(store => store.DeleteArtifact("scratch\\restored" + extension), Times.Once);
+        scratchArtifactStore.Verify(store => store.DeleteArtifact("recordings\\source" + extension), Times.Never);
     }
 
     [TestMethod]
@@ -163,20 +166,98 @@ public sealed class AudioEditPageViewModelWaveformTests
         scratchArtifactStore.Verify(store => store.DeleteArtifact("scratch\\restored.wav"), Times.Once);
     }
 
+    [TestMethod]
+    public async Task Save_BlocksDuplicateCommandsAndCanCancelWithoutClosingTheDocument()
+    {
+        var completion = new TaskCompletionSource<UseCaseResponse<SaveAudioFileResponse>>();
+        var save = new Mock<ISaveAudioFileUseCase>();
+        var errors = new Mock<IOutputFailureNotifier>();
+        CancellationToken token = default;
+        save.Setup(x => x.ExecuteAsync(It.IsAny<SaveAudioFileRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<SaveAudioFileRequest, CancellationToken>((_, cancellation) => token = cancellation)
+            .Returns(completion.Task);
+        using var editor = CreateViewModel(save: save.Object, outputFailures: errors.Object);
+        editor.Load(new AudioFile("working.mp3", "original.mp3"));
+        editor.ReportMediaOpened(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(3));
+
+        Task pending = editor.SaveCommand.ExecuteAsync(null);
+        editor.IsSaving.Should().BeTrue();
+        editor.SaveCommand.CanExecute(null).Should().BeFalse();
+        await editor.SaveCommand.ExecuteAsync(null);
+        save.Verify(x => x.ExecuteAsync(It.Is<SaveAudioFileRequest>(r =>
+            r.AudioFilePath == "working.mp3" && r.SourcePath == "original.mp3" && r.Progress != null),
+            It.IsAny<CancellationToken>()), Times.Once);
+        editor.CancelSaveCommand.CanExecute(null).Should().BeTrue();
+        editor.CancelSaveCommand.Execute(null);
+        token.IsCancellationRequested.Should().BeTrue();
+        editor.CancelSaveCommand.CanExecute(null).Should().BeFalse();
+        completion.SetResult(UseCaseResponse<SaveAudioFileResponse>.Cancelled());
+        await pending;
+
+        editor.SaveCommand.CanExecute(null).Should().BeTrue();
+        editor.IsSaving.Should().BeFalse();
+        editor.AudioPath.Should().Be("working.mp3");
+        editor.Waveform.State.Position.Should().Be(TimeSpan.FromSeconds(3));
+        errors.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task Save_FailureReportsOnceAndRetryKeepsTheOriginalDocument()
+    {
+        var save = new Mock<ISaveAudioFileUseCase>();
+        var errors = new Mock<IOutputFailureNotifier>();
+        save.SetupSequence(x => x.ExecuteAsync(It.IsAny<SaveAudioFileRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UseCaseResponse<SaveAudioFileResponse>.Failure())
+            .ReturnsAsync(UseCaseResponse<SaveAudioFileResponse>.Success(new()));
+        using var editor = CreateViewModel(save: save.Object, outputFailures: errors.Object);
+        editor.Load(new AudioFile("working.wav", "original.wav"));
+        editor.ReportMediaOpened(TimeSpan.FromSeconds(5));
+        await editor.SaveCommand.ExecuteAsync(null);
+        editor.CanSave.Should().BeTrue();
+        await editor.SaveCommand.ExecuteAsync(null);
+        errors.Verify(x => x.Notify(OutputOperation.Save), Times.Once);
+        editor.SaveProgress.Should().Be(100);
+        editor.AudioPath.Should().Be("working.wav");
+        editor.DetailsSourcePath.Should().Be("original.wav");
+        editor.IsMediaReady.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Dispose_DelaysScratchCleanupUntilExportStops()
+    {
+        var completion = new TaskCompletionSource<UseCaseResponse<SaveAudioFileResponse>>();
+        var save = new Mock<ISaveAudioFileUseCase>();
+        var store = new Mock<IScratchArtifactStore>();
+        save.Setup(x => x.ExecuteAsync(It.IsAny<SaveAudioFileRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(completion.Task);
+        var editor = CreateViewModel(save: save.Object, scratchArtifactStore: store.Object);
+        editor.Load(new AudioFile("working.wav", "original.wav"));
+        editor.ReportMediaOpened(TimeSpan.FromSeconds(2));
+        Task pending = editor.SaveCommand.ExecuteAsync(null);
+        editor.Dispose();
+        store.Verify(x => x.DeleteArtifact(It.IsAny<string>()), Times.Never);
+        completion.SetResult(UseCaseResponse<SaveAudioFileResponse>.Cancelled());
+        await pending;
+        store.Verify(x => x.DeleteArtifact("working.wav"), Times.Once);
+    }
+
     private static AudioEditPageViewModel CreateViewModel(
         IOpenExternalEditorUseCase? openExternalEditorAction = null,
         IOpenAudioFolderUseCase? openAudioFolderAction = null,
         IScratchArtifactStore? scratchArtifactStore = null,
         IFileSystem? fileSystem = null,
-        AudioWaveformSessionViewModel? waveform = null)
+        AudioWaveformSessionViewModel? waveform = null,
+        ISaveAudioFileUseCase? save = null,
+        IOutputFailureNotifier? outputFailures = null)
     {
         return new AudioEditPageViewModel(
-            Mock.Of<ISaveAudioFileUseCase>(),
+            save ?? Mock.Of<ISaveAudioFileUseCase>(),
             Mock.Of<ICopyAudioFileUseCase>(),
             openExternalEditorAction ?? Mock.Of<IOpenExternalEditorUseCase>(),
             openAudioFolderAction ?? Mock.Of<IOpenAudioFolderUseCase>(),
             waveform ?? new AudioWaveformSessionViewModel(Mock.Of<IAudioWaveformSource>(), Mock.Of<ITaskEnvironment>()),
             scratchArtifactStore: scratchArtifactStore,
-            fileSystem: fileSystem);
+            fileSystem: fileSystem,
+            outputFailures: outputFailures);
     }
 }

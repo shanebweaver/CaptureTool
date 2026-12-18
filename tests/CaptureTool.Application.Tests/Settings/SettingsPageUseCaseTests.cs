@@ -16,6 +16,7 @@ using CaptureTool.Application.Abstractions.Settings.RestoreDefaults;
 using CaptureTool.Application.Abstractions.Settings.UpdateAppLanguage;
 using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureAutoSave;
+using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureDefaultFormat;
 using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureDefaultLocalAudio;
 using CaptureTool.Application.Abstractions.Settings.UpdateCaptureWarnBeforeDiscard;
 using CaptureTool.Application.Abstractions.Settings.UpdateEditWarnBeforeDiscard;
@@ -43,6 +44,7 @@ using CaptureTool.Application.Settings.RestoreDefaults;
 using CaptureTool.Application.Settings.UpdateAppLanguage;
 using CaptureTool.Application.Settings.UpdateAudioCaptureAutoCopy;
 using CaptureTool.Application.Settings.UpdateAudioCaptureAutoSave;
+using CaptureTool.Application.Settings.UpdateAudioCaptureDefaultFormat;
 using CaptureTool.Application.Settings.UpdateAudioCaptureDefaultLocalAudio;
 using CaptureTool.Application.Settings.UpdateCaptureWarnBeforeDiscard;
 using CaptureTool.Application.Settings.UpdateEditWarnBeforeDiscard;
@@ -52,6 +54,7 @@ using CaptureTool.Application.Settings.UpdateImageCaptureCursor;
 using CaptureTool.Application.Settings.UpdateVideoCaptureAutoCopy;
 using CaptureTool.Application.Settings.UpdateVideoCaptureAutoSave;
 using CaptureTool.Application.Settings.UpdateVideoCaptureDefaultLocalAudio;
+using CaptureTool.Domain.Capture;
 using Moq;
 
 namespace CaptureTool.Application.Tests.Settings;
@@ -438,6 +441,54 @@ public sealed class SettingsPageUseCaseTests
         string path = Path.Combine(Path.GetTempPath(), "CaptureToolTests", Guid.NewGuid().ToString());
         Directory.CreateDirectory(path);
         return path;
+    }
+
+    [TestMethod]
+    [DataRow(AudioFileFormat.Wav, ".wav")]
+    [DataRow(AudioFileFormat.Mp3, ".mp3")]
+    public async Task UpdateAudioFormat_PersistsCanonicalExtension(AudioFileFormat format, string extension)
+    {
+        var settings = CreatePersistingSettings();
+        var useCase = new UpdateAudioCaptureDefaultFormatUseCase(settings.Object, TestUseCaseExecutor.Instance);
+        var request = new UpdateAudioCaptureDefaultFormatRequest(format);
+
+        Assert.IsTrue(useCase.CanExecute(request));
+        var response = await useCase.ExecuteAsync(request, TestContext.CancellationToken);
+
+        Assert.IsTrue(response.Value!.Succeeded);
+        settings.Verify(service => service.TrySetAndSaveAsync(
+            CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat, extension, TestContext.CancellationToken), Times.Once);
+        Assert.AreEqual(extension, format.GetExtension());
+        Assert.AreEqual(format, AudioFileFormats.FromExtension(extension.ToUpperInvariant()));
+    }
+
+    [TestMethod]
+    public async Task UpdateAudioFormat_ReportsPersistenceFailure()
+    {
+        var settings = new Mock<ISettingsService>();
+        settings.Setup(service => service.TrySetAndSaveAsync(
+            CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat, ".mp3", TestContext.CancellationToken))
+            .ReturnsAsync(SettingsMutationResult.PersistenceFailed);
+        var useCase = new UpdateAudioCaptureDefaultFormatUseCase(settings.Object, TestUseCaseExecutor.Instance);
+
+        var response = await useCase.ExecuteAsync(new(AudioFileFormat.Mp3), TestContext.CancellationToken);
+
+        Assert.IsFalse(response.Value!.Succeeded);
+    }
+
+    [TestMethod]
+    public async Task UpdateAudioFormat_InvalidFormatsCannotWriteOrMasqueradeAsWav()
+    {
+        var settings = new Mock<ISettingsService>(MockBehavior.Strict);
+        var useCase = new UpdateAudioCaptureDefaultFormatUseCase(settings.Object, TestUseCaseExecutor.Instance);
+        var request = new UpdateAudioCaptureDefaultFormatRequest((AudioFileFormat)99);
+
+        Assert.IsFalse(useCase.CanExecute(request));
+        Assert.IsFalse((await useCase.ExecuteAsync(request, TestContext.CancellationToken)).Value!.Succeeded);
+        settings.VerifyNoOtherCalls();
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => request.Format.GetExtension());
+        Assert.IsNull(AudioFileFormats.FromExtension(".mp4"));
+        Assert.IsNull(AudioFileFormats.FromExtension("track.mp3"));
     }
 
     private static Mock<ISettingsService> CreatePersistingSettings()

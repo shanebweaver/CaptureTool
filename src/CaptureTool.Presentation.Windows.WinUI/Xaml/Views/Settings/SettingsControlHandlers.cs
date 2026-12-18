@@ -6,6 +6,32 @@ namespace CaptureTool.Presentation.Windows.WinUI.Xaml.Views.Settings;
 
 internal static class SettingsControlHandlers
 {
+    public static async Task UpdateSelectionAsync(
+        ComboBox control,
+        SettingsSectionViewModel viewModel,
+        Func<int> committedIndex,
+        IAsyncRelayCommand<int> command)
+    {
+        int selected = control.SelectedIndex;
+        if (!control.IsLoaded || viewModel.IsRefreshing || !control.IsEnabled ||
+            selected < 0 || selected == committedIndex())
+        {
+            return;
+        }
+
+        control.IsEnabled = false;
+        try
+        {
+            await command.ExecuteAsync(selected);
+        }
+        finally
+        {
+            // A rejected edit does not raise PropertyChanged when the saved index is unchanged.
+            control.SelectedIndex = committedIndex();
+            control.IsEnabled = true;
+        }
+    }
+
     public static async Task UpdateToggleAsync(
         ToggleSwitch toggle,
         SettingsSectionViewModel viewModel,

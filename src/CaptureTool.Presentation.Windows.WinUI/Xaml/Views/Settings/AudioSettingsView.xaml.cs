@@ -14,6 +14,15 @@ public sealed partial class AudioSettingsView : UserControl
         InitializeComponent();
     }
 
+    private async void AudioFormatComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox control)
+        {
+            await SettingsControlHandlers.UpdateSelectionAsync(control, ViewModel,
+                () => ViewModel.SelectedAudioFormatIndex, ViewModel.UpdateAudioFormatCommand);
+        }
+    }
+
     private async void AudioDefaultLocalAudioToggleSwitch_Toggled(object sender, RoutedEventArgs e)
     {
         if (sender is ToggleSwitch toggle)

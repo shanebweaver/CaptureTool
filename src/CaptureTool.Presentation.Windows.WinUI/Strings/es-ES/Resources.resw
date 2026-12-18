@@ -1230,11 +1230,26 @@ Ajuste la tolerancia para eliminar el fondo y desature el color clave para limpi
   <data name="Settings_AudioDefaultLocalAudio_Toggle.OffContent" xml:space="preserve">
     <value>Desactivado</value>
   </data>
+  <data name="Settings_AudioFormat_Header.Text" xml:space="preserve">
+    <value>Formato predeterminado para guardar audio</value>
+  </data>
+  <data name="Settings_AudioFormat_Subtitle.Text" xml:space="preserve">
+    <value>Elige el formato de archivo para las nuevas grabaciones de audio.</value>
+  </data>
+  <data name="Settings_AudioFormat_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>Formato predeterminado para guardar audio</value>
+  </data>
+  <data name="Settings_AudioFormat_Wav.Content" xml:space="preserve">
+    <value>WAV (.wav)</value>
+  </data>
+  <data name="Settings_AudioFormat_Mp3.Content" xml:space="preserve">
+    <value>MP3 (.mp3)</value>
+  </data>
   <data name="Settings_AudioAutoCopy_HeaderLabel.Text" xml:space="preserve">
     <value>Copiar audio después de grabar</value>
   </data>
   <data name="Settings_AudioAutoCopy_SubtitleLabel.Text" xml:space="preserve">
-    <value>Colocar grabaciones WAV completadas en el portapapeles.</value>
+    <value>Copiar las grabaciones de audio terminadas al portapapeles.</value>
   </data>
   <data name="Settings_AudioAutoCopy_Toggle.OnContent" xml:space="preserve">
     <value>Activado</value>
@@ -1246,7 +1261,7 @@ Ajuste la tolerancia para eliminar el fondo y desature el color clave para limpi
     <value>Guardar audio después de grabar</value>
   </data>
   <data name="Settings_AudioAutoSave_SubtitleLabel.Text" xml:space="preserve">
-    <value>Guardar grabaciones WAV completadas en tu carpeta de audio.</value>
+    <value>Guardar las grabaciones terminadas en tu carpeta de audio.</value>
   </data>
   <data name="Settings_AudioAutoSave_Toggle.OnContent" xml:space="preserve">
     <value>Activado</value>
@@ -2112,4 +2127,16 @@ Ajuste la tolerancia para eliminar el fondo y desature el color clave para limpi
   </data>
   <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>Posición</value></data>
   <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>Duración</value></data>
+  <data name="AudioExport_Progress.Text" xml:space="preserve">
+    <value>Guardando audio…</value>
+  </data>
+  <data name="AudioExport_Cancel.Content" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="AudioExport_Replace" xml:space="preserve">
+    <value>¿Reemplazar este archivo?</value>
+  </data>
+  <data name="AudioExport_ExtensionMismatch" xml:space="preserve">
+    <value>Elige una extensión de archivo que coincida con el formato de audio seleccionado.</value>
+  </data>
 </root>

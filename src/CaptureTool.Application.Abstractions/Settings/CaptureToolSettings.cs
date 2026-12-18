@@ -1,4 +1,5 @@
 using CaptureTool.Application.Abstractions.Settings.Definitions;
+using CaptureTool.Domain.Capture;
 
 namespace CaptureTool.Application.Abstractions.Settings;
 
@@ -21,7 +22,11 @@ public static partial class CaptureToolSettings
     public static readonly IBoolSettingDefinition Settings_CaptureAnalysis_OnboardingSeen = new BoolSettingDefinition("Settings_CaptureAnalysis_OnboardingSeen", false);
     public static readonly IBoolSettingDefinition VerboseLogging = new BoolSettingDefinition("VerboseLogging", false);
     public static readonly IBoolSettingDefinition Settings_VideoCapture_DefaultLocalAudioEnabled = new BoolSettingDefinition("Settings_VideoCapture_DefaultLocalAudioEnabled", true);
+    public static readonly IStringSettingDefinition Settings_AudioCapture_DefaultSaveFormat = new StringSettingDefinition("Settings_AudioCapture_DefaultSaveFormat", AudioFileFormats.WavExtension);
     public static readonly IBoolSettingDefinition Settings_AudioCapture_DefaultLocalAudioEnabled = new BoolSettingDefinition("Settings_AudioCapture_DefaultLocalAudioEnabled", true);
     public static readonly IBoolSettingDefinition Settings_Edit_WarnBeforeDiscard = new BoolSettingDefinition("Settings_Edit_WarnBeforeDiscard", true);
     public static readonly IBoolSettingDefinition Settings_Capture_WarnBeforeDiscard = new BoolSettingDefinition("Settings_Capture_WarnBeforeDiscard", true);
+
+    public static AudioFileFormat GetDefaultAudioFormat(this ISettingsService settings)
+        => AudioFileFormats.FromExtension(settings.Get(Settings_AudioCapture_DefaultSaveFormat)) ?? AudioFileFormat.Wav;
 }

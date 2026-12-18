@@ -1,0 +1,3 @@
+namespace CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureDefaultFormat;
+
+public sealed record UpdateAudioCaptureDefaultFormatResponse(bool Succeeded);

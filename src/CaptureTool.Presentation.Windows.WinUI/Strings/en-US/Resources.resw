@@ -1468,11 +1468,26 @@ Adjust the tolerance to remove the background, then desaturate the key color to 
   <data name="Settings_AudioDefaultLocalAudio_Toggle.OffContent" xml:space="preserve">
     <value>Off</value>
   </data>
+  <data name="Settings_AudioFormat_Header.Text" xml:space="preserve">
+    <value>Default audio save format</value>
+  </data>
+  <data name="Settings_AudioFormat_Subtitle.Text" xml:space="preserve">
+    <value>Choose the file format for new audio recordings.</value>
+  </data>
+  <data name="Settings_AudioFormat_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>Default audio save format</value>
+  </data>
+  <data name="Settings_AudioFormat_Wav.Content" xml:space="preserve">
+    <value>WAV (.wav)</value>
+  </data>
+  <data name="Settings_AudioFormat_Mp3.Content" xml:space="preserve">
+    <value>MP3 (.mp3)</value>
+  </data>
   <data name="Settings_AudioAutoCopy_HeaderLabel.Text" xml:space="preserve">
     <value>Copy audio after recording</value>
   </data>
   <data name="Settings_AudioAutoCopy_SubtitleLabel.Text" xml:space="preserve">
-    <value>Place completed WAV recordings on the clipboard.</value>
+    <value>Place completed audio recordings on the clipboard.</value>
   </data>
   <data name="Settings_AudioAutoCopy_Toggle.OnContent" xml:space="preserve">
     <value>On</value>
@@ -1484,7 +1499,7 @@ Adjust the tolerance to remove the background, then desaturate the key color to 
     <value>Save audio after recording</value>
   </data>
   <data name="Settings_AudioAutoSave_SubtitleLabel.Text" xml:space="preserve">
-    <value>Save completed WAV recordings to your audio folder.</value>
+    <value>Save completed audio recordings to your audio folder.</value>
   </data>
   <data name="Settings_AudioAutoSave_Toggle.OnContent" xml:space="preserve">
     <value>On</value>
@@ -2398,4 +2413,16 @@ Adjust the tolerance to remove the background, then desaturate the key color to 
   <data name="AudioWaveform_RecordedTime" xml:space="preserve"><value>Recorded {0}</value></data>
   <data name="AudioWaveform_PositionOfDuration" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="AudioWaveform_UnknownDuration" xml:space="preserve"><value>unknown duration</value></data>
+  <data name="AudioExport_Progress.Text" xml:space="preserve">
+    <value>Saving audio…</value>
+  </data>
+  <data name="AudioExport_Cancel.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="AudioExport_Replace" xml:space="preserve">
+    <value>Replace this file?</value>
+  </data>
+  <data name="AudioExport_ExtensionMismatch" xml:space="preserve">
+    <value>Choose a file extension that matches the selected audio format.</value>
+  </data>
 </root>
