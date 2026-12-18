@@ -264,7 +264,7 @@ Para consultas sobre privacidad, escriba a shanebweaver@gmail.com.</value>
     <value>Código abierto</value>
   </data>
   <data name="About_OpenSourceDescription.Text" xml:space="preserve">
-    <value>Explore Capture Tool en GitHub. La licencia MIT permite reutilizar el código en proyectos personales y comerciales.</value>
+    <value>Capture Tool es de código abierto y está disponible en GitHub.</value>
   </data>
   <data name="About_ViewResumeButtonLabel.Text" xml:space="preserve">
     <value>Ver currículum</value>

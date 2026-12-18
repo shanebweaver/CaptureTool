@@ -264,7 +264,7 @@ Microsoft 可能会根据其隐私声明单独处理与下载、购买、反馈�
     <value>开源</value>
   </data>
   <data name="About_OpenSourceDescription.Text" xml:space="preserve">
-    <value>您可以在 GitHub 上查看 Capture Tool 的源代码。MIT 许可证允许您在个人和商业项目中复用代码。</value>
+    <value>Capture Tool 是开源项目，源代码可在 GitHub 上查看。</value>
   </data>
   <data name="About_ViewResumeButtonLabel.Text" xml:space="preserve">
     <value>查看简历</value>

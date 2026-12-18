@@ -264,7 +264,7 @@ Microsoft может отдельно обрабатывать данные о �
     <value>Открытый исходный код</value>
   </data>
   <data name="About_OpenSourceDescription.Text" xml:space="preserve">
-    <value>Исходный код Capture Tool доступен на GitHub. Лицензия MIT позволяет использовать его в личных и коммерческих проектах.</value>
+    <value>Исходный код Capture Tool открыт и доступен на GitHub.</value>
   </data>
   <data name="About_ViewResumeButtonLabel.Text" xml:space="preserve">
     <value>Посмотреть резюме</value>

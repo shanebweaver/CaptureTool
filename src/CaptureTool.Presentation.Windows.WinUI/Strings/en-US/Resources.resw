@@ -311,7 +311,7 @@ For privacy questions, email shanebweaver@gmail.com.</value>
     <comment>The heading for the open source project information on the about page.</comment>
   </data>
   <data name="About_OpenSourceDescription.Text" xml:space="preserve">
-    <value>Explore Capture Tool on GitHub. The MIT License allows you to reuse the code in personal and commercial projects.</value>
+    <value>Capture Tool is open source and available on GitHub.</value>
     <comment>The description for the open source project information on the about page.</comment>
   </data>
   <data name="About_ViewResumeButtonLabel.Text" xml:space="preserve">

@@ -264,7 +264,7 @@ Bei Fragen zum Datenschutz schreiben Sie an shanebweaver@gmail.com.</value>
     <value>Open Source</value>
   </data>
   <data name="About_OpenSourceDescription.Text" xml:space="preserve">
-    <value>Auf GitHub finden Sie den Quellcode von Capture Tool. Die MIT-Lizenz erlaubt die Wiederverwendung in privaten und kommerziellen Projekten.</value>
+    <value>Capture Tool ist Open Source und auf GitHub verfügbar.</value>
   </data>
   <data name="About_ViewResumeButtonLabel.Text" xml:space="preserve">
     <value>Lebenslauf ansehen</value>
