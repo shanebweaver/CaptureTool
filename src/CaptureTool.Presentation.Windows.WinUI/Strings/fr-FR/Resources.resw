@@ -1266,11 +1266,26 @@ SOFTWARE.
   <data name="Settings_AudioDefaultLocalAudio_Toggle.OffContent" xml:space="preserve">
     <value>Désactivé</value>
   </data>
+  <data name="Settings_AudioFormat_Header.Text" xml:space="preserve">
+    <value>Format audio par défaut</value>
+  </data>
+  <data name="Settings_AudioFormat_Subtitle.Text" xml:space="preserve">
+    <value>Choisissez le format de fichier des nouveaux enregistrements audio.</value>
+  </data>
+  <data name="Settings_AudioFormat_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>Format audio par défaut</value>
+  </data>
+  <data name="Settings_AudioFormat_Wav.Content" xml:space="preserve">
+    <value>WAV (.wav)</value>
+  </data>
+  <data name="Settings_AudioFormat_Mp3.Content" xml:space="preserve">
+    <value>MP3 (.mp3)</value>
+  </data>
   <data name="Settings_AudioAutoCopy_HeaderLabel.Text" xml:space="preserve">
     <value>Copier l’audio après l’enregistrement</value>
   </data>
   <data name="Settings_AudioAutoCopy_SubtitleLabel.Text" xml:space="preserve">
-    <value>Placer les enregistrements WAV terminés dans le presse-papiers.</value>
+    <value>Copier les enregistrements audio terminés dans le Presse-papiers.</value>
   </data>
   <data name="Settings_AudioAutoCopy_Toggle.OnContent" xml:space="preserve">
     <value>Activé</value>
@@ -1282,7 +1297,7 @@ SOFTWARE.
     <value>Enregistrer l’audio après l’enregistrement</value>
   </data>
   <data name="Settings_AudioAutoSave_SubtitleLabel.Text" xml:space="preserve">
-    <value>Enregistrer les enregistrements WAV terminés dans votre dossier audio.</value>
+    <value>Conserver les enregistrements terminés dans votre dossier audio.</value>
   </data>
   <data name="Settings_AudioAutoSave_Toggle.OnContent" xml:space="preserve">
     <value>Activé</value>

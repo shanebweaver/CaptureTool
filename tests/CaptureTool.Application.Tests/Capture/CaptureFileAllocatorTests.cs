@@ -8,6 +8,23 @@ namespace CaptureTool.Application.Tests.Capture;
 public sealed class CaptureFileAllocatorTests
 {
     [TestMethod]
+    public void GetUnusedPath_SkipsKnownCollisionsWithoutCreatingOrDeletingFiles()
+    {
+        var fileSystem = new Mock<IFileSystem>(MockBehavior.Strict);
+        fileSystem.Setup(f => f.CreateDirectory("recordings"));
+        fileSystem.Setup(f => f.FileExists(It.IsAny<string>()))
+            .Returns<string>(p => Path.GetFileName(p) == "file.mp3");
+        fileSystem.Setup(f => f.DirectoryExists(It.IsAny<string>()))
+            .Returns<string>(p => Path.GetFileName(p) == "folder.mp3");
+        var names = new Queue<string>(["file.mp3", "folder.mp3", "unused.mp3"]);
+        var allocator = new CaptureFileAllocator(fileSystem.Object);
+
+        string path = allocator.GetUnusedPath("recordings", names.Dequeue);
+
+        Assert.AreEqual(Path.Combine("recordings", "unused.mp3"), path);
+    }
+
+    [TestMethod]
     public void CopyToUniqueFile_WhenDiskFailureLeavesPartialDestination_DoesNotRetryOrMaskFailure()
     {
         var fileSystem = new Mock<IFileSystem>();

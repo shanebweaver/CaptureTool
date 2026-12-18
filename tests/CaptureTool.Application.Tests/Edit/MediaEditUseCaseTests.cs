@@ -80,13 +80,15 @@ public sealed class MediaEditUseCaseTests
     }
 
     [TestMethod]
-    public async Task SaveAudioFileUseCase_WithDestination_CopiesFile()
+    [DataRow(".wav", FilePickerType.Audio)]
+    [DataRow(".Mp3", FilePickerType.Mp3)]
+    public async Task SaveAudioFileUseCase_WithDestination_CopiesFile(string extension, FilePickerType pickerType)
     {
-        string sourcePath = await CreateTempFileAsync("source.wav", "audio");
-        string destinationPath = Path.Combine(CreateTestFolder(), "destination.wav");
+        string sourcePath = await CreateTempFileAsync("source" + extension, "audio");
+        string destinationPath = Path.Combine(CreateTestFolder(), "destination" + extension.ToLowerInvariant());
         var picker = new Mock<IFilePickerService>();
         picker
-            .Setup(service => service.PickSaveFileAsync(FilePickerType.Audio, UserFolder.Music))
+            .Setup(service => service.PickSaveFileAsync(pickerType, UserFolder.Music))
             .ReturnsAsync(new FileReference(destinationPath));
         var useCase = new SaveAudioFileUseCase(picker.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
 
@@ -94,6 +96,22 @@ public sealed class MediaEditUseCaseTests
 
         Assert.IsTrue(response.Saved);
         Assert.AreEqual("audio", await File.ReadAllTextAsync(destinationPath, TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task SaveAudioFileUseCase_DoesNotWriteMp3BytesToAWavTarget()
+    {
+        string source = await CreateTempFileAsync("source.mp3", "encoded audio");
+        string destination = await CreateTempFileAsync("existing.wav", "original");
+        var picker = new Mock<IFilePickerService>();
+        picker.Setup(p => p.PickSaveFileAsync(It.IsAny<FilePickerType>(), UserFolder.Music))
+            .ReturnsAsync(new FileReference(destination));
+        var useCase = new SaveAudioFileUseCase(picker.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+
+        var result = await useCase.ExecuteAsync(new(source), TestContext.CancellationToken);
+
+        Assert.IsFalse(result.Value!.Saved);
+        Assert.AreEqual("original", await File.ReadAllTextAsync(destination, TestContext.CancellationToken));
     }
 
     [TestMethod]

@@ -43,19 +43,10 @@ public sealed partial class GeneralSettingsView : UserControl
 
     private async void CaptureTypePreferenceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (IsLoaded && sender is ComboBox control && !ViewModel.IsRefreshing && control.IsEnabled &&
-            control.SelectedIndex >= 0 && control.SelectedIndex != ViewModel.SelectedCaptureTypePreferenceIndex)
+        if (sender is ComboBox control)
         {
-            control.IsEnabled = false;
-            try
-            {
-                await ViewModel.UpdateCaptureTypePreferenceCommand.ExecuteAsync(control.SelectedIndex);
-            }
-            finally
-            {
-                control.SelectedIndex = ViewModel.SelectedCaptureTypePreferenceIndex;
-                control.IsEnabled = true;
-            }
+            await SettingsControlHandlers.UpdateSelectionAsync(control, ViewModel,
+                () => ViewModel.SelectedCaptureTypePreferenceIndex, ViewModel.UpdateCaptureTypePreferenceCommand);
         }
     }
 }

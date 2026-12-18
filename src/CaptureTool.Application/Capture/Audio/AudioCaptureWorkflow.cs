@@ -72,9 +72,14 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
         }
         TrackCapture(TelemetryEvents.CaptureRequested);
 
-        string tempAudioPath = _fileAllocator.ReserveUniqueFile(
-            _storageService.GetApplicationRetainedCaptureFolderPath(),
-            _fileNameGenerator.GetNewCaptureFileName);
+        AudioFileFormat format = _settingsService.GetDefaultAudioFormat();
+        string folder = _storageService.GetApplicationRetainedCaptureFolderPath();
+        string CreateFileName() => _fileNameGenerator.GetNewCaptureFileName(format);
+        // WAV writes into our reservation. CaptureKit owns the pending MP3 and
+        // publishes it exclusively at Stop, so its destination must remain absent.
+        string tempAudioPath = format == AudioFileFormat.Wav
+            ? _fileAllocator.ReserveUniqueFile(folder, CreateFileName)
+            : _fileAllocator.GetUnusedPath(folder, CreateFileName);
 
         AudioCaptureSession? session = null;
 
@@ -82,7 +87,7 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
         {
             lock (_audioRoutingLock)
             {
-                session = _stateStore.StartSession(tempAudioPath);
+                session = _stateStore.StartSession(tempAudioPath, format);
                 // Establish the source before Start can deliver the first accepted buffer.
                 CaptureStateChanged?.Invoke(this, new(AudioCaptureState.Recording, SessionId: session.Id));
                 _audioRecorder.StartCapture(session.CreateRecordingOptions());
@@ -97,7 +102,7 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
                     AudioCaptureFailure.FromException(AudioCaptureFailureStage.RecorderStart, exception), session.Id));
             }
 
-            _fileAllocator.TryDeleteFile(tempAudioPath);
+            if (format == AudioFileFormat.Wav) _fileAllocator.TryDeleteFile(tempAudioPath);
             TrackCapture(TelemetryEvents.CaptureFailed, TelemetryOutcomes.Failed);
             throw;
         }
@@ -107,8 +112,8 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
 
     public AudioFile StopCapture()
     {
-        Guid sessionId = _stateStore.GetRequiredActiveSessionId();
-        _stateStore.BeginFinalization(sessionId);
+        AudioCaptureSession session = _stateStore.BeginFinalization();
+        Guid sessionId = session.Id;
         AudioCaptureFailure? failure = null;
         AudioCaptureFailureStage failureStage = AudioCaptureFailureStage.RecorderStop;
 
@@ -116,6 +121,8 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
         {
             CaptureStateChanged?.Invoke(this, new(AudioCaptureState.Finalizing, SessionId: sessionId));
             AudioFile audioFile = _audioRecorder.StopCapture();
+            if (AudioFileFormats.FromExtension(Path.GetExtension(audioFile.FilePath)) != session.Format)
+                throw new InvalidDataException("The finalized audio format does not match the recording.");
             failureStage = AudioCaptureFailureStage.PostProcessing;
 
             NewAudioCaptured?.Invoke(this, audioFile);
@@ -125,6 +132,9 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
         }
         catch (Exception exception)
         {
+            if (failureStage == AudioCaptureFailureStage.RecorderStop && session.Format == AudioFileFormat.Wav)
+                _fileAllocator.TryDeleteFile(session.TempAudioPath);
+
             failure = AudioCaptureFailure.FromException(failureStage, exception);
             TrackCapture(TelemetryEvents.CaptureFailed, TelemetryOutcomes.Failed);
             throw;
@@ -140,16 +150,23 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
 
     public void CancelCapture()
     {
-        AudioCaptureSession? session = _stateStore.GetCancelableSession();
-        if (session is null)
-        {
-            return;
-        }
+        AudioCaptureSession? session = _stateStore.TryBeginCancellation();
+        if (session is null) return;
 
-        AudioFile? audioFile;
         try
         {
-            audioFile = _audioRecorder.StopCapture();
+            try
+            {
+                _audioRecorder.CancelCapture();
+            }
+            catch
+            {
+                if (session.Format == AudioFileFormat.Wav) _fileAllocator.TryDeleteFile(session.TempAudioPath);
+                throw;
+            }
+
+            if (session.Format == AudioFileFormat.Wav) DeleteCanceledAudioFile(session.TempAudioPath);
+            TrackCapture(TelemetryEvents.CaptureCanceled, TelemetryOutcomes.Canceled);
         }
         catch
         {
@@ -160,23 +177,6 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
         {
             _stateStore.StopSession(session.Id);
             CaptureStateChanged?.Invoke(this, new AudioCaptureStateChange(AudioCaptureState.Stopped, SessionId: session.Id));
-        }
-
-        try
-        {
-            DeleteCanceledAudioFile(session.TempAudioPath);
-            if (audioFile is not null &&
-                !string.Equals(audioFile.FilePath, session.TempAudioPath, StringComparison.OrdinalIgnoreCase))
-            {
-                DeleteCanceledAudioFile(audioFile.FilePath);
-            }
-
-            TrackCapture(TelemetryEvents.CaptureCanceled, TelemetryOutcomes.Canceled);
-        }
-        catch
-        {
-            TrackCapture(TelemetryEvents.CaptureFailed, TelemetryOutcomes.Failed);
-            throw;
         }
     }
 
@@ -249,7 +249,7 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
                 return (current, false);
             }
 
-            if (current.IsRecording)
+            if (current.CaptureState is AudioCaptureState.Recording or AudioCaptureState.Paused)
             {
                 applyToRecorder(candidate);
             }

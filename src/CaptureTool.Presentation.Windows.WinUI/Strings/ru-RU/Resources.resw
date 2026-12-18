@@ -1266,11 +1266,26 @@ SOFTWARE.
   <data name="Settings_AudioDefaultLocalAudio_Toggle.OffContent" xml:space="preserve">
     <value>Выкл.</value>
   </data>
+  <data name="Settings_AudioFormat_Header.Text" xml:space="preserve">
+    <value>Формат сохранения аудио по умолчанию</value>
+  </data>
+  <data name="Settings_AudioFormat_Subtitle.Text" xml:space="preserve">
+    <value>Выберите формат файла для новых аудиозаписей.</value>
+  </data>
+  <data name="Settings_AudioFormat_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>Формат сохранения аудио по умолчанию</value>
+  </data>
+  <data name="Settings_AudioFormat_Wav.Content" xml:space="preserve">
+    <value>WAV (.wav)</value>
+  </data>
+  <data name="Settings_AudioFormat_Mp3.Content" xml:space="preserve">
+    <value>MP3 (.mp3)</value>
+  </data>
   <data name="Settings_AudioAutoCopy_HeaderLabel.Text" xml:space="preserve">
     <value>Копировать аудио после записи</value>
   </data>
   <data name="Settings_AudioAutoCopy_SubtitleLabel.Text" xml:space="preserve">
-    <value>Помещать завершенные WAV-записи в буфер обмена.</value>
+    <value>Копировать готовые аудиозаписи в буфер обмена.</value>
   </data>
   <data name="Settings_AudioAutoCopy_Toggle.OnContent" xml:space="preserve">
     <value>Вкл.</value>
@@ -1282,7 +1297,7 @@ SOFTWARE.
     <value>Сохранять аудио после записи</value>
   </data>
   <data name="Settings_AudioAutoSave_SubtitleLabel.Text" xml:space="preserve">
-    <value>Сохранять завершенные WAV-записи в папку аудио.</value>
+    <value>Сохранять готовые аудиозаписи в папку аудио.</value>
   </data>
   <data name="Settings_AudioAutoSave_Toggle.OnContent" xml:space="preserve">
     <value>Вкл.</value>

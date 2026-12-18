@@ -26,7 +26,7 @@ internal sealed class AudioCaptureStateStore
         }
     }
 
-    public AudioCaptureSession StartSession(string tempAudioPath)
+    public AudioCaptureSession StartSession(string tempAudioPath, AudioFileFormat format)
     {
         lock (_lock)
         {
@@ -35,7 +35,7 @@ internal sealed class AudioCaptureStateStore
                 throw new InvalidOperationException("Audio capture is already in progress.");
             }
 
-            _activeSession = new AudioCaptureSession(tempAudioPath, _idleSettings);
+            _activeSession = new AudioCaptureSession(tempAudioPath, _idleSettings, format);
             return _activeSession;
         }
     }
@@ -62,18 +62,26 @@ internal sealed class AudioCaptureStateStore
         }
     }
 
-    public void BeginFinalization(Guid sessionId)
-    {
-        lock (_lock) GetRequiredSession(sessionId).BeginFinalization();
-    }
-
-    public AudioCaptureSession? GetCancelableSession()
+    public AudioCaptureSession BeginFinalization()
     {
         lock (_lock)
         {
-            return _activeSession?.IsRecording == true
-                ? _activeSession
-                : null;
+            var session = _activeSession ?? throw new InvalidOperationException("Audio capture is not in progress.");
+            session.BeginFinalization();
+            return session;
+        }
+    }
+
+    public AudioCaptureSession? TryBeginCancellation()
+    {
+        lock (_lock)
+        {
+            if (_activeSession?.CaptureState is not (AudioCaptureState.Recording or AudioCaptureState.Paused))
+                return null;
+
+            // Only one of Stop and Cancel may finish a recording.
+            _activeSession.BeginFinalization();
+            return _activeSession;
         }
     }
 

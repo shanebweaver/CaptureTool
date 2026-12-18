@@ -1,6 +1,7 @@
 using CaptureTool.Application.Capture.Audio;
 using CaptureTool.Application.Capture.Image;
 using CaptureTool.Application.Capture.Video;
+using CaptureTool.Domain.Capture;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
@@ -30,7 +31,8 @@ public sealed class CaptureFileNameGeneratorTests
     {
         var generator = new AudioCaptureFileNameGenerator(TestClock.Instance);
 
-        AssertUniqueCanonicalNames(generator.GetNewCaptureFileName, "wav");
+        AssertUniqueCanonicalNames(() => generator.GetNewCaptureFileName(AudioFileFormat.Wav), "wav");
+        AssertUniqueCanonicalNames(() => generator.GetNewCaptureFileName(AudioFileFormat.Mp3), "mp3");
     }
 
     private static void AssertUniqueCanonicalNames(Func<string> createFileName, string extension)

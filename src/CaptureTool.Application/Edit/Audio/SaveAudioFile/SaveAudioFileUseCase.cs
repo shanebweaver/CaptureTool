@@ -4,6 +4,7 @@ using CaptureTool.Application.Abstractions.Files;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
 using CaptureTool.Application.UseCases;
+using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
 
 namespace CaptureTool.Application.Edit.Audio.SaveAudioFile;
@@ -46,9 +47,14 @@ internal sealed class SaveAudioFileUseCase : ISaveAudioFileUseCase
                     return new SaveAudioFileResponse(false);
                 }
 
+                // A direct copy must keep the source encoding, regardless of the recording preference.
+                var format = AudioFileFormats.FromExtension(Path.GetExtension(filePath));
+                if (format is null) return new SaveAudioFileResponse(false);
+
                 var name = _names == null ? null : await _names.GetNameAsync(request.SourcePath ?? request.AudioFilePath, cancellationToken);
-                FileReference? file = await _filePickerService.PickSaveFileAsync(FilePickerType.Audio, UserFolder.Music, name?.SuggestedFileName());
-                if (file is null)
+                var pickerType = format == AudioFileFormat.Mp3 ? FilePickerType.Mp3 : FilePickerType.Audio;
+                FileReference? file = await _filePickerService.PickSaveFileAsync(pickerType, UserFolder.Music, name?.SuggestedFileName());
+                if (file is null || AudioFileFormats.FromExtension(Path.GetExtension(file.FilePath)) != format)
                 {
                     return new SaveAudioFileResponse(false);
                 }

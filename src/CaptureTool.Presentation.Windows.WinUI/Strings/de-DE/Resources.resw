@@ -1260,11 +1260,26 @@ SOFTWARE.
   <data name="Settings_AudioDefaultLocalAudio_Toggle.OffContent" xml:space="preserve">
     <value>Aus</value>
   </data>
+  <data name="Settings_AudioFormat_Header.Text" xml:space="preserve">
+    <value>Standardformat für Audioaufnahmen</value>
+  </data>
+  <data name="Settings_AudioFormat_Subtitle.Text" xml:space="preserve">
+    <value>Wählen Sie das Dateiformat für neue Audioaufnahmen aus.</value>
+  </data>
+  <data name="Settings_AudioFormat_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>Standardformat für Audioaufnahmen</value>
+  </data>
+  <data name="Settings_AudioFormat_Wav.Content" xml:space="preserve">
+    <value>WAV (.wav)</value>
+  </data>
+  <data name="Settings_AudioFormat_Mp3.Content" xml:space="preserve">
+    <value>MP3 (.mp3)</value>
+  </data>
   <data name="Settings_AudioAutoCopy_HeaderLabel.Text" xml:space="preserve">
     <value>Audio nach der Aufnahme kopieren</value>
   </data>
   <data name="Settings_AudioAutoCopy_SubtitleLabel.Text" xml:space="preserve">
-    <value>Fertige WAV-Aufnahmen in die Zwischenablage kopieren.</value>
+    <value>Fertige Audioaufnahmen in die Zwischenablage kopieren.</value>
   </data>
   <data name="Settings_AudioAutoCopy_Toggle.OnContent" xml:space="preserve">
     <value>Ein</value>
@@ -1276,7 +1291,7 @@ SOFTWARE.
     <value>Audio nach der Aufnahme speichern</value>
   </data>
   <data name="Settings_AudioAutoSave_SubtitleLabel.Text" xml:space="preserve">
-    <value>Fertige WAV-Aufnahmen in Ihrem Audioordner speichern.</value>
+    <value>Fertige Audioaufnahmen in Ihrem Audioordner speichern.</value>
   </data>
   <data name="Settings_AudioAutoSave_Toggle.OnContent" xml:space="preserve">
     <value>Ein</value>

@@ -1,5 +1,6 @@
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.Windowing;
+using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
 using Windows.Storage;
 using Windows.Storage.Pickers;
@@ -125,10 +126,13 @@ public sealed partial class WindowsFilePickerService : IFilePickerService
                 break;
 
             case FilePickerType.Audio:
+            case FilePickerType.Mp3:
                 unsafe
                 {
+                    bool mp3 = fileType == FilePickerType.Mp3;
+                    string extension = mp3 ? AudioFileFormats.Mp3Extension : AudioFileFormats.WavExtension;
 #pragma warning disable IDE0028 // Simplify collection initialization
-                    filePicker.FileTypeChoices.Add("WAV", new List<string>() { ".wav" });
+                    filePicker.FileTypeChoices.Add(mp3 ? "MP3" : "WAV", new List<string>() { extension });
 #pragma warning restore IDE0028 // Simplify collection initialization
                 }
                 break;
