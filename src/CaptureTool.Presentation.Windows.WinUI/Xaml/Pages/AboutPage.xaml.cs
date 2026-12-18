@@ -54,7 +54,8 @@ public sealed partial class AboutPage : AboutPageBase
             Content = new TextBlock()
             {
                 Text = details.content,
-                TextWrapping = TextWrapping.WrapWholeWords,
+                IsTextSelectionEnabled = true,
+                TextWrapping = TextWrapping.Wrap,
                 Padding = new(0, 0, 12, 0)
             }
         };

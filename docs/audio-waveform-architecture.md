@@ -191,7 +191,7 @@ The originally pinned CaptureKit.Abstractions 2.0.0 package identifies source co
 - The WAV writer omits padding after a final odd-length data chunk. The extracted
   reader accepts that producer convention and still validates payload bounds.
 
-CaptureKit 2.1.0 supplies the missing contract through the additive
+CaptureKit 2.1.0 introduced the
 `IRecordedAudioCaptureSession.SampleRecorded` event. It identifies PCM versus
 float (including extensible valid-bit precision), numbers only accepted frames,
 excludes pause time, and drains callbacks on stop/unregistration. Failed writes
@@ -244,10 +244,11 @@ these contracts; they do not replace a full manual screen-reader acceptance pass
 
 ### Local CaptureKit packages
 
-CaptureTool references **2.1.0** of both `CaptureKit.Abstractions` and
-`CaptureKit.Windows`. Once NuGet indexes both packages, a normal restore is enough.
+`CaptureKitPackageVersion` in [Directory.Packages.props](../Directory.Packages.props)
+pins both `CaptureKit.Abstractions` and `CaptureKit.Windows` to the same version.
+Once NuGet indexes both packages, a normal restore is enough.
 To test before publication, run `.\build.ps1 -Configuration Release -Platforms x64,ARM64`
-in the CaptureKit 2.1.0 checkout. From the CaptureTool root, add the package output
+in the matching CaptureKit checkout. From the CaptureTool root, add the package output
 directory for that restore only.
 
 ```powershell

@@ -193,24 +193,25 @@
     <value>文件</value>
   </data>
   <data name="About_DisclaimerOfLiability_DialogContent" xml:space="preserve">
-    <value>本应用按“现状”提供，不附带任何明示或暗示的保证。开发者不对任何形式的滥用承担责任，包括但不限于捕获或传播非法内容。</value>
+    <value>在法律允许的范围内，Capture Tool 按“现状”提供，不附带任何明示或默示的担保。开发者在法律允许的范围内不对因使用或无法使用本应用造成的损失承担责任，包括录制失败或数据丢失。您依法享有的不可放弃的权利和救济不受影响。
+
+请先检查重要的录制内容，再据此采取行动。文字识别、转录和 AI 生成的结果可能有误。</value>
   </data>
   <data name="About_TermsOfUse_DialogContent" xml:space="preserve">
-    <value>使用本应用即表示您同意以下条款：
+    <value>使用 Capture Tool
+任何人都可以在家中或工作中使用 Capture Tool，包括用于商业项目。任何规模的组织均可在内部部署本应用，无需另行取得商业使用许可。
 
-用途与预期使用 本应用仅供合法的个人用途，用于在您的设备上捕获、编辑和保存图像。任何其他用途，包括但不限于未经授权的监控、骚扰或非法活动，均被严格禁止。
+录制和分享
+您可以使用和出售自己的屏幕截图、视频、录音和其他成果。请遵守适用法律和保密义务，尊重他人的隐私和著作权。录制或分享前，请履行必要的告知义务并取得所需的许可和同意。请检查系统音频和麦克风设置。即使麦克风已静音，系统音频仍可能录入他人的声音。
 
-无数据收集 本应用不会收集、存储或传输任何个人数据。正常使用期间，可能会在系统指定的位置写入临时文件，用于图像预览或编辑等内部功能。这些文件由操作系统负责管理。
-
-用户责任 您对使用本应用创建、捕获或存储的任何内容承担全部责任。开发者不监控或访问用户数据，对用户行为亦不承担任何责任。
-
-无担保条款 本应用按“现状”提供，不附带任何形式的担保。开发者不对因使用本应用可能导致的任何损害、损失或法律问题承担责任。</value>
+软件权利
+Capture Tool 采用 MIT 许可证。您可以使用、修改、再分发和销售代码。请在软件的所有副本或实质性部分中保留版权声明和许可声明。第三方组件受各自的许可协议约束。适用的商店条款仍然有效。</value>
   </data>
   <data name="About_TermsOfUse_DialogTitle" xml:space="preserve">
     <value>使用条款</value>
   </data>
   <data name="About_Copyright.Text" xml:space="preserve">
-    <value>© 2026 Shane Weaver。保留所有权利。</value>
+    <value>© 2025–2026 Shane Weaver</value>
   </data>
   <data name="About_DisclaimerOfLiability_ButtonLabel.Text" xml:space="preserve">
     <value>免责声明</value>
@@ -222,11 +223,27 @@
     <value>使用条款</value>
   </data>
   <data name="About_PrivacyPolicy_DialogContent" xml:space="preserve">
-    <value>本应用不会收集、存储或传输任何个人数据或用户生成的内容。所有被捕获或编辑的图像仅保存在用户设备上，开发者无法访问。
+    <value>Capture Tool 使用的数据
+应用在这台电脑上处理您捕获或打开的内容，包括屏幕截图、视频、系统音频和麦克风输入。这些内容可能包含个人信息。Capture Tool 不会将您的截图或录制内容发送给开发者。
 
-在正常使用过程中，系统可能会在指定的临时文件夹中创建并存储临时文件（例如用于编辑或图像预览）。这些文件由操作系统管理，并会定期自动清除。
+文件和历史记录
+即使关闭自动保存，应用也会保留截图和录制内容的本地副本。如果您使用的是商店版本，可将以下路径粘贴到文件资源管理器中，查看或删除这些副本。
+%LOCALAPPDATA%\Packages\1206Weaver.65288EF293C1E_65xc5fd1yxhdr\LocalState\Captures
 
-使用本应用即表示您确认对在设备上创建或保存的内容负有管理责任。</value>
+默认情况下，应用会将内容自动保存到另一个文件夹，并复制到 Windows 剪贴板。您可以在“设置”中分别更改这两项。应用还会在本地存储设置、启动次数、文件路径和最近的活动。清除历史记录或在“设置 &gt; 高级”中清理未使用的临时文件会保留截图和录制内容。请单独删除已保存的副本。
+
+分享
+其他应用可以读取剪贴板。剪贴板历史记录、同步和备份功能可能会保留或传输副本。分享内容、打开链接、使用外部编辑器或云文件夹时，数据可能会发送给您选择的应用和服务。
+
+本地分析
+经您同意后，AI 会在这台电脑上运行，可能需要下载模型。Windows 使用您的账户保护已保存的分析结果，包括识别出的文字、转录文本和摘要。此保护不涵盖媒体文件。您可以在“设置 &gt; 隐私”中关闭 AI，也可以单独删除分析结果。
+
+使用情况和诊断
+经您同意后，Capture Tool 会将功能使用情况、部分设置和操作结果发送给 Microsoft Store 服务，用于生成汇总报告，帮助开发者改进应用。这些事件不包含截图、录制内容、文件名和路径、剪贴板内容或分析结果。您可以在“设置 &gt; 隐私”中停止发送。本地诊断日志可能包含文件路径。分享前请检查导出的日志。
+
+Microsoft 可能会根据其隐私声明单独处理与下载、购买、反馈和诊断相关的数据。请参阅 https://privacy.microsoft.com/privacystatement。
+
+如有隐私问题，请发送邮件至 shanebweaver@gmail.com。</value>
   </data>
   <data name="About_DisclaimerOfLiability_DialogTitle" xml:space="preserve">
     <value>免责声明</value>
@@ -734,60 +751,7 @@
     <value>第三方许可</value>
   </data>
   <data name="About_ThirdParty_DialogContent" xml:space="preserve">
-    <value>此应用使用开源软件。以下列出了第三方组件及其许可证。
-
-CommunityToolkit.WinUI.Controls.Segmented
-Copyright © .NET Foundation and Contributors
-License: MIT
-
-Microsoft.Extensions.Configuration.Binder
-Microsoft.Extensions.Configuration.Json
-Microsoft.Extensions.DependencyInjection
-Microsoft.Extensions.Hosting
-Copyright © .NET Foundation and Contributors
-License: MIT
-
-Microsoft.Graphics.Win2D
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.Windows.CsWin32
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.Windows.CsWinRT
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.WindowsAppSDK
-Copyright © Microsoft Corporation
-License: MIT
-
-System.Drawing.Common
-Copyright © .NET Foundation and Contributors
-License: MIT
-
------------------------------------------------------------------------
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-</value>
+    <value>第三方组件受各自的许可协议约束。下方提供英文许可协议原文。</value>
   </data>
   <data name="About_ThirdParty_DialogTitle" xml:space="preserve">
     <value>第三方许可</value>
@@ -889,7 +853,7 @@ SOFTWARE.
     <value>临时文件夹：</value>
   </data>
   <data name="Settings_TemporaryFolder_SubtitleLabel.Text" xml:space="preserve">
-    <value>用于应用的正常运行。您可以随时清除这些文件。</value>
+    <value>清理未使用的临时文件会保留截图和录制内容，包括关闭自动保存时创建的本地副本。</value>
   </data>
   <data name="Settings_TemporaryFolder_HeaderLabel.Text" xml:space="preserve">
     <value>临时文件</value>
@@ -1714,7 +1678,7 @@ SOFTWARE.
     <value>可选使用情况数据</value>
   </data>
   <data name="Settings_OptionalUsageData_SubtitleLabel.Text" xml:space="preserve">
-    <value>通过 Microsoft Store 服务发送可选使用情况数据，以帮助改进 Capture Tool。这些数据用于生成有关功能使用情况和操作结果的汇总报告，不包含捕获内容、文件信息、剪贴板内容、识别出的文本或应用生成的标识符。</value>
+    <value>将功能使用情况、部分设置和操作结果发送给 Microsoft Store 服务，用于生成汇总报告。发送的数据不包含截图、录制内容、文件名和路径、剪贴板内容、分析结果或应用生成的标识符。</value>
   </data>
   <data name="Settings_OptionalUsageData_Toggle.OnContent" xml:space="preserve">
     <value>开</value>
@@ -1726,7 +1690,7 @@ SOFTWARE.
     <value>帮助改进 Capture Tool</value>
   </data>
   <data name="TelemetryConsentDialog_Content" xml:space="preserve">
-    <value>允许 Capture Tool 通过 Microsoft Store 服务发送可选使用情况数据。这些数据用于生成有关功能和命令使用情况以及关键操作结果的汇总统计信息。Capture Tool 不会包含你的捕获内容、文件名或路径、剪贴板内容、识别出的文本，也不会包含应用生成的标识符。你可以随时在“设置”中更改此选项。</value>
+    <value>允许 Capture Tool 将功能使用情况、部分设置和操作结果发送给 Microsoft Store 服务吗？汇总报告有助于改进应用。发送的数据不包含截图、录制内容、文件名和路径、剪贴板内容、分析结果或应用生成的标识符。您随时可以在“设置 &gt; 隐私”中更改此选项。</value>
   </data>
   <data name="TelemetryConsentDialog_AllowButton" xml:space="preserve">
     <value>发送可选数据</value>
