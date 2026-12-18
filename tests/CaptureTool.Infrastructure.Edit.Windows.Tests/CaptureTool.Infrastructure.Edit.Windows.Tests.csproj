@@ -12,6 +12,10 @@
     <ProjectReference Include="..\..\src\CaptureTool.Infrastructure.Windows\CaptureTool.Infrastructure.Windows.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Audio\*.mp3" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Project references -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\CaptureTool.Infrastructure.Edit.Windows\CaptureTool.Infrastructure.Edit.Windows.csproj" />

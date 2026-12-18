@@ -98,7 +98,10 @@ public class OpenFileUseCaseTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_WithAudioFile_ShouldNavigateToAudioEdit()
+    [DataRow(".wav")]
+    [DataRow(".mp3")]
+    [DataRow(".MP3")]
+    public async Task ExecuteAsync_WithAudioFile_ShouldNavigateToAudioEdit(string extension)
     {
         Mock<IFilePickerService> filePickerService = new();
         Mock<INavigationService> navigationService = new();
@@ -107,8 +110,8 @@ public class OpenFileUseCaseTests
         Mock<IRecentCaptureCatalog> recentCaptureCatalog = new();
         string tempFolder = CreateTestFolder();
         string sourceFolder = CreateTestFolder();
-        string sourcePath = Path.Combine(sourceFolder, "source.wav");
-        string copiedPath = Path.Combine(tempFolder, "open-file.wav");
+        string sourcePath = Path.Combine(sourceFolder, "source" + extension);
+        string copiedPath = Path.Combine(tempFolder, "open-file" + extension);
         await File.WriteAllTextAsync(sourcePath, "audio", TestContext.CancellationToken);
         DateTime oldLastWriteTimeUtc = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(sourcePath, oldLastWriteTimeUtc);
@@ -117,7 +120,7 @@ public class OpenFileUseCaseTests
             .Setup(service => service.PickFileAsync(FilePickerType.CaptureMedia, UserFolder.Pictures))
             .ReturnsAsync(new FileReference(sourcePath));
         scratchArtifactStore
-            .Setup(service => service.CreateLeasedArtifactPath("imported-working-copy", ".wav"))
+            .Setup(service => service.CreateLeasedArtifactPath("imported-working-copy", extension))
             .Returns(copiedPath);
         OpenFileUseCase useCase = new(
             filePickerService.Object,
@@ -137,7 +140,7 @@ public class OpenFileUseCaseTests
                 false,
                 It.IsAny<CancellationToken>()),
             Times.Once);
-        scratchArtifactStore.Verify(service => service.CreateLeasedArtifactPath("imported-working-copy", ".wav"), Times.Once);
+        scratchArtifactStore.Verify(service => service.CreateLeasedArtifactPath("imported-working-copy", extension), Times.Once);
         recentCaptureCatalog.Verify(
             catalog => catalog.RecordOpened(sourcePath, CaptureFileType.Audio),
             Times.Once);

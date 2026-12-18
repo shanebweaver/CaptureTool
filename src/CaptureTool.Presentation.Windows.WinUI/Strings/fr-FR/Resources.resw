@@ -2163,4 +2163,16 @@ SOFTWARE.
   </data>
   <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>Position</value></data>
   <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>Durée</value></data>
+  <data name="AudioExport_Progress.Text" xml:space="preserve">
+    <value>Enregistrement de l’audio…</value>
+  </data>
+  <data name="AudioExport_Cancel.Content" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="AudioExport_Replace" xml:space="preserve">
+    <value>Remplacer ce fichier ?</value>
+  </data>
+  <data name="AudioExport_ExtensionMismatch" xml:space="preserve">
+    <value>Choisissez une extension de fichier correspondant au format audio sélectionné.</value>
+  </data>
 </root>

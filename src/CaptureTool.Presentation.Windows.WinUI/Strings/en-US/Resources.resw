@@ -2453,4 +2453,16 @@ SOFTWARE.
   <data name="AudioWaveform_RecordedTime" xml:space="preserve"><value>Recorded {0}</value></data>
   <data name="AudioWaveform_PositionOfDuration" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="AudioWaveform_UnknownDuration" xml:space="preserve"><value>unknown duration</value></data>
+  <data name="AudioExport_Progress.Text" xml:space="preserve">
+    <value>Saving audio…</value>
+  </data>
+  <data name="AudioExport_Cancel.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="AudioExport_Replace" xml:space="preserve">
+    <value>Replace this file?</value>
+  </data>
+  <data name="AudioExport_ExtensionMismatch" xml:space="preserve">
+    <value>Choose a file extension that matches the selected audio format.</value>
+  </data>
 </root>

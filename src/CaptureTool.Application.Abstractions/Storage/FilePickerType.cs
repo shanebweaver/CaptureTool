@@ -6,6 +6,5 @@ public enum FilePickerType
     Audio,
     Video,
     CaptureMedia,
-    Text,
-    Mp3
+    Text
 }

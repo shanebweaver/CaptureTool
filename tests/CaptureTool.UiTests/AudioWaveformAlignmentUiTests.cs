@@ -12,11 +12,30 @@ public sealed partial class ImageEditTextExtractionUiTests
 {
     [TestMethod]
     [TestCategory("UI")]
-    public void AudioWaveform_KnownPulsesAlignWithPlaybackPosition() => RunWaveformScenario(malformedRiffLength: false);
+    public void AudioWaveform_KnownPulsesAlignWithPlaybackPosition() => RunWaveformScenario(malformedFile: false);
 
     [TestMethod]
     [TestCategory("UI")]
-    public void AudioWaveform_FailureAndRetryPreserveMediaPosition() => RunWaveformScenario(malformedRiffLength: true);
+    public void AudioWaveform_TaggedMp3OpensFromRecentsAndAlignsWithPlayback() => RunWaveformScenario(false, mp3: true);
+
+    [TestMethod]
+    [TestCategory("UI")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AudioExport_ConvertsAndKeepsOriginalDocument(bool mp3) => RunWaveformScenario(false, mp3: mp3, export: true);
+
+    [TestMethod]
+    [TestCategory("UI")]
+    public void AudioExport_CancelConversionPreservesConfirmedDestination() =>
+        RunWaveformScenario(false, durationSeconds: 1800, export: true);
+
+    [TestMethod]
+    [TestCategory("UI")]
+    public void AudioWaveform_TruncatedMp3ShowsMediaFailure() => RunWaveformScenario(malformedFile: true, mp3: true);
+
+    [TestMethod]
+    [TestCategory("UI")]
+    public void AudioWaveform_FailureAndRetryPreserveMediaPosition() => RunWaveformScenario(malformedFile: true);
 
     [TestMethod]
     [DataRow(false)]
@@ -31,7 +50,8 @@ public sealed partial class ImageEditTextExtractionUiTests
     [TestCategory("UI")]
     public void AudioWaveform_FullDurationFitsAvailableWidth(double seconds) => RunWaveformScenario(false, durationSeconds: seconds);
 
-    private void RunWaveformScenario(bool malformedRiffLength, bool? navigationPlaying = null, double durationSeconds = 10, bool? touchPlaying = null)
+    private void RunWaveformScenario(bool malformedFile, bool? navigationPlaying = null, double durationSeconds = 10,
+        bool? touchPlaying = null, bool mp3 = false, bool export = false)
     {
         if (!ShouldRunUiTests()) Assert.Inconclusive("Enable isolated desktop UI tests.");
         using var dpi = new DesktopDpiScope();
@@ -41,8 +61,12 @@ public sealed partial class ImageEditTextExtractionUiTests
         Directory.CreateDirectory(data);
         string image = Path.Combine(isolated, "startup.png");
         CreateOcrFixtureImage(image);
-        string recording = Path.Combine(isolated, "pulses.wav");
-        using (var writer = new BinaryWriter(File.Create(recording)))
+        string recording = Path.Combine(isolated, mp3 ? "pulses.MP3" : "pulses.wav");
+        if (mp3)
+        {
+            File.Copy(Path.Combine(repo, "tests", "CaptureTool.Infrastructure.Edit.Windows.Tests", "Audio", "stereo-vbr.mp3"), recording);
+        }
+        else using (var writer = new BinaryWriter(File.Create(recording)))
         {
             int rate = durationSeconds > 60 ? 8000 : 48000;
             int frames = (int)Math.Round(rate * durationSeconds);
@@ -63,7 +87,12 @@ public sealed partial class ImageEditTextExtractionUiTests
                 writer.Write(pulse ? (short)(22000 * Math.Sin(2 * Math.PI * 440 * seconds)) : (short)0);
             }
         }
-        if (malformedRiffLength)
+        if (malformedFile && mp3)
+        {
+            using var stream = File.OpenWrite(recording);
+            stream.SetLength(16); // Only the start of the ID3 tag survives.
+        }
+        else if (malformedFile)
         {
             // Windows can play the intact data chunk, while waveform preparation
             // rejects the truncated RIFF container. Exercise waveform-only failure
@@ -92,11 +121,26 @@ public sealed partial class ImageEditTextExtractionUiTests
         var captures = Element("Home_RecentCaptures");
         WaitFor(() => captures.FindFirstDescendant(automation.ConditionFactory.ByControlType(ControlType.ListItem)), InteractionTimeout, "pulse recording").Click();
         Element("AudioEdit_CommandBar");
+        if (malformedFile && mp3)
+        {
+            WaitForElementByName(window, automation, "This media format or codec isn't supported.", InteractionTimeout);
+            var retry = WaitForElementByName(window, automation, "Try again", InteractionTimeout);
+            Assert.IsTrue(retry.IsEnabled);
+            Assert.IsFalse(window.FindAllDescendants(automation.ConditionFactory.ByAutomationId("AudioWaveform_Time"))
+                .Any(control => !control.IsOffscreen), "An unreadable MP3 must not show a playable timeline.");
+            return;
+        }
         var timeline = Element("AudioWaveform_Time");
         var progress = timeline.Patterns.RangeValue.Pattern;
-        WaitFor(() => timeline.IsEnabled && Math.Abs(progress.Maximum.Value - durationSeconds) < .0001 ? window : null, InteractionTimeout, "confirmed audio duration");
+        double tolerance = mp3 ? .08 : .0001; // Encoder delay and padding are included in the media duration.
+        WaitFor(() => timeline.IsEnabled && Math.Abs(progress.Maximum.Value - durationSeconds) < tolerance ? window : null, InteractionTimeout, "confirmed audio duration");
         Assert.IsFalse(window.FindAllDescendants(automation.ConditionFactory.ByAutomationId("ProgressSlider"))
             .Any(slider => !slider.IsOffscreen), "The waveform replaces the transport seek slider.");
+        if (export)
+        {
+            VerifyAudioExport(window, automation, app.ProcessId, timeline, recording, mp3, cancel: durationSeconds > 60);
+            return;
+        }
         if (touchPlaying is { } touch)
         {
             VerifyTouchWaveformNavigation(window, automation, timeline, touch, isolated);
@@ -142,7 +186,7 @@ public sealed partial class ImageEditTextExtractionUiTests
             }
             return;
         }
-        if (malformedRiffLength)
+        if (malformedFile)
         {
             var retry = Element("AudioWaveform_Retry");
             Assert.IsTrue(retry.IsEnabled);
@@ -184,7 +228,9 @@ public sealed partial class ImageEditTextExtractionUiTests
             var pulsePixels = Enumerable.Range(20, bitmap.Width - 40).Where(x =>
             {
                 Color pixel = bitmap.GetPixel(x, scanY);
-                return Math.Max(pixel.R, Math.Max(pixel.G, pixel.B)) - Math.Min(pixel.R, Math.Min(pixel.G, pixel.B)) > 80;
+                // Unplayed bars are translucent. Include both halves of the pulse
+                // under the head, while excluding the neutral head and background.
+                return Math.Max(pixel.R, Math.Max(pixel.G, pixel.B)) - Math.Min(pixel.R, Math.Min(pixel.G, pixel.B)) > 35;
             }).ToArray();
             List<double> pulses = [];
             for (int i = 0; i < pulsePixels.Length;)
@@ -193,7 +239,7 @@ public sealed partial class ImageEditTextExtractionUiTests
                 while (++i < pulsePixels.Length && pulsePixels[i] - last <= 6) last = pulsePixels[i];
                 pulses.Add((first + last) / 2d);
             }
-            Assert.IsGreaterThanOrEqualTo(5, pulses.Count, "Expected at least five visible pulse groups.");
+            Assert.HasCount(9, pulses, "Expected all nine pulses, including the unplayed ones.");
             double error = Math.Abs(pulses[4] - head);
             measurements.Add($"Width {width}: fifth pulse={pulses[4]:F1}, head={head:F1}, error={error:F1} px");
             if (error > 4) misaligned.Add($"{width}px window: {error:F1}px error");

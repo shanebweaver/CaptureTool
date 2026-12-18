@@ -2163,4 +2163,16 @@ SOFTWARE.
   </data>
   <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>位置</value></data>
   <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>时长</value></data>
+  <data name="AudioExport_Progress.Text" xml:space="preserve">
+    <value>正在保存音频…</value>
+  </data>
+  <data name="AudioExport_Cancel.Content" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="AudioExport_Replace" xml:space="preserve">
+    <value>要替换此文件吗？</value>
+  </data>
+  <data name="AudioExport_ExtensionMismatch" xml:space="preserve">
+    <value>请选择与所选音频格式匹配的文件扩展名。</value>
+  </data>
 </root>

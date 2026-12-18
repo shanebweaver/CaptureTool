@@ -22,11 +22,40 @@ The format model and Audio capture preference are implemented on the feature bra
 
 ## Recording checkpoint for #518
 
-CaptureTool consumes both local CaptureKit 2.2.0 packages from commit `cbb0dfe`. The recorder takes the format from the preference at Start. It calls the SDK's Cancel method to discard a session and waits for Stop to return the finalized file before notifying consumers. MP3 files from recent captures route to the audio editor. Until #520, Save only copies files in their original format and rejects a mismatched destination extension.
+CaptureTool consumes both local CaptureKit 2.2.0 packages from commit `cbb0dfe`. The recorder takes the format from the preference at Start. It calls the SDK's Cancel method to discard a session and waits for Stop to return the finalized file before notifying consumers. MP3 files from recent captures route to the audio editor.
 
 Release builds for x64 and ARM64 passed without warnings. Both sets of managed and native CaptureKit binaries matched the local package hashes in the standard and unpackaged output directories. On x64, 1,895 non-UI tests and three focused UI tests passed. On a Windows audio endpoint with no microphone selected and desktop capture disabled, both formats passed with automatic saving on and off. The test canceled and restarted, paused, changed the preference mid-session, resumed and verified the published file, automatic copy and reloaded catalog. Windows opened the 192 kbps MP3. The clipboard and analysis checks use test doubles. Audible microphone, desktop and mixed recordings and execution on ARM64 still need device testing.
 
 For a local build before publication, use a separate NuGet package cache and a temporary NuGet configuration under ignored `artifacts`. Map `CaptureKit.*` to the SDK's `artifacts/packages` directory and `*` to NuGet.org. Set `NUGET_PACKAGES` and `RestoreConfigFile` in the build shell only. Set `CAPTURETOOL_RUN_AUDIO_INTEGRATION_TESTS=1` to include the Windows endpoint tests. Use a clean cache and the standard sources for release verification.
+
+## Playback checkpoint for #519
+
+Both Windows open filters include WAV and MP3. File → Open uses the combined media filter. The editor keeps the original path for the document and the working copy's extension for decoding. Recent captures follow the same route. The playback clock and seeks still come from MediaPlayer.
+
+The Windows adapter sends WAV files to the existing RIFF reader. For MP3 a worker reads PCM16 from Media Foundation one sample at a time. It measures peaks across channels in 50 ms intervals and merges adjacent intervals at 262,144 bins. Windows trimmed 528 frames from the first decoded packet of both test clips while retaining the compressed timestamps. Counting continuous PCM frames prevents a false gap there. A stream tick followed by a later timestamp still leaves a gap in coverage.
+
+### Local Windows checks
+
+- The x64 endpoint tests decoded finalized CaptureKit 2.2.0 recordings with automatic saving on and off. No microphone or desktop sound was recorded.
+- Windows MediaPlayer opened, played muted, paused and sought in both synthetic files under `tests/CaptureTool.Infrastructure.Edit.Windows.Tests/Audio`. The 48 kHz mono file uses 192 kbps CBR. The 44.1 kHz stereo file uses VBR and ID3v2.3, with nine tones in the right channel only. FFmpeg generated the fixtures offline. Building, running and testing the app requires no external encoder.
+- The editor opened an uppercase `.MP3` from the persisted recent list. At window widths 800, 1100 and 1400, the midpoint pulse was 3, 0 and 2.5 pixels from the playhead. WAV measured 0 pixels at each width. The UI test checks all nine pulses, including the lighter unplayed bars.
+- A separate two-hour 32 kHz mono MP3 yielded 144,001 bins. The peaks started at 1, 3,600 and 7,199 seconds. PCM duration was 7,200.0195 seconds and MediaPlayer reported 7,200.036 seconds. Canceling a second read allowed immediate deletion of its scratch copy.
+
+The open-filter and import tests exercise the filter lists and routing. Manual checks of the native Open dialog, audible playback on different devices, ARM64 execution and packaged Native AOT remain in #521.
+
+## Export checkpoint for #520
+
+Open a WAV or MP3 in the audio editor and press Ctrl+S. Choose a format under **Save as type** and enter a new name. The dialog starts with the open document's format on every save. The document, playhead and recording preference stay in place. Use **Cancel** or Escape during conversion.
+
+Matching formats preserve the entire file, including tags. WAV to MP3 uses the Windows MP3 encoder at 192 kbps and drains its final frames. MP3 to WAV writes the decoded samples as 16-bit PCM. Conversion does not preserve tags or recover detail lost in compression.
+
+### Local Windows x64 checks
+
+- Windows decoded both conversion directions. Tests cover 10 ms clips, final tones, mono, stereo, 5.1 downmix, resampling, PCM24, float WAV, and CBR and VBR MP3. The copied files matched byte for byte.
+- The x64 Debug run passed 1,934 non-UI tests and eight focused desktop tests. Release x64 passed the 21 export cases and four conversions of fresh, silent CaptureKit recordings with automatic saving on and off. Release ARM64 compiled successfully. Execution on ARM64 remains in #521.
+- As an independent check, FFmpeg decoded two files saved through the editor. The WAV input produced 48 kHz mono MP3 at 192 kbps. The VBR MP3 input produced stereo PCM16 WAV at 44.1 kHz. The app and test suite use Windows codecs.
+- The desktop UI tests switched formats in the native dialog, checked the resulting files and reopened Save. They declined and then confirmed replacement, and canceled a 30-minute synthetic recording after progress started. The old destination survived cancellation.
+- Tests exercised malformed media, locked files, a competing destination, simulated disk-full and access-denied failures, and retry. Physical storage exhaustion and packaged execution remain unverified.
 
 ## Encoder evidence
 
@@ -64,7 +93,7 @@ Store stable tokens using `CaptureToolSettings` and the current typed settings s
 
 ## Export and overwrite safety
 
-`SaveAudioFileUseCase` currently calls the generic picker then overwrites via `CopyFile`. Introduce an audio-only target result containing path, validated format and overwrite intent. Avoid changing generic image/video saves. Use a path-only Windows save dialog with an explicit file-type selection, source type initially selected, and overwrite confirmation. Check [the selected file type](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ifiledialog-getfiletypeindex) against the suffix. Prove the dialog leaves existing bytes untouched even if the user cancels immediately after picking.
+`SaveAudioFileUseCase` calls the audio-specific `IAudioSavePicker`. The Windows dialog returns a path, checks [the selected file type](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ifiledialog-getfiletypeindex) against its suffix and asks before replacing an existing file. The export service receives the identity, size and last write time of the confirmed destination. Image and video saves continue to use the generic picker.
 
 1. Hold a document lease. Disable duplicate Save operations before opening the picker. Resolve source and target identity including case, normalized paths and existing file aliases. An identical same-format file is a no-op. Reject accidental overwrite of the original behind a scratch copy. Require explicit confirmation for replacement.
 2. Export to a unique, exclusively created sibling of the destination with the target suffix. Use an asynchronous service with a cancellation token and progress. For matching formats copy bytes, including tags and artwork. For conversion probe the source, negotiate the destination and use [Windows transcoding](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/transcode-media-files). Verify the produced type and decodability before commit. If the exact profile cannot be prepared, fail without substituting another codec or bitrate.

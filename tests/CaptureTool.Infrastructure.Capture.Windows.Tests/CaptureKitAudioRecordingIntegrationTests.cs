@@ -1,6 +1,8 @@
 using CaptureKit.Windows;
+using CaptureTool.Application.Abstractions.Audio;
 using CaptureTool.Application.Abstractions.Capture;
 using CaptureTool.Application.Abstractions.Clipboard;
+using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Library.RecentCaptures;
 using CaptureTool.Application.Abstractions.Logging;
 using CaptureTool.Application.Abstractions.Settings;
@@ -10,6 +12,7 @@ using CaptureTool.Application.Capture;
 using CaptureTool.Application.Capture.Audio;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Infrastructure.DependencyInjection;
+using CaptureTool.Infrastructure.Edit.Windows.DependencyInjection;
 using CaptureTool.Infrastructure.Files;
 using CaptureTool.Infrastructure.Time;
 using FluentAssertions;
@@ -108,6 +111,7 @@ public sealed class CaptureKitAudioRecordingIntegrationTests
         tasks.Setup(t => t.TryExecute(It.IsAny<Action>())).Callback<Action>(a => a()).Returns(true);
         var log = Mock.Of<ILogService>();
         var services = new ServiceCollection().AddGenericServices()
+            .AddWindowsEditDomains()
             .AddSingleton(log).AddSingleton(storage.Object).AddSingleton(Mock.Of<IRecentCapturesChangeNotifier>());
         using var provider = services.BuildServiceProvider();
         var catalog = provider.GetRequiredService<IRecentCaptureCatalog>();
@@ -149,6 +153,10 @@ public sealed class CaptureKitAudioRecordingIntegrationTests
             bytes.Should().Equal(published!);
             received.Should().OnlyContain(b => b.Frames.Peak == 0);
             var last = received.Last().Frames;
+            var waveform = await provider.GetRequiredService<IAudioWaveformSource>().PrepareAsync(path, default);
+            waveform.IsComplete.Should().BeTrue();
+            waveform.Duration.TotalSeconds.Should().BeApproximately(last.EndFrame / (double)last.SampleRate, .12);
+            waveform.Query(TimeSpan.Zero, waveform.Duration).Peak.Should().BeLessThan(.001);
             if (format == AudioFileFormat.Mp3)
             {
                 bytes[0].Should().Be(0xff);
@@ -180,6 +188,16 @@ public sealed class CaptureKitAudioRecordingIntegrationTests
             var entry = reopened.GetRequiredService<IRecentCaptureCatalog>().GetEntries().Single();
             entry.FilePath.Should().Be(preferred);
             entry.CaptureFileType.Should().Be(CaptureFileType.Audio);
+
+            // Exercise the actual CaptureKit container and sample format in both directions.
+            var other = format == AudioFileFormat.Wav ? AudioFileFormat.Mp3 : AudioFileFormat.Wav;
+            string converted = Path.Combine(root.FullName, "converted" + other.GetExtension());
+            await provider.GetRequiredService<IAudioExportService>().ExportAsync(preferred, preferred,
+                new(converted, other), null, default);
+            var exported = await provider.GetRequiredService<IAudioWaveformSource>().PrepareAsync(converted, default);
+            exported.IsComplete.Should().BeTrue();
+            exported.Duration.TotalSeconds.Should().BeApproximately(waveform.Duration.TotalSeconds, .12);
+            File.ReadAllBytes(preferred).Should().Equal(bytes);
         }
         finally
         {

@@ -49,40 +49,9 @@ public sealed partial class WindowsFilePickerService : IFilePickerService
             SuggestedStartLocation = locationId
         };
 
-        switch (fileType)
+        foreach (string extension in GetOpenFileExtensions(fileType))
         {
-            case FilePickerType.Image:
-                filePicker.FileTypeFilter.Add(".png");
-                filePicker.FileTypeFilter.Add(".jpg");
-                filePicker.FileTypeFilter.Add(".jpeg");
-                filePicker.FileTypeFilter.Add(".bmp");
-                //filePicker.FileTypeFilter.Add(".gif");
-                break;
-
-            case FilePickerType.Audio:
-                filePicker.FileTypeFilter.Add(".wav");
-                break;
-
-            case FilePickerType.Video:
-                filePicker.FileTypeFilter.Add(".mp4");
-                filePicker.FileTypeFilter.Add(".avi");
-                filePicker.FileTypeFilter.Add(".mov");
-                break;
-
-            case FilePickerType.CaptureMedia:
-                filePicker.FileTypeFilter.Add(".png");
-                filePicker.FileTypeFilter.Add(".jpg");
-                filePicker.FileTypeFilter.Add(".jpeg");
-                filePicker.FileTypeFilter.Add(".bmp");
-                filePicker.FileTypeFilter.Add(".wav");
-                filePicker.FileTypeFilter.Add(".mp4");
-                filePicker.FileTypeFilter.Add(".avi");
-                filePicker.FileTypeFilter.Add(".mov");
-                filePicker.FileTypeFilter.Add(".wmv");
-                break;
-
-            default:
-                throw new InvalidOperationException("Unexpected file type value.");
+            filePicker.FileTypeFilter.Add(extension);
         }
 
         nint hwnd = _windowHandleProvider.GetMainWindowHandle();
@@ -96,6 +65,20 @@ public sealed partial class WindowsFilePickerService : IFilePickerService
 
         return new FileReference(file.Path);
     }
+
+    internal static string[] GetOpenFileExtensions(FilePickerType fileType) => fileType switch
+    {
+        FilePickerType.Image => [".png", ".jpg", ".jpeg", ".bmp"],
+        FilePickerType.Audio => [AudioFileFormats.WavExtension, AudioFileFormats.Mp3Extension],
+        FilePickerType.Video => [".mp4", ".avi", ".mov"],
+        FilePickerType.CaptureMedia => [
+            .. GetOpenFileExtensions(FilePickerType.Image),
+            .. GetOpenFileExtensions(FilePickerType.Audio),
+            .. GetOpenFileExtensions(FilePickerType.Video),
+            ".wmv"
+        ],
+        _ => throw new ArgumentOutOfRangeException(nameof(fileType)),
+    };
 
     public async Task<FileReference?> PickSaveFileAsync(FilePickerType fileType, UserFolder userFolder, string? suggestedName = null)
     {
@@ -126,16 +109,7 @@ public sealed partial class WindowsFilePickerService : IFilePickerService
                 break;
 
             case FilePickerType.Audio:
-            case FilePickerType.Mp3:
-                unsafe
-                {
-                    bool mp3 = fileType == FilePickerType.Mp3;
-                    string extension = mp3 ? AudioFileFormats.Mp3Extension : AudioFileFormats.WavExtension;
-#pragma warning disable IDE0028 // Simplify collection initialization
-                    filePicker.FileTypeChoices.Add(mp3 ? "MP3" : "WAV", new List<string>() { extension });
-#pragma warning restore IDE0028 // Simplify collection initialization
-                }
-                break;
+                throw new InvalidOperationException("Audio exports require the audio save dialog.");
 
             case FilePickerType.CaptureMedia:
                 throw new InvalidOperationException("Capture media picker type is only supported for opening files.");

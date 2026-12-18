@@ -126,8 +126,8 @@ capture session, or decoder.
    - **4a, finalized files**: extract the existing WAV reader behind the timed
      contract; add source generations, cancellation, media-state projection, and
      independent waveform status/retry. Remove the editor's untimed history
-     shortcut; finalized media is authoritative. Replace the adapter with #519's
-     Windows decoder for WAV/MP3 once that implementation is available.
+     shortcut. The finalized file is authoritative. The Windows adapter routes
+     WAV to the RIFF reader and MP3 to the Media Foundation decoder.
    - **4b, live capture**: verify CaptureKit's timestamp, PCM format, saved-mix
      callback, and pause semantics before adapting live data. Aggregate every
      accepted audio frame before throttling UI notifications.
@@ -170,10 +170,9 @@ shared timed-data contract. Layer 4a replaces both editor paths, and layer 5a
 removes playback scrolling. Live capture now consumes accepted-frame metadata
 and uses the same timed control.
 
-#519 is open and its MP3 decoder is absent from this checkout. This feature must
-integrate that work, not add a second decoder or expand into format/export work.
-Live CaptureKit callback semantics are a separate integration gate: do not infer
-recording-time meaning from an undocumented timestamp or guess the PCM format.
+The Windows editor now uses the [#519 decoder](mp3-development-plan.md#playback-checkpoint-for-519)
+for MP3. It measures frames decoded from the finalized recording, including any
+encoder padding. The live control continues to consume CaptureKit's accepted PCM frames.
 
 ### CaptureKit contract inspection
 

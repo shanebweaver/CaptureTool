@@ -14,7 +14,7 @@ public sealed class WindowsScreenCaptureTests
     {
         var displays = new Mock<IDisplayCaptureService>();
         DisplayCapture display = CreateDisplay();
-        displays.Setup(service => service.CaptureDisplays()).Returns([display]);
+        displays.Setup(service => service.CaptureDisplays()).Returns(new[] { display });
         var settings = new Mock<ISettingsService>();
         var capture = new WindowsScreenCapture(displays.Object, settings.Object,
             () => throw new AssertFailedException("Disabled cursor capture must not query the pointer."));
@@ -58,7 +58,7 @@ public sealed class WindowsScreenCaptureTests
     public void CaptureAllMonitors_WhenCursorHidden_KeepsScreenshotUnchanged()
     {
         var displays = new Mock<IDisplayCaptureService>();
-        displays.Setup(service => service.CaptureDisplays()).Returns([CreateDisplay()]);
+        displays.Setup(service => service.CaptureDisplays()).Returns(new[] { CreateDisplay() });
         var settings = new Mock<ISettingsService>();
         settings.Setup(service => service.Get(CaptureToolSettings.Settings_ImageCapture_IncludeCursor)).Returns(true);
         var capture = new WindowsScreenCapture(displays.Object, settings.Object, () => null);

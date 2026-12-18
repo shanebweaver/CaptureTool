@@ -9,6 +9,7 @@ using CaptureTool.Application.Abstractions.Edit.Video.OpenVideoEditPage;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
 using CaptureTool.Application.Abstractions.Media;
 using CaptureTool.Application.Abstractions.Navigation;
+using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Capture.Audio;
 using CaptureTool.Application.Edit.Audio.CopyAudioFile;
@@ -46,9 +47,12 @@ public sealed class MediaEditUseCaseTests
         }
         else
         {
-            var useCase = new SaveAudioFileUseCase(picker.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance, names.Object);
-            await useCase.ExecuteAsync(new(source, original), TestContext.CancellationToken);
-            picker.Verify(service => service.PickSaveFileAsync(FilePickerType.Audio, UserFolder.Music, "Plan_ résumé"), Times.Once);
+            var audioPicker = new Mock<IAudioSavePicker>();
+            var useCase = new SaveAudioFileUseCase(audioPicker.Object, Mock.Of<IAudioExportService>(),
+                TestFileSystem.Instance, TestUseCaseExecutor.Instance, names.Object);
+            await Assert.ThrowsAsync<OperationCanceledException>(() =>
+                useCase.ExecuteAsync(new(source, original), TestContext.CancellationToken));
+            audioPicker.Verify(service => service.Pick(AudioFileFormat.Wav, "Plan_ résumé"), Times.Once);
         }
     }
 
@@ -80,38 +84,44 @@ public sealed class MediaEditUseCaseTests
     }
 
     [TestMethod]
-    [DataRow(".wav", FilePickerType.Audio)]
-    [DataRow(".Mp3", FilePickerType.Mp3)]
-    public async Task SaveAudioFileUseCase_WithDestination_CopiesFile(string extension, FilePickerType pickerType)
+    [DataRow(".wav", AudioFileFormat.Wav, AudioFileFormat.Mp3)]
+    [DataRow(".Mp3", AudioFileFormat.Mp3, AudioFileFormat.Wav)]
+    [DataRow(".MP3", AudioFileFormat.Mp3, AudioFileFormat.Mp3)]
+    [DataRow(".wav", AudioFileFormat.Wav, AudioFileFormat.Wav)]
+    public async Task SaveAudio_UsesSourceAsDefaultAndExportsTheSelectedFormat(
+        string extension, AudioFileFormat source, AudioFileFormat selected)
     {
-        string sourcePath = await CreateTempFileAsync("source" + extension, "audio");
-        string destinationPath = Path.Combine(CreateTestFolder(), "destination" + extension.ToLowerInvariant());
-        var picker = new Mock<IFilePickerService>();
-        picker
-            .Setup(service => service.PickSaveFileAsync(pickerType, UserFolder.Music))
-            .ReturnsAsync(new FileReference(destinationPath));
-        var useCase = new SaveAudioFileUseCase(picker.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        string working = await CreateTempFileAsync("working" + extension, "audio");
+        string original = "original" + extension;
+        var picker = new Mock<IAudioSavePicker>();
+        var exporter = new Mock<IAudioExportService>();
+        var target = new AudioSaveTarget("destination" + selected.GetExtension(), selected);
+        picker.Setup(x => x.Pick(source, null)).Returns(target);
+        var useCase = new SaveAudioFileUseCase(picker.Object, exporter.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        var progress = new Progress<int>();
+        var token = TestContext.CancellationToken;
 
-        SaveAudioFileResponse response = (await useCase.ExecuteAsync(new SaveAudioFileRequest(sourcePath), TestContext.CancellationToken)).Value!;
+        var response = await useCase.ExecuteAsync(new(working, original, progress), token);
 
-        Assert.IsTrue(response.Saved);
-        Assert.AreEqual("audio", await File.ReadAllTextAsync(destinationPath, TestContext.CancellationToken));
+        Assert.IsTrue(response.Value!.Saved);
+        picker.Verify(x => x.Pick(source, null), Times.Once);
+        exporter.Verify(x => x.ExportAsync(working, original, target, progress, token), Times.Once);
     }
 
     [TestMethod]
-    public async Task SaveAudioFileUseCase_DoesNotWriteMp3BytesToAWavTarget()
+    public async Task SaveAudio_DismissalAndMismatchedExtensionNeverStartExport()
     {
-        string source = await CreateTempFileAsync("source.mp3", "encoded audio");
-        string destination = await CreateTempFileAsync("existing.wav", "original");
-        var picker = new Mock<IFilePickerService>();
-        picker.Setup(p => p.PickSaveFileAsync(It.IsAny<FilePickerType>(), UserFolder.Music))
-            .ReturnsAsync(new FileReference(destination));
-        var useCase = new SaveAudioFileUseCase(picker.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        string source = await CreateTempFileAsync("source.mp3", "audio");
+        var picker = new Mock<IAudioSavePicker>();
+        var exporter = new Mock<IAudioExportService>();
+        var useCase = new SaveAudioFileUseCase(picker.Object, exporter.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        var token = TestContext.CancellationToken;
+        await Assert.ThrowsAsync<OperationCanceledException>(() => useCase.ExecuteAsync(new(source), token));
 
-        var result = await useCase.ExecuteAsync(new(source), TestContext.CancellationToken);
-
-        Assert.IsFalse(result.Value!.Saved);
-        Assert.AreEqual("original", await File.ReadAllTextAsync(destination, TestContext.CancellationToken));
+        picker.Setup(p => p.Pick(AudioFileFormat.Mp3, null)).Returns(new AudioSaveTarget("wrong.wav", AudioFileFormat.Mp3));
+        await Assert.ThrowsExactlyAsync<OutputOperationException>(() => useCase.ExecuteAsync(new(source), token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => useCase.ExecuteAsync(new(source), new(true)));
+        exporter.VerifyNoOtherCalls();
     }
 
     [TestMethod]
