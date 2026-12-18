@@ -18,7 +18,7 @@ public sealed partial class AboutPageViewModel : ViewModelBase
         _localizationService = localizationService;
 
         GoBackCommand = goBackCommand.ToRelayCommand(() => new LeaveAboutPageRequest());
-        ShowThirdPartyCommand = new RelayCommand(() => ShowDialog("About_ThirdParty_DialogTitle", "About_ThirdParty_DialogContent"));
+        ShowThirdPartyCommand = new RelayCommand(ShowThirdPartyNotices);
         ShowPrivacyPolicyCommand = new RelayCommand(() => ShowDialog("About_PrivacyPolicy_DialogTitle", "About_PrivacyPolicy_DialogContent"));
         ShowTermsOfUseCommand = new RelayCommand(() => ShowDialog("About_TermsOfUse_DialogTitle", "About_TermsOfUse_DialogContent"));
         ShowDisclaimerOfLiabilityCommand = new RelayCommand(() => ShowDialog("About_DisclaimerOfLiability_DialogTitle", "About_DisclaimerOfLiability_DialogContent"));
@@ -35,6 +35,16 @@ public sealed partial class AboutPageViewModel : ViewModelBase
     public IRelayCommand ShowDisclaimerOfLiabilityCommand { get; }
     public IAsyncRelayCommand SendFeedbackCommand { get; }
     public IRelayCommand GoBackCommand { get; }
+
+    private void ShowThirdPartyNotices()
+    {
+        // Keep the original license texts identical across all UI languages.
+        using var reader = new StreamReader(typeof(AboutPageViewModel).Assembly
+            .GetManifestResourceStream("ThirdPartyNotices.txt")!);
+        string title = _localizationService.GetString("About_ThirdParty_DialogTitle");
+        string introduction = _localizationService.GetString("About_ThirdParty_DialogContent");
+        ShowDialogRequested?.Invoke(this, (title, $"{introduction}\n\n{reader.ReadToEnd()}"));
+    }
 
     private void ShowDialog(string titleResourceKey, string contentResourceKey)
     {

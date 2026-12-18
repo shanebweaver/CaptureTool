@@ -193,24 +193,25 @@
     <value>Fichier</value>
   </data>
   <data name="About_DisclaimerOfLiability_DialogContent" xml:space="preserve">
-    <value>Cette application est fournie « en l’état », sans aucune garantie expresse ou implicite. Le développeur décline toute responsabilité en cas d’utilisation abusive, y compris, sans s’y limiter, la capture ou la diffusion de contenu illicite.</value>
+    <value>Dans les limites permises par la loi, Capture Tool est fourni « en l’état », sans garantie expresse ou implicite, et le développeur décline toute responsabilité pour les pertes liées à l’utilisation de l’application ou à l’impossibilité de l’utiliser, y compris les échecs d’enregistrement et les pertes de données. Vous conservez les droits et recours impératifs prévus par la loi.
+
+Vérifiez les enregistrements importants avant de vous y fier. Les textes reconnus, les transcriptions et les résultats de l’IA peuvent comporter des erreurs.</value>
   </data>
   <data name="About_TermsOfUse_DialogContent" xml:space="preserve">
-    <value>En utilisant cette application, vous acceptez les conditions suivantes :
+    <value>Utilisation de Capture Tool
+Tout le monde peut utiliser Capture Tool à titre personnel ou professionnel, y compris pour des projets commerciaux. Les organisations de toute taille peuvent déployer l’application en interne. Aucune licence professionnelle supplémentaire n’est nécessaire.
 
-Objet et utilisation prévue Cette application est destinée exclusivement à un usage personnel et légal, permettant de capturer, modifier et enregistrer des images sur votre appareil. Toute autre utilisation, notamment la surveillance non autorisée, le harcèlement ou toute activité illégale, est strictement interdite.
+Enregistrement et partage
+Vous pouvez utiliser et vendre vos captures d’écran, vidéos, enregistrements audio et autres créations. Vous devez respecter la vie privée, la confidentialité, les droits d’auteur et la législation applicable. Avant d’enregistrer ou de partager, informez les personnes concernées et obtenez les autorisations et consentements requis. Vérifiez le son du système et le microphone. Même si le microphone est coupé, le son du système peut inclure la voix d’autres personnes.
 
-Absence de collecte de données Cette application ne collecte, ne stocke ni ne transmet aucune donnée personnelle. Des fichiers temporaires peuvent être écrits dans des emplacements désignés par le système pour assurer certaines fonctionnalités internes, telles que l’aperçu ou la modification d’images. Leur gestion est assurée par votre système d’exploitation.
-
-Responsabilité de l’utilisateur Vous êtes seul responsable du contenu que vous créez, capturez ou stockez via cette application. Le développeur ne surveille ni n’accède aux données utilisateur et décline toute responsabilité quant aux actions de l’utilisateur.
-
-Absence de garantie Cette application est fournie « en l’état », sans aucune garantie d’aucune sorte. Le développeur n’est pas responsable des dommages, pertes ou problèmes juridiques pouvant résulter de son utilisation.</value>
+Droits sur le logiciel
+Capture Tool est distribué sous licence MIT. Vous pouvez utiliser, modifier, redistribuer et vendre le code. Incluez les mentions de droit d’auteur et d’autorisation dans toute copie ou partie substantielle du logiciel. Les composants tiers ont leurs propres licences. Les conditions applicables du Store restent en vigueur.</value>
   </data>
   <data name="About_TermsOfUse_DialogTitle" xml:space="preserve">
     <value>Conditions d'utilisation</value>
   </data>
   <data name="About_Copyright.Text" xml:space="preserve">
-    <value>© 2026 Shane Weaver. Tous droits réservés.</value>
+    <value>© 2025–2026 Shane Weaver</value>
   </data>
   <data name="About_DisclaimerOfLiability_ButtonLabel.Text" xml:space="preserve">
     <value>Clause de non-responsabilité</value>
@@ -222,11 +223,27 @@ Absence de garantie Cette application est fournie « en l’état », sans aucun
     <value>Conditions d'utilisation</value>
   </data>
   <data name="About_PrivacyPolicy_DialogContent" xml:space="preserve">
-    <value>Cette application ne collecte, ne stocke ni ne transmet aucune donnée personnelle ou contenu généré par l’utilisateur. Toutes les images capturées ou modifiées restent exclusivement sur l’appareil de l’utilisateur et ne sont pas accessibles par le développeur.
+    <value>Données utilisées
+Capture Tool traite sur ce PC les contenus que vous capturez ou ouvrez, dont les images de l’écran, les vidéos, le son du système et celui du microphone. Ils peuvent contenir des données personnelles. L’application n’envoie pas vos captures au développeur.
 
-Des fichiers temporaires peuvent être créés et stockés dans des dossiers temporaires désignés par le système lors d’une utilisation normale (par exemple, pour l’édition ou l’aperçu d’images). Ces fichiers sont gérés par le système d’exploitation et sont automatiquement supprimés périodiquement.
+Fichiers et historique
+L’application conserve des copies locales des captures même si l’enregistrement automatique est désactivé. Pour les consulter ou les supprimer dans la version du Store, collez le chemin suivant dans l’Explorateur de fichiers.
+%LOCALAPPDATA%\Packages\1206Weaver.65288EF293C1E_65xc5fd1yxhdr\LocalState\Captures
 
-En utilisant cette application, vous reconnaissez être seul responsable de la gestion du contenu créé ou enregistré sur votre appareil.</value>
+L’enregistrement automatique dans un autre dossier et la copie dans le Presse-papiers Windows sont activés par défaut. Vous pouvez les modifier dans les paramètres. L’application conserve aussi en local les préférences, le nombre de lancements, les chemins de fichiers et l’activité récente. Effacer l’historique ou les fichiers temporaires inutilisés (Paramètres &gt; Avancé) laisse les captures intactes. Supprimez les copies enregistrées séparément.
+
+Partage
+D’autres applications peuvent lire le Presse-papiers. Son historique, la synchronisation et les sauvegardes peuvent conserver ou transférer des copies. Le partage, l’ouverture de liens et l’utilisation d’éditeurs externes ou de dossiers cloud peuvent transmettre des données aux applications et services choisis.
+
+Analyse locale
+Avec votre accord, l’IA fonctionne sur ce PC et peut nécessiter le téléchargement de modèles. Windows protège pour votre compte les analyses enregistrées, comme les textes reconnus, les transcriptions et les résumés. Cette protection ne couvre pas les fichiers multimédias. Dans Paramètres &gt; Confidentialité, vous pouvez désactiver l’IA et supprimer séparément les analyses.
+
+Utilisation et diagnostics
+Avec votre accord, Capture Tool transmet à Microsoft Store Services des données sur l’utilisation des fonctionnalités, certains paramètres et le résultat des opérations. Les rapports agrégés aident le développeur à améliorer l’application. Ces événements excluent les captures, noms et chemins de fichiers, contenus du Presse-papiers et résultats d’analyse. Vous pouvez arrêter les envois dans Paramètres &gt; Confidentialité. Les journaux de diagnostic locaux peuvent contenir des chemins de fichiers. Vérifiez les journaux exportés avant de les partager.
+
+Microsoft peut traiter séparément des données liées aux téléchargements, achats, commentaires et diagnostics selon sa déclaration de confidentialité disponible sur https://privacy.microsoft.com/privacystatement.
+
+Pour toute question sur la confidentialité, écrivez à shanebweaver@gmail.com.</value>
   </data>
   <data name="About_DisclaimerOfLiability_DialogTitle" xml:space="preserve">
     <value>Clause de non-responsabilité</value>
@@ -734,60 +751,7 @@ Ajustez la tolérance pour supprimer l’arrière-plan, puis désaturez la coule
     <value>Licences tierces</value>
   </data>
   <data name="About_ThirdParty_DialogContent" xml:space="preserve">
-    <value>Cette application utilise des logiciels libres. Vous trouverez ci-dessous les composants tiers et leurs licences.
-
-CommunityToolkit.WinUI.Controls.Segmented
-Copyright © .NET Foundation and Contributors
-License: MIT
-
-Microsoft.Extensions.Configuration.Binder
-Microsoft.Extensions.Configuration.Json
-Microsoft.Extensions.DependencyInjection
-Microsoft.Extensions.Hosting
-Copyright © .NET Foundation and Contributors
-License: MIT
-
-Microsoft.Graphics.Win2D
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.Windows.CsWin32
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.Windows.CsWinRT
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.WindowsAppSDK
-Copyright © Microsoft Corporation
-License: MIT
-
-System.Drawing.Common
-Copyright © .NET Foundation and Contributors
-License: MIT
-
------------------------------------------------------------------------
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-</value>
+    <value>Les composants tiers ont leurs propres licences. Les textes originaux ci-dessous sont en anglais.</value>
   </data>
   <data name="About_ThirdParty_DialogTitle" xml:space="preserve">
     <value>Licences tierces</value>
@@ -889,7 +853,7 @@ SOFTWARE.
     <value>Dossier des fichiers temporaires :</value>
   </data>
   <data name="Settings_TemporaryFolder_SubtitleLabel.Text" xml:space="preserve">
-    <value>Utilisé pour le fonctionnement normal de l'application. Vous pouvez effacer ces fichiers à tout moment.</value>
+    <value>Effacer les fichiers temporaires inutilisés conserve vos captures, y compris les copies locales créées quand l’enregistrement automatique est désactivé.</value>
   </data>
   <data name="Settings_TemporaryFolder_HeaderLabel.Text" xml:space="preserve">
     <value>Fichiers temporaires</value>
@@ -1699,7 +1663,7 @@ SOFTWARE.
     <value>Données d’utilisation facultatives</value>
   </data>
   <data name="Settings_OptionalUsageData_SubtitleLabel.Text" xml:space="preserve">
-    <value>Envoyez des données d’utilisation facultatives par l’intermédiaire des services du Microsoft Store afin d’améliorer Capture Tool. Elles permettent de produire des rapports agrégés sur l’utilisation des fonctionnalités et le résultat des opérations. Les captures, informations sur les fichiers, contenu du Presse-papiers, texte reconnu et identifiants générés par l’application ne sont pas inclus.</value>
+    <value>Transmettre à Microsoft Store Services des données sur les fonctionnalités utilisées, certains paramètres et le résultat des opérations pour créer des rapports agrégés. Sont exclus les captures, noms et chemins de fichiers, contenus du Presse-papiers, résultats d’analyse et identifiants générés par l’application.</value>
   </data>
   <data name="Settings_OptionalUsageData_Toggle.OnContent" xml:space="preserve">
     <value>Activé</value>
@@ -1711,7 +1675,7 @@ SOFTWARE.
     <value>Contribuer à l’amélioration de Capture Tool</value>
   </data>
   <data name="TelemetryConsentDialog_Content" xml:space="preserve">
-    <value>Autorisez Capture Tool à envoyer des données d’utilisation facultatives par l’intermédiaire des services du Microsoft Store. Ces données servent à produire des statistiques agrégées sur l’utilisation des fonctionnalités et des commandes, ainsi que sur le résultat des opérations importantes. Capture Tool n’inclut pas les captures, les noms ou chemins de fichiers, le contenu du Presse-papiers, le texte reconnu ni les identifiants générés par l’application. Vous pouvez modifier ce paramètre à tout moment dans les Paramètres.</value>
+    <value>Autoriser Capture Tool à transmettre à Microsoft Store Services des données sur les fonctionnalités utilisées, certains paramètres et le résultat des opérations ? Les rapports agrégés aident à améliorer l’application. Sont exclus les captures, noms et chemins de fichiers, contenus du Presse-papiers, résultats d’analyse et identifiants générés par l’application. Vous pouvez modifier ce choix dans Paramètres &gt; Confidentialité.</value>
   </data>
   <data name="TelemetryConsentDialog_AllowButton" xml:space="preserve">
     <value>Envoyer les données facultatives</value>

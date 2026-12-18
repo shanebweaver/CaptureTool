@@ -75,7 +75,25 @@
   <!-- Content files -->
   <ItemGroup>
     <Content Include="Fonts\FluentSystemIcons-Regular.ttf" />
+    <Content Include="..\..\LICENSE.md" Link="Notices\CaptureTool.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\THIRD-PARTY-NOTICES.txt" Link="Notices\ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- Ship the vendors' original notices alongside the shorter About dialog.
+       Resolve them from the same package versions as the binaries. -->
+  <Target Name="IncludePackageNotices" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_NoticePackage Include="@(RuntimeCopyLocalItems);@(NativeCopyLocalItems)" />
+      <_PackageNotice Include="$(NuGetPackageRoot)\%(_NoticePackage.NuGetPackageId)\%(_NoticePackage.NuGetPackageVersion)\*NOTICE*.txt;
+                               $(NuGetPackageRoot)\%(_NoticePackage.NuGetPackageId)\%(_NoticePackage.NuGetPackageVersion)\*LICENSE*.txt"
+                      Condition="'%(_NoticePackage.NuGetPackageId)' != ''" PackageName="%(_NoticePackage.NuGetPackageId)" />
+      <_PackageNotice Include="$(PkgMicrosoft_WindowsAppSDK_Runtime)\NOTICE.txt;$(PkgMicrosoft_WindowsAppSDK_Runtime)\license.txt" PackageName="Microsoft.WindowsAppSDK.Runtime" />
+      <_PackageNotice Include="$(PkgMicrosoft_Windows_CsWin32)\NOTICE.txt" PackageName="Microsoft.Windows.CsWin32" />
+      <Content Include="@(_PackageNotice)" CopyToOutputDirectory="PreserveNewest">
+        <Link>Notices\%(_PackageNotice.PackageName)\%(_PackageNotice.Filename)%(_PackageNotice.Extension)</Link>
+      </Content>
+    </ItemGroup>
+  </Target>
 
   <!-- MSIX collects these resources through packaging output groups. An unpackaged
        dotnet publish must also carry the app's PRI, compiled XAML, and content. -->

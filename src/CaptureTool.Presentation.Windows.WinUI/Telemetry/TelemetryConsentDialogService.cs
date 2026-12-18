@@ -72,10 +72,9 @@ internal sealed class TelemetryConsentDialogService
                 {
                     Text = GetString(
                         "TelemetryConsentDialog_Content",
-                        "Allow Capture Tool to send optional usage data through Microsoft Store Services. This data is used " +
-                        "to produce aggregate counts of feature and command usage and outcomes for key operations. Capture Tool " +
-                        "does not include captures, file names or paths, clipboard contents, recognized text, or app-generated " +
-                        "identifiers. You can change this setting at any time in Settings."),
+                        "Allow Capture Tool to send feature use, selected settings, and operation outcomes to Microsoft Store " +
+                        "Services? Aggregate reports help improve the app. Capture Tool excludes captures, file names and paths, " +
+                        "clipboard contents, analysis results, and app-generated identifiers. Change this anytime in Settings > Privacy."),
                     TextWrapping = TextWrapping.WrapWholeWords
                 },
                 PrimaryButtonText = GetString("TelemetryConsentDialog_AllowButton", "Send optional data"),
