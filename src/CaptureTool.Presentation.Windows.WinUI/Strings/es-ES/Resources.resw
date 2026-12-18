@@ -193,24 +193,25 @@
     <value>Archivo</value>
   </data>
   <data name="About_DisclaimerOfLiability_DialogContent" xml:space="preserve">
-    <value>Esta aplicación se proporciona “tal cual”, sin garantía de ningún tipo, expresa o implícita. El desarrollador no asume ninguna responsabilidad por el uso indebido, incluyendo, pero no limitado a, la captura o distribución de contenido ilegal.</value>
+    <value>En la medida permitida por la ley, Capture Tool se ofrece «tal cual», sin garantías expresas ni implícitas, y el desarrollador queda exento de responsabilidad por las pérdidas derivadas del uso de la aplicación o de la imposibilidad de usarla, incluidas las grabaciones fallidas y la pérdida de datos. Se mantienen todos los derechos y recursos irrenunciables que reconoce la ley.
+
+Compruebe las grabaciones importantes antes de confiar en ellas. El texto reconocido, las transcripciones y los resultados de la IA pueden contener errores.</value>
   </data>
   <data name="About_TermsOfUse_DialogContent" xml:space="preserve">
-    <value>Al utilizar esta aplicación, usted acepta los siguientes términos:
+    <value>Uso de Capture Tool
+Cualquier persona puede usar Capture Tool en casa o en el trabajo, incluso en proyectos comerciales. Las organizaciones de cualquier tamaño pueden distribuir la aplicación internamente. No se necesita una licencia empresarial adicional.
 
-Propósito y uso previsto Esta aplicación está diseñada exclusivamente para uso personal y legal, con el fin de capturar, editar y guardar imágenes en su dispositivo. Cualquier otro uso, incluyendo pero no limitado a vigilancia no autorizada, acoso o actividades ilegales, está estrictamente prohibido.
+Grabación y uso compartido
+Puede usar y vender sus capturas de pantalla, vídeos, grabaciones de audio y demás resultados. Debe respetar la privacidad, la confidencialidad, los derechos de autor y la legislación aplicable. Antes de grabar o compartir, dé los avisos pertinentes y obtenga los permisos y consentimientos necesarios. Compruebe el audio del sistema y el micrófono. Aunque silencie el micrófono, el audio del sistema puede incluir voces de otras personas.
 
-Sin recopilación de datos Esta aplicación no recopila, almacena ni transmite datos personales. Pueden generarse archivos temporales en ubicaciones designadas por el sistema para funciones internas como la vista previa o edición de imágenes. Estos archivos son gestionados por su sistema operativo.
-
-Responsabilidad del usuario Usted es el único responsable del contenido que cree, capture o almacene mediante esta aplicación. El desarrollador no monitorea ni accede a los datos del usuario y no se responsabiliza por las acciones del mismo.
-
-Sin garantía Esta aplicación se proporciona “tal cual”, sin garantía de ningún tipo. El desarrollador no es responsable de los daños, pérdidas o problemas legales que puedan derivarse de su uso.</value>
+Derechos sobre el software
+Capture Tool se distribuye bajo la licencia MIT. Puede usar, modificar, redistribuir y vender el código. Incluya los avisos de derechos de autor y de permiso en todas las copias o partes sustanciales del software. Los componentes de terceros tienen sus propias licencias. Las condiciones aplicables de la tienda siguen vigentes.</value>
   </data>
   <data name="About_TermsOfUse_DialogTitle" xml:space="preserve">
     <value>Términos de uso</value>
   </data>
   <data name="About_Copyright.Text" xml:space="preserve">
-    <value>© 2026 Shane Weaver. Todos los derechos reservados.</value>
+    <value>© 2025–2026 Shane Weaver</value>
   </data>
   <data name="About_DisclaimerOfLiability_ButtonLabel.Text" xml:space="preserve">
     <value>Descargo de responsabilidad</value>
@@ -222,11 +223,27 @@ Sin garantía Esta aplicación se proporciona “tal cual”, sin garantía de n
     <value>Términos de uso</value>
   </data>
   <data name="About_PrivacyPolicy_DialogContent" xml:space="preserve">
-    <value>Esta aplicación no recopila, almacena ni transmite datos personales ni contenido generado por el usuario. Todas las imágenes capturadas o editadas permanecen exclusivamente en el dispositivo del usuario y no son accesibles para el desarrollador.
+    <value>Datos que usa Capture Tool
+La aplicación procesa en este equipo lo que captura o abre, incluidas imágenes de la pantalla, vídeos, audio del sistema y sonido del micrófono. Este contenido puede incluir datos personales. Capture Tool no envía sus capturas al desarrollador.
 
-Durante el uso normal, pueden crearse y almacenarse archivos temporales en carpetas temporales designadas por el sistema (por ejemplo, para la edición o previsualización de imágenes). Estos archivos son gestionados por el sistema operativo y se eliminan automáticamente de forma periódica.
+Archivos e historial
+La aplicación conserva copias locales de las capturas incluso con el guardado automático desactivado. Para revisarlas o eliminarlas en la versión de la tienda, pegue la siguiente ruta en el Explorador de archivos.
+%LOCALAPPDATA%\Packages\1206Weaver.65288EF293C1E_65xc5fd1yxhdr\LocalState\Captures
 
-Al utilizar esta aplicación, usted reconoce que es responsable de gestionar el contenido creado o guardado en su dispositivo.</value>
+El guardado automático en otra carpeta y la copia al Portapapeles de Windows están activados de forma predeterminada. Puede cambiar ambos en Configuración. La aplicación también guarda localmente las preferencias, el número de inicios, las rutas de archivos y la actividad reciente. Las capturas se conservan al borrar el historial o los archivos temporales sin usar (Configuración &gt; Avanzado). Elimine las copias guardadas por separado.
+
+Uso compartido
+Otras aplicaciones pueden leer el Portapapeles. El historial del Portapapeles, la sincronización y las copias de seguridad pueden conservar o transferir copias. Al compartir, abrir enlaces o usar editores externos o carpetas en la nube, puede enviar datos a las aplicaciones y servicios que elija.
+
+Análisis local
+Con su permiso, la IA se ejecuta en este equipo y puede requerir la descarga de modelos. Windows protege para su cuenta los análisis guardados, como texto reconocido, transcripciones y resúmenes. Esta protección no se aplica a los archivos multimedia. En Configuración &gt; Privacidad puede desactivar la IA y eliminar los análisis por separado.
+
+Uso y diagnóstico
+Si lo autoriza, Capture Tool envía a Microsoft Store Services datos sobre el uso de funciones, algunos ajustes y los resultados de las operaciones. Los informes agregados ayudan al desarrollador a mejorar la aplicación. Estos eventos excluyen capturas, nombres y rutas de archivos, contenido del Portapapeles y resultados del análisis. Puede detener el envío en Configuración &gt; Privacidad. Los registros de diagnóstico locales pueden incluir rutas de archivos. Revise los registros exportados antes de compartirlos.
+
+Microsoft puede tratar por separado datos sobre descargas, compras, comentarios y diagnósticos según su declaración de privacidad en https://privacy.microsoft.com/privacystatement.
+
+Para consultas sobre privacidad, escriba a shanebweaver@gmail.com.</value>
   </data>
   <data name="About_DisclaimerOfLiability_DialogTitle" xml:space="preserve">
     <value>Descargo de responsabilidad</value>
@@ -734,60 +751,7 @@ Ajuste la tolerancia para eliminar el fondo y desature el color clave para limpi
     <value>Licencias de terceros</value>
   </data>
   <data name="About_ThirdParty_DialogContent" xml:space="preserve">
-    <value>Esta aplicación utiliza software de código abierto. A continuación se indican los componentes de terceros y sus licencias.
-
-CommunityToolkit.WinUI.Controls.Segmented
-Copyright © .NET Foundation and Contributors
-License: MIT
-
-Microsoft.Extensions.Configuration.Binder
-Microsoft.Extensions.Configuration.Json
-Microsoft.Extensions.DependencyInjection
-Microsoft.Extensions.Hosting
-Copyright © .NET Foundation and Contributors
-License: MIT
-
-Microsoft.Graphics.Win2D
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.Windows.CsWin32
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.Windows.CsWinRT
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.WindowsAppSDK
-Copyright © Microsoft Corporation
-License: MIT
-
-System.Drawing.Common
-Copyright © .NET Foundation and Contributors
-License: MIT
-
------------------------------------------------------------------------
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-</value>
+    <value>Los componentes de terceros tienen sus propias licencias. A continuación se reproducen los textos originales en inglés.</value>
   </data>
   <data name="About_ThirdParty_DialogTitle" xml:space="preserve">
     <value>Licencias de terceros</value>
@@ -889,7 +853,7 @@ SOFTWARE.
     <value>Carpeta de archivos temporales:</value>
   </data>
   <data name="Settings_TemporaryFolder_SubtitleLabel.Text" xml:space="preserve">
-    <value>Se utiliza para el funcionamiento normal de la aplicación. Puede borrar estos archivos en cualquier momento.</value>
+    <value>Al borrar los archivos temporales sin usar se conservan las capturas, incluidas las copias locales creadas con el guardado automático desactivado.</value>
   </data>
   <data name="Settings_TemporaryFolder_HeaderLabel.Text" xml:space="preserve">
     <value>Archivos temporales</value>
@@ -1699,7 +1663,7 @@ SOFTWARE.
     <value>Datos de uso opcionales</value>
   </data>
   <data name="Settings_OptionalUsageData_SubtitleLabel.Text" xml:space="preserve">
-    <value>Envía datos de uso opcionales mediante los servicios de Microsoft Store para ayudar a mejorar Capture Tool. Estos datos generan informes agregados sobre el uso de las funciones y los resultados de las operaciones. No se incluyen capturas, información de archivos, contenido del Portapapeles, texto reconocido ni identificadores generados por la aplicación.</value>
+    <value>Enviar datos de uso de funciones, algunos ajustes y resultados de operaciones a Microsoft Store Services para elaborar informes agregados. Se excluyen capturas, nombres y rutas de archivos, contenido del Portapapeles, resultados del análisis e identificadores generados por la aplicación.</value>
   </data>
   <data name="Settings_OptionalUsageData_Toggle.OnContent" xml:space="preserve">
     <value>Activado</value>
@@ -1711,7 +1675,7 @@ SOFTWARE.
     <value>Ayuda a mejorar Capture Tool</value>
   </data>
   <data name="TelemetryConsentDialog_Content" xml:space="preserve">
-    <value>Permite que Capture Tool envíe datos de uso opcionales mediante los servicios de Microsoft Store. Estos datos se utilizan para generar recuentos agregados del uso de funciones y comandos y de los resultados de operaciones importantes. Capture Tool no incluye capturas, nombres o rutas de archivos, contenido del Portapapeles, texto reconocido ni identificadores generados por la aplicación. Puedes cambiar esta opción en cualquier momento en Configuración.</value>
+    <value>¿Permite que Capture Tool envíe datos de uso de funciones, algunos ajustes y resultados de operaciones a Microsoft Store Services? Los informes agregados ayudan a mejorar la aplicación. Se excluyen capturas, nombres y rutas de archivos, contenido del Portapapeles, resultados del análisis e identificadores generados por la aplicación. Puede cambiar esta opción en Configuración &gt; Privacidad.</value>
   </data>
   <data name="TelemetryConsentDialog_AllowButton" xml:space="preserve">
     <value>Enviar datos opcionales</value>

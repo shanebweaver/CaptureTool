@@ -226,23 +226,20 @@
     <comment>The label for the file menu.</comment>
   </data>
   <data name="About_DisclaimerOfLiability_DialogContent" xml:space="preserve">
-    <value>This application is provided as-is without warranty. The developer is not liable for any misuse, including but not limited to capturing or distributing illegal content.</value>
+    <value>Where the law allows, Capture Tool comes “as is” without express or implied warranties, and the developer excludes liability for losses from using or being unable to use the app. This includes missed recordings and lost data. You keep all rights and remedies the law guarantees.
+
+Check important recordings before relying on them. Recognized text, transcripts, and AI results can contain errors.</value>
     <comment>The content of the disclaimer of liability dialog on the about page.</comment>
   </data>
   <data name="About_TermsOfUse_DialogContent" xml:space="preserve">
-    <value>By using this application, you agree to the following terms:  
+    <value>Using Capture Tool
+Anyone can use Capture Tool at home or at work, including on commercial projects. Organizations of any size can deploy it internally. You don’t need a separate business license.
 
-Purpose &amp; Intended Use
-This app is designed solely for lawful personal use to capture, edit, and save images on your device. Any other use, including but not limited to unauthorized surveillance, harassment, or illegal activity, is strictly prohibited.  
+Recording and sharing
+You may use and sell your screenshots, videos, audio recordings, and other output. You are responsible for respecting privacy, confidentiality, copyright, and applicable law. Before recording or sharing, give any required notices and obtain the necessary permissions and consent. Check both system audio and microphone settings. Muting the microphone can still leave other people’s voices in system audio.
 
-No Data Collection
-This app does not collect, store, or transmit any personal data. Temporary files may be written to system-designated locations for internal functionality, such as image previews or editing. These are managed by your operating system. 
-
-User Responsibility
-You are solely responsible for any content you create, capture, or store using this app. The developer does not monitor or access user data and is not liable for user actions.  
-
-No Warranty
-This application is provided "as is", without any warranty of any kind. The developer is not responsible for any damages, losses, or legal issues that may result from its use.</value>
+Software rights
+Capture Tool is available under the MIT License. You may use, modify, redistribute, and sell the code. Include the copyright and permission notices in all copies or substantial portions of the software. Third-party components have their own licenses. Applicable Store terms still apply.</value>
     <comment>The content of the terms of use dialog on the about page.</comment>
   </data>
   <data name="About_TermsOfUse_DialogTitle" xml:space="preserve">
@@ -250,8 +247,8 @@ This application is provided "as is", without any warranty of any kind. The deve
     <comment>The title of the terms of use dialog on the about page.</comment>
   </data>
   <data name="About_Copyright.Text" xml:space="preserve">
-    <value>© 2026 Shane Weaver. All rights reserved.</value>
-    <comment>Copyright symbol, the year, the publisher, all rights reserved. Shown on the about page.</comment>
+    <value>© 2025–2026 Shane Weaver</value>
+    <comment>Copyright notice shown on the About page.</comment>
   </data>
   <data name="About_DisclaimerOfLiability_ButtonLabel.Text" xml:space="preserve">
     <value>Disclaimer of Liability</value>
@@ -266,11 +263,27 @@ This application is provided "as is", without any warranty of any kind. The deve
     <comment>The label for the button shows the terms of use dialog on the about page.</comment>
   </data>
   <data name="About_PrivacyPolicy_DialogContent" xml:space="preserve">
-    <value>This application does not collect, store, or transmit any personal data or user-generated content. All captured or edited images remain solely on the user’s device and are not accessible to the developer.
+    <value>What Capture Tool uses
+The app processes what you capture or open on this PC, including screen images, video, system audio, and microphone input. These can include personal information. Capture Tool does not send your captures to the developer.
 
-Temporary files may be created and stored in system-designated temporary folders during normal use (such as for editing or image previews). These files are managed by the operating system and are automatically cleared periodically.
+Files and history
+Capture Tool keeps local copies of captures even with auto-save off. To review or delete these copies in the Store version, paste the following path into File Explorer.
+%LOCALAPPDATA%\Packages\1206Weaver.65288EF293C1E_65xc5fd1yxhdr\LocalState\Captures
 
-By using this application, you acknowledge that you are responsible for managing content created or saved on your device.</value>
+Auto-save to a separate folder and copying to the Windows clipboard are on by default. Change each in Settings. The app also stores settings, launch counts, file paths, and recent activity locally. Clearing history or unused temporary files (Settings &gt; Advanced) leaves captures intact. Delete saved copies separately.
+
+Sharing
+Other apps can read the clipboard. Clipboard history, sync, and backups may keep or transfer copies. Sharing, opening links, and using external editors or cloud folders can send data to the apps and services you choose.
+
+Local analysis
+With your permission, AI runs on this PC and may need model downloads. Windows protects saved analysis, such as recognized text, transcripts, and summaries, for your account. This protection does not cover the media files. In Settings &gt; Privacy, you can turn off AI and separately delete analysis.
+
+Usage and diagnostics
+If you opt in, Capture Tool sends feature use, selected settings, and operation outcomes to Microsoft Store Services for aggregate reports that help the developer improve the app. These events exclude captures, file names and paths, clipboard contents, and analysis results. Turn off future submissions in Settings &gt; Privacy. Local diagnostic logs can include file paths. Review exports before sharing.
+
+Microsoft may separately process data for downloads, purchases, feedback, and diagnostics under its privacy statement at https://privacy.microsoft.com/privacystatement.
+
+For privacy questions, email shanebweaver@gmail.com.</value>
     <comment>The content of the privacy policy dialog on the about page.</comment>
   </data>
   <data name="About_DisclaimerOfLiability_DialogTitle" xml:space="preserve">
@@ -951,68 +964,15 @@ Adjust the tolerance to remove the background, then desaturate the key color to 
   </data>
   <data name="About_ThirdParty_ButtonLabel.Text" xml:space="preserve">
     <value>Third-Party Software Acknowledgments</value>
-    <comment>License text for all third party software used in the app</comment>
+    <comment>Title or button label for third-party notices.</comment>
   </data>
   <data name="About_ThirdParty_DialogContent" xml:space="preserve">
-    <value>This application uses open-source software. Below are the third-party components and their licenses.
-
-CommunityToolkit.WinUI.Controls.Segmented
-Copyright © .NET Foundation and Contributors
-License: MIT
-
-Microsoft.Extensions.Configuration.Binder
-Microsoft.Extensions.Configuration.Json
-Microsoft.Extensions.DependencyInjection
-Microsoft.Extensions.Hosting
-Copyright © .NET Foundation and Contributors
-License: MIT
-
-Microsoft.Graphics.Win2D
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.Windows.CsWin32
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.Windows.CsWinRT
-Copyright © Microsoft Corporation
-License: MIT
-
-Microsoft.WindowsAppSDK
-Copyright © Microsoft Corporation
-License: MIT
-
-System.Drawing.Common
-Copyright © .NET Foundation and Contributors
-License: MIT
-
------------------------------------------------------------------------
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-</value>
-    <comment>The content of the third-party software acknowledgments dialog.</comment>
+    <value>Third-party components have their own licenses. The original license texts below are in English.</value>
+    <comment>Introduction to the shared third-party notices and license texts.</comment>
   </data>
   <data name="About_ThirdParty_DialogTitle" xml:space="preserve">
     <value>Third-Party Software Acknowledgments</value>
-    <comment>License text for all third party software used in the app</comment>
+    <comment>Title or button label for third-party notices.</comment>
   </data>
   <data name="VideoEdit_SaveButton.AccessKey" xml:space="preserve">
     <value>S</value>
@@ -1156,14 +1116,14 @@ SOFTWARE.
   </data>
   <data name="Settings_TemporaryFolder_ClearButton.Text" xml:space="preserve">
     <value>Clear files</value>
-    <comment>The label for the button that deletes all files in the application temp folder.</comment>
+    <comment>The label for the button that deletes unused temporary files.</comment>
   </data>
   <data name="Settings_TemporaryFolder_ScreenshotsFolderLabel.Text" xml:space="preserve">
     <value>Temporary files folder:</value>
     <comment>The label for the button that opens the app temporary folder.</comment>
   </data>
   <data name="Settings_TemporaryFolder_SubtitleLabel.Text" xml:space="preserve">
-    <value>Used for normal app operation. You can clear these files at any time.</value>
+    <value>Clearing unused temporary files keeps your captures, including local copies made when auto-save is off.</value>
     <comment>The subtitle value for the section on the settings page that helps the user access the app temporary folder.</comment>
   </data>
   <data name="Settings_TemporaryFolder_HeaderLabel.Text" xml:space="preserve">
@@ -1941,7 +1901,7 @@ SOFTWARE.
     <value>Optional usage data</value>
   </data>
   <data name="Settings_OptionalUsageData_SubtitleLabel.Text" xml:space="preserve">
-    <value>Send optional usage data through Microsoft Store Services to help improve Capture Tool. This produces aggregate reports of feature usage and operation outcomes. Captures, file information, clipboard contents, recognized text, and app-generated identifiers are not included.</value>
+    <value>Send feature use, selected settings, and operation outcomes to Microsoft Store Services for aggregate reports. Capture Tool excludes captures, file names and paths, clipboard contents, analysis results, and app-generated identifiers.</value>
   </data>
   <data name="Settings_OptionalUsageData_Toggle.OnContent" xml:space="preserve">
     <value>On</value>
@@ -1953,7 +1913,7 @@ SOFTWARE.
     <value>Help improve Capture Tool</value>
   </data>
   <data name="TelemetryConsentDialog_Content" xml:space="preserve">
-    <value>Allow Capture Tool to send optional usage data through Microsoft Store Services. This data is used to produce aggregate counts of feature and command usage and outcomes for key operations. Capture Tool does not include captures, file names or paths, clipboard contents, recognized text, or app-generated identifiers. You can change this setting at any time in Settings.</value>
+    <value>Allow Capture Tool to send feature use, selected settings, and operation outcomes to Microsoft Store Services? Aggregate reports help improve the app. Capture Tool excludes captures, file names and paths, clipboard contents, analysis results, and app-generated identifiers. Change this anytime in Settings &gt; Privacy.</value>
   </data>
   <data name="TelemetryConsentDialog_AllowButton" xml:space="preserve">
     <value>Send optional data</value>
