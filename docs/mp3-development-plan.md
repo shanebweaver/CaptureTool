@@ -22,7 +22,7 @@ The format model and Audio capture preference are implemented on the feature bra
 
 ## Recording checkpoint for #518
 
-CaptureTool consumes both local CaptureKit 2.2.0 packages from commit `cbb0dfe`. The recorder takes the format from the preference at Start. It calls the SDK's Cancel method to discard a session and waits for Stop to return the finalized file before notifying consumers. MP3 files from recent captures route to the audio editor.
+The initial recording checkpoint used local CaptureKit 2.2.0 packages from commit `cbb0dfe`. The recorder takes the format from the preference at Start. It calls the SDK's Cancel method to discard a session and waits for Stop to return the finalized file before notifying consumers. MP3 files from recent captures route to the audio editor.
 
 Release builds for x64 and ARM64 passed without warnings. Both sets of managed and native CaptureKit binaries matched the local package hashes in the standard and unpackaged output directories. On x64, 1,895 non-UI tests and three focused UI tests passed. On a Windows audio endpoint with no microphone selected and desktop capture disabled, both formats passed with automatic saving on and off. The test canceled and restarted, paused, changed the preference mid-session, resumed and verified the published file, automatic copy and reloaded catalog. Windows opened the 192 kbps MP3. The clipboard and analysis checks use test doubles. Audible microphone, desktop and mixed recordings and execution on ARM64 still need device testing.
 
@@ -56,6 +56,21 @@ Matching formats preserve the entire file, including tags. WAV to MP3 uses the W
 - As an independent check, FFmpeg decoded two files saved through the editor. The WAV input produced 48 kHz mono MP3 at 192 kbps. The VBR MP3 input produced stereo PCM16 WAV at 44.1 kHz. The app and test suite use Windows codecs.
 - The desktop UI tests switched formats in the native dialog, checked the resulting files and reopened Save. They declined and then confirmed replacement, and canceled a 30-minute synthetic recording after progress started. The old destination survived cancellation.
 - Tests exercised malformed media, locked files, a competing destination, simulated disk-full and access-denied failures, and retry. Physical storage exhaustion and packaged execution remain unverified.
+
+## Release validation for #521
+
+The merged feature branch at `2955d0a6` used fresh local packages from [CaptureKit PR #8](https://github.com/shanebweaver/CaptureKit/pull/8), SDK commit `85aacad`. Both packages declare version 2.2.0 and the MIT license. These SHA-256 values identify the local builds. The publishing workflow builds a fresh pair from the merged SDK commit.
+
+| Local package | SHA-256 |
+| --- | --- |
+| CaptureKit.Abstractions | `C132B333FF162E3455097621D103663E652E688CB6CCC785CB21E63205EF3C1E` |
+| CaptureKit.Windows | `DD646BFF6ED5523F87B4E9E3A1678E87C8EDCAA61C769DDD57CB7BD6104A6025` |
+
+- An isolated restore matched both package hashes. The combined Store bundle contains x64 and ARM64 Native AOT executables. The recording and screenshot DLLs in both packages matched their respective NuGet assets. The package language check verified the format selector, progress, cancellation and error strings in all six languages.
+- The x64 Debug suite passed 1,936 tests with muted endpoint checks enabled. Added cases verified that the existing analysis decoder produced non-silent 16 kHz mono PCM16 for CBR and tagged VBR MP3, left the original bytes intact and released its temporary files. These tests do not run an AI model.
+- The x64 Native AOT publish passed the repository's warning checks and the hardware and recovery harness. Only the documented Betalgo serializer diagnostics appeared. All eight focused UI checks passed against the unpackaged native executable, including both Save conversions, overwrite and cancellation.
+
+Before release, restore both 2.2.0 packages from NuGet.org in an empty cache. Run the installed package on x64 and ARM64, check playback and microphone, desktop and mixed recordings by ear, and check keyboard and screen-reader navigation. Verify real clipboard behavior and retained media after restart. Keep the issue open for the remaining device and failure scenarios below.
 
 ## Encoder evidence
 
