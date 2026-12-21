@@ -112,10 +112,12 @@ public class CaptureFileTypeDetectorTests
     }
 
     [TestMethod]
-    public void DetectFileType_WithMp3Extension_ReturnsUnknown()
+    [DataRow("test.mp3")]
+    [DataRow("test.Mp3")]
+    public void DetectFileType_WithMp3Extension_ReturnsAudio(string path)
     {
-        var result = CaptureFileTypeDetector.DetectFileType("test.mp3");
-        result.Should().Be(CaptureFileType.Unknown);
+        CaptureFileTypeDetector.DetectFileType(path).Should().Be(CaptureFileType.Audio);
+        CaptureFileTypeDetector.IsAudioFile(path).Should().BeTrue();
     }
 
     [TestMethod]

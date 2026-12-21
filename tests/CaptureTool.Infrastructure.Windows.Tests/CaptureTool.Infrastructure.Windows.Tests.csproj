@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\CaptureTool.Infrastructure.Edit.Windows.Tests\Audio\*.mp3"
+          Link="Audio\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.CodeCoverage" />
     <PackageReference Include="Moq" />

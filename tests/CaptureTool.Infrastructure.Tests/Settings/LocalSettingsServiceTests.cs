@@ -2,6 +2,7 @@ using CaptureTool.Application.Abstractions.Logging;
 using CaptureTool.Application.Abstractions.Settings;
 using CaptureTool.Application.Abstractions.Settings.Definitions;
 using CaptureTool.Application.Abstractions.Telemetry;
+using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
 using CaptureTool.Infrastructure.Settings;
 using CaptureTool.Infrastructure.Storage;
@@ -12,6 +13,54 @@ namespace CaptureTool.Infrastructure.Tests.Settings;
 [TestClass]
 public sealed class LocalSettingsServiceTests
 {
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow(".unknown")]
+    [DataRow("1")]
+    public async Task DefaultAudioFormat_MissingOrInvalidSettingsUseWavWithoutMigration(string? value)
+    {
+        var key = CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat.Key;
+        var storage = new TestJsonStorageService
+        {
+            ReadResult = value is null ? [] : [new StringSettingDefinition(key, value)],
+        };
+        using var service = new LocalSettingsService(new TestLogService(), storage);
+        await service.InitializeAsync("settings.json", TestContext.CancellationToken);
+
+        Assert.AreEqual(AudioFileFormat.Wav, service.GetDefaultAudioFormat());
+        Assert.AreEqual(0, storage.WriteCount);
+    }
+
+    [TestMethod]
+    public async Task DefaultAudioFormat_RestoresCommittedChoiceAndPreservesItOnFailure()
+    {
+        var setting = CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat;
+        var storage = new TestJsonStorageService();
+        using (var service = new LocalSettingsService(new TestLogService(), storage))
+        {
+            await service.InitializeAsync("settings.json", TestContext.CancellationToken);
+            Assert.AreEqual(AudioFileFormat.Wav, service.GetDefaultAudioFormat());
+            Assert.IsTrue((await service.TrySetAndSaveAsync(setting, ".mp3", TestContext.CancellationToken)).Succeeded);
+            Assert.AreEqual(AudioFileFormat.Mp3, service.GetDefaultAudioFormat());
+        }
+
+        var reloaded = new TestJsonStorageService { ReadResult = storage.WrittenSettings };
+        using var restarted = new LocalSettingsService(new TestLogService(), reloaded);
+        await restarted.InitializeAsync("settings.json", TestContext.CancellationToken);
+        Assert.AreEqual(AudioFileFormat.Mp3, restarted.GetDefaultAudioFormat());
+
+        reloaded.WriteException = new IOException("Simulated failed settings write");
+        Assert.IsFalse((await restarted.TrySetAndSaveAsync(setting, ".wav", TestContext.CancellationToken)).Succeeded);
+        Assert.AreEqual(AudioFileFormat.Mp3, restarted.GetDefaultAudioFormat());
+
+        reloaded.WriteException = null;
+        Assert.IsTrue((await restarted.TrySetAndSaveAsync(setting, ".wav", TestContext.CancellationToken)).Succeeded);
+        Assert.AreEqual(AudioFileFormat.Wav, restarted.GetDefaultAudioFormat());
+        var saved = (StringSettingDefinition)reloaded.WrittenSettings!.Single();
+        Assert.AreEqual(".wav", saved.Value);
+    }
+
     [TestMethod]
     public void Get_BeforeInitialize_Throws()
     {

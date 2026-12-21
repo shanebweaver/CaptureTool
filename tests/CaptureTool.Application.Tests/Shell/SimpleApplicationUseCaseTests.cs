@@ -369,9 +369,11 @@ public sealed class SimpleApplicationUseCaseTests
     }
 
     [TestMethod]
-    public async Task OpenRecentCaptureUseCase_RoutesByDetectedFileType()
+    [DataRow(".wav")]
+    [DataRow(".Mp3")]
+    public async Task OpenRecentCaptureUseCase_RoutesByDetectedFileType(string extension)
     {
-        string audioPath = await CreateTempFileAsync("capture.wav");
+        string audioPath = await CreateTempFileAsync("capture" + extension);
         string imagePath = await CreateTempFileAsync("capture.png");
         string videoPath = await CreateTempFileAsync("capture.mp4");
         var audioEdit = new Mock<IOpenAudioEditPageUseCase>();
@@ -409,7 +411,8 @@ public sealed class SimpleApplicationUseCaseTests
         audioEdit.Verify(useCase => useCase.ExecuteAsync(
             It.Is<OpenAudioEditPageRequest>(request =>
                 request.AudioFile.FilePath != audioPath &&
-                Path.GetExtension(request.AudioFile.FilePath) == ".wav"),
+                request.AudioFile.PersistentFilePath == audioPath &&
+                Path.GetExtension(request.AudioFile.FilePath) == extension),
             TestContext.CancellationToken), Times.Once);
         imageEdit.Verify(useCase => useCase.ExecuteAsync(
             It.Is<OpenImageEditPageRequest>(request =>

@@ -24,6 +24,16 @@ internal sealed class CaptureFileAllocator
             path => _fileSystem.CreateEmptyFile(path));
     }
 
+    // The recorder creates the destination exclusively when it commits the recording.
+    // An unused name does not grant ownership of the path.
+    public string GetUnusedPath(string folderPath, Func<string> createFileName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folderPath);
+        ArgumentNullException.ThrowIfNull(createFileName);
+
+        return ExecuteWithUniquePath(folderPath, createFileName, createFile: null);
+    }
+
     public string CopyToUniqueFile(
         string sourcePath,
         string folderPath,
@@ -54,7 +64,7 @@ internal sealed class CaptureFileAllocator
     private string ExecuteWithUniquePath(
         string folderPath,
         Func<string> createFileName,
-        Action<string> createFile)
+        Action<string>? createFile)
     {
         _fileSystem.CreateDirectory(folderPath);
         IOException? lastCollision = null;
@@ -65,7 +75,10 @@ internal sealed class CaptureFileAllocator
 
             try
             {
-                createFile(filePath);
+                if (createFile is null && (_fileSystem.FileExists(filePath) || _fileSystem.DirectoryExists(filePath)))
+                    continue;
+
+                createFile?.Invoke(filePath);
                 return filePath;
             }
             catch (IOException exception) when (exception.HResult is

@@ -6,8 +6,7 @@ using System.Text;
 namespace CaptureTool.Infrastructure.Audio;
 
 /// <summary>
-/// The editor's existing PCM/float RIFF reader, isolated behind the shared preparation
-/// contract. The Windows decoder from #519 will replace this registration for WAV/MP3.
+/// Streams PCM and float RIFF data for the editor, including CaptureKit's WAV output.
 /// </summary>
 public sealed class WaveFileWaveformSource : IAudioWaveformSource
 {

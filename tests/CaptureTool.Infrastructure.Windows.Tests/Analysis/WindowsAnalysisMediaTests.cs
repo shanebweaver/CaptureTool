@@ -19,6 +19,60 @@ public sealed class WindowsAnalysisMediaTests
     public void Cleanup() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 
     [TestMethod]
+    [DataRow("mono-cbr.mp3")]
+    [DataRow("stereo-vbr.mp3")]
+    public async Task Analysis_DecodesMp3ToSpeechPcmAndReleasesScratchFile(string fixture)
+    {
+        string source = Path.Combine(AppContext.BaseDirectory, "Audio", fixture);
+        byte[] original = await File.ReadAllBytesAsync(source, Ct);
+        string scratchRoot = Path.Combine(_root, "scratch");
+        using var services = CreateServices(scratchRoot);
+        var media = new WindowsAnalysisMedia(services.GetRequiredService<IScratchArtifactStore>());
+        int count = 0;
+        await foreach (var chunk in media.ReadAudioChunksAsync(source, AnalysisMediaKind.Audio, Ct))
+        {
+            count++;
+            Assert.AreEqual(TimeSpan.Zero, chunk.Offset);
+            byte[] wav = await File.ReadAllBytesAsync(chunk.Path, Ct);
+            Assert.IsTrue(wav.AsSpan().StartsWith("RIFF"u8));
+            Assert.IsTrue(wav.AsSpan(8, 4).SequenceEqual("WAVE"u8));
+            var format = FindChunk(wav, "fmt "u8);
+            Assert.AreEqual(1, (int)BitConverter.ToUInt16(format[2..]));
+            Assert.AreEqual(16000, BitConverter.ToInt32(format[4..]));
+            Assert.AreEqual(16, (int)BitConverter.ToUInt16(format[14..]));
+            var samples = FindChunk(wav, "data"u8);
+            Assert.IsGreaterThan(32000, samples.Length);
+            Assert.IsTrue(samples.ContainsAnyExcept((byte)0), "Expected decoded tones.");
+        }
+
+        Assert.AreEqual(1, count);
+        Assert.IsEmpty(Directory.EnumerateFileSystemEntries(scratchRoot));
+        CollectionAssert.AreEqual(original, await File.ReadAllBytesAsync(source, Ct));
+    }
+
+    private static ReadOnlySpan<byte> FindChunk(ReadOnlySpan<byte> wav, ReadOnlySpan<byte> id)
+    {
+        // Windows can place metadata before the format and sample data.
+        for (int offset = 12; offset <= wav.Length - 8;)
+        {
+            int size = BitConverter.ToInt32(wav[(offset + 4)..]);
+            if (size < 0 || size > wav.Length - offset - 8) break;
+            if (wav.Slice(offset, 4).SequenceEqual(id)) return wav.Slice(offset + 8, size);
+            offset += 8 + size + (size & 1);
+        }
+        throw new InvalidDataException("Missing or incomplete WAV chunk.");
+    }
+
+    private static ServiceProvider CreateServices(string scratchRoot)
+    {
+        var storage = new Mock<IStorageService>();
+        storage.Setup(value => value.GetApplicationScratchFolderPath()).Returns(scratchRoot);
+        storage.Setup(value => value.GetTemporaryFileName()).Returns(() => Guid.NewGuid().ToString("N") + ".tmp");
+        return new ServiceCollection().AddGenericServices().AddApplicationServices()
+            .AddSingleton(storage.Object).BuildServiceProvider();
+    }
+
+    [TestMethod]
     [DataRow("complete")]
     [DataRow("dispose")]
     [DataRow("cancel")]
@@ -29,11 +83,7 @@ public sealed class WindowsAnalysisMediaTests
         byte[] sourceBytes = CreateWav(seconds: 16);
         await File.WriteAllBytesAsync(source, sourceBytes, Ct);
         string scratchRoot = Path.Combine(_root, "scratch");
-        var storage = new Mock<IStorageService>();
-        storage.Setup(value => value.GetApplicationScratchFolderPath()).Returns(scratchRoot);
-        storage.Setup(value => value.GetTemporaryFileName()).Returns(() => Guid.NewGuid().ToString("N") + ".tmp");
-        using var services = new ServiceCollection().AddGenericServices().AddApplicationServices()
-            .AddSingleton(storage.Object).BuildServiceProvider();
+        using var services = CreateServices(scratchRoot);
         var scratch = services.GetRequiredService<IScratchArtifactStore>();
         var media = new WindowsAnalysisMedia(scratch);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);

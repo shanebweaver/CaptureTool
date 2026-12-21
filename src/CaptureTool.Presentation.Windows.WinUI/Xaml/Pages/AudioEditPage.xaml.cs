@@ -64,6 +64,7 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        ViewModel.CancelSave();
         _isMediaPlaybackSuspended = false;
         _resumePosition = null;
         PauseMediaPlayer();

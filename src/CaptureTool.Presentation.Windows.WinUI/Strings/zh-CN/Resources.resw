@@ -1230,11 +1230,26 @@ Microsoft 可能会根据其隐私声明单独处理与下载、购买、反馈�
   <data name="Settings_AudioDefaultLocalAudio_Toggle.OffContent" xml:space="preserve">
     <value>关</value>
   </data>
+  <data name="Settings_AudioFormat_Header.Text" xml:space="preserve">
+    <value>默认音频保存格式</value>
+  </data>
+  <data name="Settings_AudioFormat_Subtitle.Text" xml:space="preserve">
+    <value>选择新录音的文件格式。</value>
+  </data>
+  <data name="Settings_AudioFormat_ComboBox.AutomationProperties.Name" xml:space="preserve">
+    <value>默认音频保存格式</value>
+  </data>
+  <data name="Settings_AudioFormat_Wav.Content" xml:space="preserve">
+    <value>WAV (.wav)</value>
+  </data>
+  <data name="Settings_AudioFormat_Mp3.Content" xml:space="preserve">
+    <value>MP3 (.mp3)</value>
+  </data>
   <data name="Settings_AudioAutoCopy_HeaderLabel.Text" xml:space="preserve">
     <value>录制后复制音频</value>
   </data>
   <data name="Settings_AudioAutoCopy_SubtitleLabel.Text" xml:space="preserve">
-    <value>将完成的 WAV 录制放入剪贴板。</value>
+    <value>将完成的录音复制到剪贴板。</value>
   </data>
   <data name="Settings_AudioAutoCopy_Toggle.OnContent" xml:space="preserve">
     <value>开</value>
@@ -1246,7 +1261,7 @@ Microsoft 可能会根据其隐私声明单独处理与下载、购买、反馈�
     <value>录制后保存音频</value>
   </data>
   <data name="Settings_AudioAutoSave_SubtitleLabel.Text" xml:space="preserve">
-    <value>将完成的 WAV 录制保存到音频文件夹。</value>
+    <value>将完成的录音保存到音频文件夹。</value>
   </data>
   <data name="Settings_AudioAutoSave_Toggle.OnContent" xml:space="preserve">
     <value>开</value>
@@ -2112,4 +2127,16 @@ Microsoft 可能会根据其隐私声明单独处理与下载、购买、反馈�
   </data>
   <data name="AudioWaveform_PositionText.AutomationProperties.HelpText" xml:space="preserve"><value>位置</value></data>
   <data name="AudioWaveform_DurationText.AutomationProperties.HelpText" xml:space="preserve"><value>时长</value></data>
+  <data name="AudioExport_Progress.Text" xml:space="preserve">
+    <value>正在保存音频…</value>
+  </data>
+  <data name="AudioExport_Cancel.Content" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="AudioExport_Replace" xml:space="preserve">
+    <value>要替换此文件吗？</value>
+  </data>
+  <data name="AudioExport_ExtensionMismatch" xml:space="preserve">
+    <value>请选择与所选音频格式匹配的文件扩展名。</value>
+  </data>
 </root>

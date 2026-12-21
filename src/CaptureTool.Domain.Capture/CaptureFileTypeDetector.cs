@@ -12,11 +12,6 @@ public static class CaptureFileTypeDetector
         ".mp4", ".avi", ".mov", ".wmv"
     };
 
-    private static readonly HashSet<string> AudioExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".wav"
-    };
-
     public static CaptureFileType DetectFileType(string filePath)
     {
         string extension = Path.GetExtension(filePath);
@@ -31,7 +26,7 @@ public static class CaptureFileTypeDetector
             return CaptureFileType.Video;
         }
 
-        return AudioExtensions.Contains(extension)
+        return AudioFileFormats.FromExtension(extension).HasValue
             ? CaptureFileType.Audio
             : CaptureFileType.Unknown;
     }

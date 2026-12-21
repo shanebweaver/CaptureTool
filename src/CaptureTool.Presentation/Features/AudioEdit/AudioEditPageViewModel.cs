@@ -3,6 +3,7 @@ using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Files;
 using CaptureTool.Application.Abstractions.Localization;
+using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Application.Abstractions.Settings.OpenAudioFolder;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.Telemetry;
@@ -38,6 +39,11 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     }
 
     public IAsyncRelayCommand SaveCommand { get; }
+    public IRelayCommand CancelSaveCommand { get; }
+    private CancellationTokenSource? _saveCancellation;
+    public bool IsSaving => _saveCancellation != null;
+    public bool CanSave => IsMediaReady && !IsSaving && AudioPath != null;
+    public double SaveProgress { get; private set => Set(ref field, value); }
     public IAsyncRelayCommand CopyCommand { get; }
     public IAsyncRelayCommand OpenInClipchampCommand { get; }
     public IAsyncRelayCommand OpenAudioFolderCommand { get; }
@@ -66,6 +72,8 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
                 RaisePropertyChanged(nameof(IsMediaReady));
                 RaisePropertyChanged(nameof(HasMediaFailure));
                 RaisePropertyChanged(nameof(CanRetryMedia));
+                RaisePropertyChanged(nameof(CanSave));
+                SaveCommand.NotifyCanExecuteChanged();
                 RetryMediaCommand.NotifyCanExecuteChanged();
             }
         }
@@ -98,6 +106,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     private readonly ITelemetryService? _telemetryService;
     private readonly IScratchArtifactStore? _scratchArtifactStore;
     private readonly IFileSystem? _fileSystem;
+    private readonly IOutputFailureNotifier? _outputFailures;
 
     public AudioEditPageViewModel(
         ISaveAudioFileUseCase saveAction,
@@ -108,7 +117,8 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         ITelemetryService? telemetryService = null,
         ILocalizationService? localizationService = null,
         IScratchArtifactStore? scratchArtifactStore = null,
-        IFileSystem? fileSystem = null)
+        IFileSystem? fileSystem = null,
+        IOutputFailureNotifier? outputFailures = null)
     {
         _saveAction = saveAction;
         _copyAction = copyAction;
@@ -119,8 +129,10 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         _localizationService = localizationService;
         _scratchArtifactStore = scratchArtifactStore;
         _fileSystem = fileSystem;
+        _outputFailures = outputFailures;
 
-        SaveCommand = new AsyncRelayCommand(SaveAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
+        SaveCommand = new AsyncRelayCommand(SaveAsync, () => CanSave, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
+        CancelSaveCommand = new RelayCommand(CancelSave, () => _saveCancellation is { IsCancellationRequested: false });
         CopyCommand = new AsyncRelayCommand(CopyAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         OpenInClipchampCommand = new AsyncRelayCommand(OpenInClipchampAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         OpenAudioFolderCommand = new AsyncRelayCommand(OpenAudioFolderAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
@@ -134,7 +146,9 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     public override void Dispose()
     {
         Waveform.Dispose();
-        if (!string.IsNullOrWhiteSpace(AudioPath))
+        CancelSave();
+        // An active export releases its own scratch copy after the worker closes it.
+        if (!IsSaving && !string.IsNullOrWhiteSpace(AudioPath))
         {
             _scratchArtifactStore?.DeleteArtifact(AudioPath);
         }
@@ -216,18 +230,46 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
     private async Task SaveAsync()
     {
-        if (string.IsNullOrEmpty(AudioPath))
+        if (!CanSave || AudioPath is not { } path) return;
+        using var cancellation = new CancellationTokenSource();
+        _saveCancellation = cancellation;
+        SaveProgress = 0;
+        UpdateSaveCommands();
+        try
         {
-            return;
+            var progress = new Progress<int>(percent =>
+            {
+                if (_saveCancellation == cancellation && AudioPath != null && !cancellation.IsCancellationRequested)
+                    SaveProgress = Math.Max(SaveProgress, percent);
+            });
+            var response = await _saveAction.ExecuteAsync(
+                new SaveAudioFileRequest(path, DetailsSourcePath, progress), cancellation.Token);
+            bool saved = response?.Value?.Saved == true;
+            if (saved && AudioPath != null) SaveProgress = 100;
+            TrackOutput("save", response?.Result ?? UseCaseResult.Failed, saved);
+            if (!saved && response?.Result != UseCaseResult.Cancelled && AudioPath != null)
+                _outputFailures?.Notify(OutputOperation.Save);
         }
+        finally
+        {
+            _saveCancellation = null;
+            if (AudioPath == null) _scratchArtifactStore?.DeleteArtifact(path);
+            else UpdateSaveCommands();
+        }
+    }
 
-        var response = await _saveAction.ExecuteAsync(
-            new SaveAudioFileRequest(AudioPath, DetailsSourcePath),
-            CancellationToken.None);
-        TrackOutput(
-            "save",
-            response?.Result ?? UseCaseResult.Failed,
-            response?.Value?.Saved == true);
+    public void CancelSave()
+    {
+        _saveCancellation?.Cancel();
+        CancelSaveCommand.NotifyCanExecuteChanged();
+    }
+
+    private void UpdateSaveCommands()
+    {
+        RaisePropertyChanged(nameof(IsSaving));
+        RaisePropertyChanged(nameof(CanSave));
+        SaveCommand.NotifyCanExecuteChanged();
+        CancelSaveCommand.NotifyCanExecuteChanged();
     }
 
     private async Task CopyAsync()

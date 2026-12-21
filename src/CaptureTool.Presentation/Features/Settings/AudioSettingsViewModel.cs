@@ -3,8 +3,10 @@ using CaptureTool.Application.Abstractions.Settings.ChangeAudioFolder;
 using CaptureTool.Application.Abstractions.Settings.OpenAudioFolder;
 using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureAutoSave;
+using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureDefaultFormat;
 using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureDefaultLocalAudio;
 using CaptureTool.Application.Abstractions.Storage;
+using CaptureTool.Domain.Capture;
 using CommunityToolkit.Mvvm.Input;
 
 namespace CaptureTool.Presentation.Features.Settings;
@@ -13,11 +15,18 @@ public sealed class AudioSettingsViewModel : SettingsSectionViewModel
 {
     private readonly IUpdateAudioCaptureAutoCopyUseCase _updateAudioCaptureAutoCopyAction;
     private readonly IUpdateAudioCaptureAutoSaveUseCase _updateAudioCaptureAutoSaveAction;
+    private readonly IUpdateAudioCaptureDefaultFormatUseCase _updateAudioFormatAction;
     private readonly IUpdateAudioCaptureDefaultLocalAudioUseCase _updateAudioCaptureDefaultLocalAudioAction;
     private readonly IChangeAudioFolderUseCase _changeAudioFolderAction;
     private readonly IOpenAudioFolderUseCase _openAudioFolderAction;
     private readonly ISettingsService _settingsService;
     private readonly IStorageService _storageService;
+
+    public int SelectedAudioFormatIndex
+    {
+        get;
+        private set => Set(ref field, value);
+    }
 
     public bool AudioCaptureAutoCopy
     {
@@ -45,6 +54,7 @@ public sealed class AudioSettingsViewModel : SettingsSectionViewModel
 
     public IAsyncRelayCommand<bool> UpdateAudioCaptureAutoCopyCommand { get; }
     public IAsyncRelayCommand<bool> UpdateAudioCaptureAutoSaveCommand { get; }
+    public IAsyncRelayCommand<int> UpdateAudioFormatCommand { get; }
     public IAsyncRelayCommand<bool> UpdateAudioCaptureDefaultLocalAudioCommand { get; }
     public IAsyncRelayCommand ChangeAudioFolderCommand { get; }
     public IAsyncRelayCommand OpenAudioFolderCommand { get; }
@@ -52,6 +62,7 @@ public sealed class AudioSettingsViewModel : SettingsSectionViewModel
     public AudioSettingsViewModel(
         IUpdateAudioCaptureAutoCopyUseCase updateAudioCaptureAutoCopyAction,
         IUpdateAudioCaptureAutoSaveUseCase updateAudioCaptureAutoSaveAction,
+        IUpdateAudioCaptureDefaultFormatUseCase updateAudioFormatAction,
         IUpdateAudioCaptureDefaultLocalAudioUseCase updateAudioCaptureDefaultLocalAudioAction,
         IChangeAudioFolderUseCase changeAudioFolderAction,
         IOpenAudioFolderUseCase openAudioFolderAction,
@@ -60,6 +71,7 @@ public sealed class AudioSettingsViewModel : SettingsSectionViewModel
     {
         _updateAudioCaptureAutoCopyAction = updateAudioCaptureAutoCopyAction;
         _updateAudioCaptureAutoSaveAction = updateAudioCaptureAutoSaveAction;
+        _updateAudioFormatAction = updateAudioFormatAction;
         _updateAudioCaptureDefaultLocalAudioAction = updateAudioCaptureDefaultLocalAudioAction;
         _changeAudioFolderAction = changeAudioFolderAction;
         _openAudioFolderAction = openAudioFolderAction;
@@ -70,6 +82,7 @@ public sealed class AudioSettingsViewModel : SettingsSectionViewModel
         OpenAudioFolderCommand = new AsyncRelayCommand(OpenAudioFolderAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateAudioCaptureAutoCopyCommand = new AsyncRelayCommand<bool>(UpdateAudioCaptureAutoCopyAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateAudioCaptureAutoSaveCommand = new AsyncRelayCommand<bool>(UpdateAudioCaptureAutoSaveAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
+        UpdateAudioFormatCommand = new AsyncRelayCommand<int>(UpdateAudioFormatAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         UpdateAudioCaptureDefaultLocalAudioCommand = new AsyncRelayCommand<bool>(UpdateAudioCaptureDefaultLocalAudioAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
     }
 
@@ -77,6 +90,7 @@ public sealed class AudioSettingsViewModel : SettingsSectionViewModel
     {
         AudioCaptureAutoCopy = _settingsService.Get(CaptureToolSettings.Settings_AudioCapture_AutoCopy);
         AudioCaptureAutoSave = _settingsService.Get(CaptureToolSettings.Settings_AudioCapture_AutoSave);
+        SelectedAudioFormatIndex = GetCommittedAudioFormatIndex();
         AudioCaptureDefaultLocalAudio = _settingsService.Get(CaptureToolSettings.Settings_AudioCapture_DefaultLocalAudioEnabled);
         string folder = _settingsService.Get(CaptureToolSettings.Settings_AudioCapture_AutoSaveFolder);
         AudioFolderPath = string.IsNullOrWhiteSpace(folder)
@@ -92,6 +106,21 @@ public sealed class AudioSettingsViewModel : SettingsSectionViewModel
         AudioCaptureAutoCopy = response.Value?.Succeeded == true
             ? value
             : _settingsService.Get(CaptureToolSettings.Settings_AudioCapture_AutoCopy);
+    }
+
+    private int GetCommittedAudioFormatIndex()
+        => _settingsService.GetDefaultAudioFormat() == AudioFileFormat.Mp3 ? 1 : 0;
+
+    private async Task UpdateAudioFormatAsync(int index)
+    {
+        if (index is not (0 or 1) || index == SelectedAudioFormatIndex)
+        {
+            return;
+        }
+
+        var format = index == 1 ? AudioFileFormat.Mp3 : AudioFileFormat.Wav;
+        var response = await _updateAudioFormatAction.ExecuteAsync(new(format), CancellationToken.None);
+        SelectedAudioFormatIndex = response.Value?.Succeeded == true ? index : GetCommittedAudioFormatIndex();
     }
 
     private async Task UpdateAudioCaptureAutoSaveAsync(bool value)

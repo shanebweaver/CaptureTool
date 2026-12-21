@@ -136,15 +136,25 @@ public sealed partial class ImageEditTextExtractionUiTests
         window.Patterns.Transform.Pattern.Resize(600, 850);
         SelectSettingsSection(window, automation, "Screenshots");
         Assert.IsFalse(Element("ImageCaptureIncludeCursor").IsOffscreen);
-        Assert.IsGreaterThanOrEqualTo(Element("TogglePaneButton").BoundingRectangle.Bottom, Element("SettingsScreenshotHeading").BoundingRectangle.Top,
-            "The minimal pane's menu button must not overlap the section heading.");
-        Element("TogglePaneButton").Patterns.Invoke.Pattern.Invoke();
-        WaitFor(() => !Element("SettingsNavigationScreenshots").IsOffscreen ? window : null,
-            InteractionTimeout, "minimal navigation opens");
-        Element("SettingsNavigationScreenshots").Click();
-        WaitFor(() => window.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("SettingsNavigationScreenshots")) is not { IsOffscreen: false } ? window : null,
-            InteractionTimeout, "invoking the current area dismisses the minimal pane");
-        Screenshot("screenshots-minimal-dark");
+        // The compact rail remains visible at the minimum width (CompactModeThresholdWidth=0).
+        var railItem = Element("SettingsNavigationScreenshots");
+        Assert.IsFalse(railItem.IsOffscreen);
+        Assert.IsLessThanOrEqualTo(Element("SettingsScreenshotHeading").BoundingRectangle.Left, railItem.BoundingRectangle.Right,
+            "The compact rail must not overlap the section heading.");
+
+        SelectSettingsSection(window, automation, "Audio");
+        var format = Element("AudioCaptureDefaultFormat").AsComboBox();
+        Assert.AreEqual(strings["Settings_AudioFormat_ComboBox.AutomationProperties.Name"], format.Name);
+        Assert.IsFalse(format.IsOffscreen);
+        Assert.IsLessThanOrEqualTo(format.BoundingRectangle.Top, Element("AudioFormatDescription").BoundingRectangle.Bottom,
+            "Narrow settings must put the selector below the localized description.");
+        Assert.IsLessThanOrEqualTo(window.BoundingRectangle.Right, format.BoundingRectangle.Right);
+        Assert.AreEqual(strings["Settings_AudioFormat_Wav.Content"], format.SelectedItem?.Text);
+        format.Expand();
+        format.Items[1].Click();
+        WaitFor(() => format.IsEnabled && format.SelectedItem?.Text == strings["Settings_AudioFormat_Mp3.Content"] ? format : null,
+            InteractionTimeout, "saved audio format in compact settings");
+        Screenshot("audio-compact-dark");
 
         MaximizeWindow(window);
         SelectSettingsSection(window, automation, "Advanced");
@@ -154,6 +164,8 @@ public sealed partial class ImageEditTextExtractionUiTests
             InteractionTimeout, "reset reflected in a cached section");
         SelectSettingsSection(window, automation, "Video");
         Assert.AreEqual(initialVideoCopy, Element("VideoCaptureAutoCopy").Patterns.Toggle.Pattern.ToggleState.Value);
+        SelectSettingsSection(window, automation, "Audio");
+        Assert.AreEqual(strings["Settings_AudioFormat_Wav.Content"], Element("AudioCaptureDefaultFormat").AsComboBox().SelectedItem?.Text);
         Element("SettingsBackButton").Patterns.Invoke.Pattern.Invoke();
         Element("ImageEdit_CommandBar");
         OpenSettings();

@@ -14,7 +14,12 @@ if (!$MakePriPath) { throw 'Windows SDK makepri.exe is required.' }
 $resources = @(Get-ChildItem "$repo/src/CaptureTool.Presentation.Windows.WinUI/Strings" -Filter Resources.resw -Recurse)
 if (!$resources.Count) { throw 'No supported language resources found.' }
 $keys = @('CaptureMemory_SettingsHeader.Text', 'CaptureMemory_Scanning.OnContent', 'CaptureMemory_Scanning.OffContent',
-    'CaptureAction_DownloadRequired', 'CaptureOverlay_MicrophoneAccessDeniedMessage')
+    'CaptureAction_DownloadRequired', 'CaptureOverlay_MicrophoneAccessDeniedMessage',
+    'Settings_AudioFormat_Header.Text', 'Settings_AudioFormat_Subtitle.Text',
+    'Settings_AudioFormat_ComboBox.AutomationProperties.Name',
+    'Settings_AudioFormat_Wav.Content', 'Settings_AudioFormat_Mp3.Content',
+    'AudioExport_Progress.Text', 'AudioExport_Cancel.Content',
+    'AudioExport_Replace', 'AudioExport_ExtensionMismatch')
 $root = Join-Path ([IO.Path]::GetTempPath()) ('CaptureToolPackageLanguages-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
 $bundle = $null

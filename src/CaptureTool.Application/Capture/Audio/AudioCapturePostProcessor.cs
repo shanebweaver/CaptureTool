@@ -105,10 +105,12 @@ internal sealed class AudioCapturePostProcessor
                 audioFolder = _storageService.GetSystemDefaultMusicFolderPath();
             }
 
+            var format = AudioFileFormats.FromExtension(Path.GetExtension(audioFile.FilePath))
+                ?? throw new InvalidDataException("The completed recording has an unknown audio format.");
             string newFilePath = _fileAllocator.CopyToUniqueFile(
                 audioFile.FilePath,
                 audioFolder,
-                _fileNameGenerator.GetNewCaptureFileName);
+                () => _fileNameGenerator.GetNewCaptureFileName(format));
             TrackOutput("auto_save", TelemetryOutcomes.Succeeded);
             try
             {

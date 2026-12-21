@@ -1,5 +1,6 @@
 using CaptureKit.Abstractions;
 using CaptureTool.Application.Abstractions.Capture;
+using CaptureTool.Domain.Capture;
 using FluentAssertions;
 using Moq;
 
@@ -50,6 +51,61 @@ public sealed class WindowsAudioRecorderTests
         recorder.Invoking(value => value.StopCapture()).Should().Throw<IOException>();
         session.Verify(s => s.Dispose(), Times.Once);
         recorder.Invoking(value => value.StopCapture()).Should().Throw<InvalidOperationException>();
+    }
+
+    [TestMethod]
+    [DataRow(AudioFileFormat.Wav, AudioRecordingFormat.Wav, "capture.wav")]
+    [DataRow(AudioFileFormat.Mp3, AudioRecordingFormat.Mp3, "capture.MP3")]
+    public void StartCapture_MapsTheRequestedFormatAndReturnsTheFinalizedResult(
+        AudioFileFormat format, AudioRecordingFormat expected, string path)
+    {
+        var session = new Mock<IRecordedAudioCaptureSession>();
+        var service = new Mock<IAudioCaptureService>();
+        service.Setup(s => s.CreateSession(It.IsAny<AudioCaptureOptions>())).Returns(session.Object);
+        var recorder = new WindowsAudioRecorder(service.Object);
+        string completed = Path.GetFullPath(path);
+        session.Setup(s => s.Stop()).Returns(new AudioCaptureResult(completed));
+
+        recorder.StartCapture(new(path, false, "mic", 36, Format: format));
+
+        service.Verify(s => s.CreateSession(It.Is<AudioCaptureOptions>(o =>
+            o.Format == expected && o.OutputPath == path && !o.CaptureAudio &&
+            o.AudioInputSourceId == "mic" && o.AudioInputVolumePercentage == 36)), Times.Once);
+        recorder.StopCapture().FilePath.Should().Be(completed);
+        session.Verify(s => s.Dispose(), Times.Once);
+    }
+
+    [TestMethod]
+    [DataRow("capture.wav", AudioFileFormat.Mp3)]
+    [DataRow("capture.mp3", AudioFileFormat.Wav)]
+    [DataRow("capture.wav", (AudioFileFormat)42)]
+    public void StartCapture_RejectsUnknownOrMismatchedFormats(string path, AudioFileFormat format)
+    {
+        var service = new Mock<IAudioCaptureService>();
+        var recorder = new WindowsAudioRecorder(service.Object);
+        recorder.Invoking(r => r.StartCapture(new(path, true, Format: format))).Should().Throw<ArgumentException>();
+        service.Verify(s => s.CreateSession(It.IsAny<AudioCaptureOptions>()), Times.Never);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void CancelCapture_DiscardsWithoutStopAndReleasesTheSessionEvenOnFailure(bool fail)
+    {
+        var session = new Mock<IRecordedAudioCaptureSession>();
+        if (fail) session.Setup(s => s.Cancel()).Throws(new IOException("cancel failed"));
+        var service = new Mock<IAudioCaptureService>();
+        service.Setup(s => s.CreateSession(It.IsAny<AudioCaptureOptions>())).Returns(session.Object);
+        var recorder = new WindowsAudioRecorder(service.Object);
+        recorder.StartCapture(new("capture.mp3", false, Format: AudioFileFormat.Mp3));
+
+        if (fail) recorder.Invoking(r => r.CancelCapture()).Should().Throw<IOException>();
+        else recorder.CancelCapture();
+
+        session.Verify(s => s.Cancel(), Times.Once);
+        session.Verify(s => s.Stop(), Times.Never);
+        session.Verify(s => s.Dispose(), Times.Once);
+        recorder.Invoking(r => r.StopCapture()).Should().Throw<InvalidOperationException>();
     }
 
     [TestMethod]

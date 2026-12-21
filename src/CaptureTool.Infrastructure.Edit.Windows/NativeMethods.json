@@ -1,0 +1,12 @@
+{
+  "$schema": "https://aka.ms/CsWin32.schema.json",
+  "allowMarshaling": false,
+  "comInterop": {
+    "preserveSigMethods": [
+      "IMFTransform.ProcessInput",
+      "IMFTransform.ProcessOutput",
+      "IMFTransform.GetOutputAvailableType",
+      "IMFSourceReader.GetPresentationAttribute"
+    ]
+  }
+}

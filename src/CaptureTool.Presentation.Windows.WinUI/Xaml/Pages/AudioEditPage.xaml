@@ -54,9 +54,10 @@
             <!--  Save  -->
             <AppBarButton
                 x:Uid="AudioEdit_SaveButton"
+                AutomationProperties.AutomationId="AudioEdit_Save"
                 Command="{x:Bind ViewModel.SaveCommand}"
                 Icon="Save"
-                IsEnabled="{x:Bind ViewModel.IsMediaReady, Mode=OneWay}">
+                IsEnabled="{x:Bind ViewModel.CanSave, Mode=OneWay}">
                 <AppBarButton.Label>Save as</AppBarButton.Label>
                 <AppBarButton.KeyboardAccelerators>
                     <KeyboardAccelerator Key="S" Modifiers="Control" />
@@ -171,14 +172,42 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Grid Margin="32,12,32,0">
+            <Grid
+                Margin="32,12,32,0"
+                ColumnSpacing="12"
+                Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.IsSaving), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="SaveProgressLabel" x:Uid="AudioExport_Progress" VerticalAlignment="Center" />
+                <ProgressBar
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="AudioExport_Progress"
+                    AutomationProperties.LabeledBy="{Binding ElementName=SaveProgressLabel}"
+                    Maximum="100"
+                    Value="{x:Bind ViewModel.SaveProgress, Mode=OneWay}" />
+                <Button
+                    Grid.Column="2"
+                    x:Uid="AudioExport_Cancel"
+                    AutomationProperties.AutomationId="AudioExport_Cancel"
+                    Command="{x:Bind ViewModel.CancelSaveCommand}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Escape" />
+                    </Button.KeyboardAccelerators>
+                </Button>
+            </Grid>
+            <Grid Grid.Row="1" Margin="32,12,32,0">
                 <TextBlock x:Uid="AudioWaveform_PositionText" AutomationProperties.AutomationId="AudioWaveform_PositionText"
                            Text="{x:Bind Waveform.PositionText, Mode=OneWay}" HorizontalAlignment="Left" />
                 <TextBlock x:Uid="AudioWaveform_DurationText" AutomationProperties.AutomationId="AudioWaveform_DurationText"
                            Text="{x:Bind Waveform.DurationText, Mode=OneWay}" HorizontalAlignment="Right" />
             </Grid>
-            <MediaPlayerElement x:Name="AudioPlayer" Grid.Row="1" AreTransportControlsEnabled="True">
+            <MediaPlayerElement x:Name="AudioPlayer" Grid.Row="2" AreTransportControlsEnabled="True">
                 <MediaPlayerElement.TransportControls>
                     <MediaTransportControls AutomationProperties.AutomationId="AudioEdit_Transport" IsSeekBarVisible="False" IsSeekEnabled="False" />
                 </MediaPlayerElement.TransportControls>

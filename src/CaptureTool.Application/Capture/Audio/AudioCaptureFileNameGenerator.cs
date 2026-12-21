@@ -1,4 +1,5 @@
 using CaptureTool.Application.Abstractions.Time;
+using CaptureTool.Domain.Capture;
 
 namespace CaptureTool.Application.Capture.Audio;
 
@@ -11,9 +12,6 @@ internal sealed class AudioCaptureFileNameGenerator
         _clock = clock;
     }
 
-    public string GetNewCaptureFileName()
-    {
-        DateTime timestamp = _clock.Now;
-        return CaptureFileNameFormatter.Create(timestamp, "wav");
-    }
+    public string GetNewCaptureFileName(AudioFileFormat format)
+        => CaptureFileNameFormatter.Create(_clock.Now, format.GetExtension().TrimStart('.'));
 }

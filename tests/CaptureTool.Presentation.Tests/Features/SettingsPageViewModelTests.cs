@@ -1,5 +1,6 @@
 using CaptureTool.Application.Abstractions.Analysis;
 using CaptureTool.Application.Abstractions.TaskEnvironment;
+using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.Analysis;
 using CaptureTool.Presentation.Notifications;
 using CaptureTool.Application.Abstractions.Localization;
@@ -20,6 +21,7 @@ using CaptureTool.Application.Abstractions.Settings.UpdateAppLanguage;
 using CaptureTool.Application.Abstractions.Settings.UpdateAppTheme;
 using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureAutoCopy;
 using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureAutoSave;
+using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureDefaultFormat;
 using CaptureTool.Application.Abstractions.Settings.UpdateAudioCaptureDefaultLocalAudio;
 using CaptureTool.Application.Abstractions.Settings.UpdateCaptureWarnBeforeDiscard;
 using CaptureTool.Application.Abstractions.Settings.UpdateEditWarnBeforeDiscard;
@@ -266,10 +268,50 @@ public sealed partial class SettingsPageViewModelTests
         Assert.AreEqual(0, viewModel.General.SelectedCaptureTypePreferenceIndex);
     }
 
+    [TestMethod]
+    [DataRow(".wav", 1, AudioFileFormat.Mp3, true, 1)]
+    [DataRow(".MP3", 0, AudioFileFormat.Wav, true, 0)]
+    [DataRow(".mp3", 0, AudioFileFormat.Wav, false, 1)]
+    [DataRow("unknown", 1, AudioFileFormat.Mp3, false, 0)]
+    public async Task AudioFormatSelection_ReflectsOnlyCommittedValues(
+        string stored, int selected, AudioFileFormat requested, bool saved, int expected)
+    {
+        var settings = new Mock<ISettingsService>();
+        var update = new Mock<IUpdateAudioCaptureDefaultFormatUseCase>();
+        var page = CreateViewModel(settingsMock: settings, updateAudioFormatAction: update.Object);
+        settings.Setup(service => service.Get(CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat))
+            .Returns(stored);
+        update.Setup(action => action.ExecuteAsync(
+            new UpdateAudioCaptureDefaultFormatRequest(requested), CancellationToken.None))
+            .ReturnsAsync(UseCaseResponse<UpdateAudioCaptureDefaultFormatResponse>.Success(new(saved)));
+
+        await page.LoadAsync(TestContext.CancellationToken);
+        page.Audio.SelectedAudioFormatIndex.Should().Be(1 - selected);
+        await page.Audio.UpdateAudioFormatCommand.ExecuteAsync(selected);
+
+        page.Audio.SelectedAudioFormatIndex.Should().Be(expected);
+        update.VerifyAll();
+    }
+
+    [TestMethod]
+    public async Task AudioFormatSelection_RefreshInvalidAndUnchangedSelectionsNeverWrite()
+    {
+        var update = new Mock<IUpdateAudioCaptureDefaultFormatUseCase>(MockBehavior.Strict);
+        var page = CreateViewModel(updateAudioFormatAction: update.Object);
+        await page.LoadAsync(TestContext.CancellationToken);
+        page.Audio.SelectedAudioFormatIndex.Should().Be(0);
+        foreach (int index in new[] { -1, 0, 2 })
+        {
+            await page.Audio.UpdateAudioFormatCommand.ExecuteAsync(index);
+        }
+        update.VerifyNoOtherCalls();
+    }
+
     private static SettingsPageViewModel CreateViewModel(
         string telemetryConsentValue = TelemetryConsentSettingValues.Unknown,
         ITelemetryConsentService? telemetryConsentService = null,
         SettingsMutationStatus settingsMutationStatus = SettingsMutationStatus.Saved,
+        IUpdateAudioCaptureDefaultFormatUseCase? updateAudioFormatAction = null,
         IUpdateImageAutoSaveUseCase? updateImageAutoSaveAction = null,
         IRestoreDefaultsUseCase? restoreDefaultsUseCase = null,
         IUpdateImageCaptureCursorUseCase? updateImageCaptureCursorAction = null,
@@ -357,6 +399,7 @@ public sealed partial class SettingsPageViewModelTests
                 Mock.Of<IOpenVideosFolderUseCase>(), settings.Object, storage.Object),
             new AudioSettingsViewModel(
                 Mock.Of<IUpdateAudioCaptureAutoCopyUseCase>(), Mock.Of<IUpdateAudioCaptureAutoSaveUseCase>(),
+                updateAudioFormatAction ?? Mock.Of<IUpdateAudioCaptureDefaultFormatUseCase>(),
                 Mock.Of<IUpdateAudioCaptureDefaultLocalAudioUseCase>(), Mock.Of<IChangeAudioFolderUseCase>(),
                 Mock.Of<IOpenAudioFolderUseCase>(), settings.Object, storage.Object),
             new AppearanceSettingsViewModel(
