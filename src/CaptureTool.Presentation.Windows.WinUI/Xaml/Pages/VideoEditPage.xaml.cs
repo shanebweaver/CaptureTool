@@ -82,6 +82,7 @@ public sealed partial class VideoEditPage : VideoEditPageBase
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        ViewModel.ExportAudioCommand.Cancel();
         _isMediaPlaybackSuspended = false;
         PauseMediaPlayers();
         base.OnNavigatedFrom(e);

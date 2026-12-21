@@ -17,6 +17,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!--  Toolbar  -->
@@ -85,6 +86,12 @@
                     <KeyboardAccelerator Key="S" Modifiers="Control" />
                 </AppBarButton.KeyboardAccelerators>
             </AppBarButton>
+
+            <AppBarButton
+                x:Uid="VideoEdit_ExportAudioButton"
+                AutomationProperties.AutomationId="VideoEdit_ExportAudioButton"
+                Command="{x:Bind ViewModel.ExportAudioCommand}"
+                Icon="Audio" />
 
             <!--  Open screen recordings folder  -->
             <AppBarButton
@@ -229,6 +236,34 @@
 
         <Grid
             Grid.Row="2"
+            Margin="16,8"
+            ColumnSpacing="12"
+            Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.ExportAudioCommand.IsRunning), Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="AudioExportLabel" x:Uid="AudioExport_Progress" VerticalAlignment="Center" />
+            <ProgressBar
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="AudioExport_Progress"
+                AutomationProperties.LabeledBy="{Binding ElementName=AudioExportLabel}"
+                Value="{x:Bind ViewModel.AudioExportProgress, Mode=OneWay}" />
+            <Button
+                Grid.Column="2"
+                x:Uid="AudioExport_Cancel"
+                AutomationProperties.AutomationId="AudioExport_Cancel"
+                Command="{x:Bind ViewModel.CancelAudioExportCommand}">
+                <Button.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="Escape" />
+                </Button.KeyboardAccelerators>
+            </Button>
+        </Grid>
+
+        <Grid
+            Grid.Row="3"
             BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}"
             BorderThickness="0,1,0,0"
             Visibility="{x:Bind ViewModel.IsInTrimMode, Mode=OneWay}">

@@ -759,6 +759,18 @@ Microsoft может отдельно обрабатывать данные о �
   <data name="VideoEdit_SaveButton.AccessKey" xml:space="preserve">
     <value>S</value>
   </data>
+  <data name="VideoEdit_ExportAudioButton.Label" xml:space="preserve">
+    <value>Экспорт аудио</value>
+  </data>
+  <data name="VideoEdit_ExportAudioButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Сохранить выбранный фрагмент аудио в формате WAV или MP3.</value>
+  </data>
+  <data name="VideoEdit_NoAudioTrack" xml:space="preserve">
+    <value>В этом видео нет звуковой дорожки.</value>
+  </data>
+  <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
+    <value>Не удалось экспортировать аудио. Проверьте формат видео и место сохранения, затем повторите попытку.</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>Сохранить как</value>
   </data>

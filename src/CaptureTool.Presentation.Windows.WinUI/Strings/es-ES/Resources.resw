@@ -759,6 +759,18 @@ Ajuste la tolerancia para eliminar el fondo y desature el color clave para limpi
   <data name="VideoEdit_SaveButton.AccessKey" xml:space="preserve">
     <value>S</value>
   </data>
+  <data name="VideoEdit_ExportAudioButton.Label" xml:space="preserve">
+    <value>Exportar audio</value>
+  </data>
+  <data name="VideoEdit_ExportAudioButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Guardar el audio seleccionado como archivo WAV o MP3.</value>
+  </data>
+  <data name="VideoEdit_NoAudioTrack" xml:space="preserve">
+    <value>Este vídeo no tiene pista de audio.</value>
+  </data>
+  <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
+    <value>No se pudo exportar el audio. Comprueba el formato del vídeo y la ubicación de guardado e inténtalo de nuevo.</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>Guardar como</value>
   </data>

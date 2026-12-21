@@ -9,6 +9,7 @@ using CaptureTool.Application.Abstractions.Capture.Video.StopVideoCapture;
 using CaptureTool.Application.Abstractions.Capture.Video.ToggleVideoCaptureDesktopAudio;
 using CaptureTool.Application.Abstractions.Capture.Video.ToggleVideoCapturePauseResume;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
+using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.OpenVideoEditPage;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
 using CaptureTool.Application.Capture.Video;
@@ -22,6 +23,7 @@ using CaptureTool.Application.Capture.Video.StopVideoCapture;
 using CaptureTool.Application.Capture.Video.ToggleVideoCaptureDesktopAudio;
 using CaptureTool.Application.Capture.Video.ToggleVideoCapturePauseResume;
 using CaptureTool.Application.Edit.Video.CopyVideoFile;
+using CaptureTool.Application.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Edit.Video.OpenVideoEditPage;
 using CaptureTool.Application.Edit.Video.SaveVideoFile;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,6 +56,7 @@ internal static class VideoServiceCollectionExtensions
     public static IServiceCollection AddVideoEditUseCases(this IServiceCollection services)
     {
         services.AddTransient<ICopyVideoFileUseCase, CopyVideoFileUseCase>();
+        services.AddTransient<IExportVideoAudioUseCase, ExportVideoAudioUseCase>();
         services.AddTransient<ISaveVideoFileUseCase, SaveVideoFileUseCase>();
         services.AddTransient<IOpenVideoEditPageUseCase, OpenVideoEditPageUseCase>();
 

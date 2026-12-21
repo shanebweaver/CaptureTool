@@ -759,6 +759,18 @@ Microsoft 可能会根据其隐私声明单独处理与下载、购买、反馈�
   <data name="VideoEdit_SaveButton.AccessKey" xml:space="preserve">
     <value>S</value>
   </data>
+  <data name="VideoEdit_ExportAudioButton.Label" xml:space="preserve">
+    <value>导出音频</value>
+  </data>
+  <data name="VideoEdit_ExportAudioButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>将所选音频保存为 WAV 或 MP3 文件。</value>
+  </data>
+  <data name="VideoEdit_NoAudioTrack" xml:space="preserve">
+    <value>此视频没有音轨。</value>
+  </data>
+  <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
+    <value>无法导出音频。请检查视频格式和保存位置，然后重试。</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>另存为</value>
   </data>

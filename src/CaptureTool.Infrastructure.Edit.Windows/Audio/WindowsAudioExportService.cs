@@ -1,15 +1,18 @@
 using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
+using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Application.Abstractions.Telemetry;
 using CaptureTool.Domain.Capture;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using Windows.Media.Editing;
+using Windows.Storage;
 using Windows.Win32;
 using Windows.Win32.Storage.FileSystem;
 
 namespace CaptureTool.Infrastructure.Edit.Windows.Audio;
 
-internal sealed class WindowsAudioExportService : IAudioExportService
+internal sealed class WindowsAudioExportService : IAudioExportService, IVideoAudioExporter
 {
     private readonly Func<string, FileStream> _createOutput;
 
@@ -22,12 +25,24 @@ internal sealed class WindowsAudioExportService : IAudioExportService
         IProgress<int>? progress, CancellationToken cancellationToken) =>
         Task.Run(() => Export(workingPath, originalPath, target, progress, cancellationToken), cancellationToken);
 
+    public async Task<bool> HasAudioAsync(string videoPath, CancellationToken cancellationToken)
+    {
+        var file = await StorageFile.GetFileFromPathAsync(videoPath).AsTask(cancellationToken).ConfigureAwait(false);
+        var clip = await MediaClip.CreateFromFileAsync(file).AsTask(cancellationToken).ConfigureAwait(false);
+        return clip.EmbeddedAudioTracks.Count > 0;
+    }
+
+    public Task ExportAsync(ExportVideoAudioRequest request, AudioSaveTarget target, CancellationToken cancellationToken) =>
+        Task.Run(() => Export(request.VideoPath, request.SourcePath, target, request.Progress, cancellationToken,
+            new VideoAudioRange(request.TrimStart.GetValueOrDefault().Ticks, request.TrimEnd?.Ticks)), cancellationToken);
+
     private void Export(string workingPath, string? originalPath, AudioSaveTarget target,
-        IProgress<int>? progress, CancellationToken token)
+        IProgress<int>? progress, CancellationToken token, VideoAudioRange? video = null)
     {
         string source = Path.GetFullPath(workingPath);
         string destination = Path.GetFullPath(target.FilePath);
-        var format = AudioFileFormats.FromExtension(Path.GetExtension(source))
+        // A video always needs decoding, even when its embedded codec matches the destination.
+        AudioFileFormat? format = video.HasValue ? null : AudioFileFormats.FromExtension(Path.GetExtension(source))
             ?? throw new NotSupportedException("Unknown audio source format.");
         if (AudioFileFormats.FromExtension(Path.GetExtension(destination)) != target.Format ||
             destination.AsSpan(Path.GetPathRoot(destination)!.Length).Contains(':'))
@@ -63,7 +78,7 @@ internal sealed class WindowsAudioExportService : IAudioExportService
                     try
                     {
                         IPcmSink sink = target.Format == AudioFileFormat.Mp3 ? new Mp3Writer(output) : new PcmWaveWriter(output);
-                        WindowsPcmReader.Read(source, format, sink, token, progress);
+                        WindowsPcmReader.Read(source, format, sink, token, progress, video);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {

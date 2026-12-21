@@ -978,6 +978,18 @@ Adjust the tolerance to remove the background, then desaturate the key color to 
     <value>S</value>
     <comment>The access key for the save button on the video edit page.</comment>
   </data>
+  <data name="VideoEdit_ExportAudioButton.Label" xml:space="preserve">
+    <value>Export audio</value>
+  </data>
+  <data name="VideoEdit_ExportAudioButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Save the selected audio as a WAV or MP3 file.</value>
+  </data>
+  <data name="VideoEdit_NoAudioTrack" xml:space="preserve">
+    <value>This video has no audio track.</value>
+  </data>
+  <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
+    <value>Couldn’t export audio. Check the video format and save location, then try again.</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>Save as</value>
     <comment>The label for the save button on the video edit page.</comment>

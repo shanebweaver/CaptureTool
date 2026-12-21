@@ -6,6 +6,25 @@ namespace CaptureTool.UiTests;
 
 public sealed partial class ImageEditTextExtractionUiTests
 {
+    private static string SelectedFormat(ComboBox types) => types.Patterns.Value.IsSupported
+        ? types.Patterns.Value.Pattern.Value.Value : types.Patterns.LegacyIAccessible.Pattern.Value.Value;
+
+    private static void SelectAudioFormat(AutomationElement picker, UIA3Automation automation, int processId, string selected)
+    {
+        var factory = automation.ConditionFactory;
+        var process = factory.ByProcessId(processId);
+        var format = WaitForElement(picker, automation, "FileTypeControlHost", InteractionTimeout).AsComboBox();
+        if (SelectedFormat(format) != selected)
+        {
+            format.Expand();
+            var option = factory.ByName(selected).And(process);
+            WaitFor(() => picker.FindFirstDescendant(option) ?? automation.GetDesktop().FindAllChildren(process)
+                .Select(root => root.FindFirstDescendant(option)).FirstOrDefault(child => child != null),
+                InteractionTimeout, "open file type options").Click();
+            WaitFor(() => SelectedFormat(format) == selected ? format : null, InteractionTimeout, "selected output type");
+        }
+    }
+
     private static void VerifyAudioExport(Window window, UIA3Automation automation, int processId,
         AutomationElement timeline, string recording, bool mp3, bool cancel)
     {
@@ -25,9 +44,6 @@ public sealed partial class ImageEditTextExtractionUiTests
             root.FindFirstDescendant(factory.ByAutomationId(id).And(factory.ByControlType(ControlType.Button))),
             InteractionTimeout, "dialog button " + id);
 
-        static string SelectedFormat(ComboBox types) => types.Patterns.Value.IsSupported
-            ? types.Patterns.Value.Pattern.Value.Value : types.Patterns.LegacyIAccessible.Pattern.Value.Value;
-
         AutomationElement OpenDialog()
         {
             save.Click();
@@ -39,17 +55,7 @@ public sealed partial class ImageEditTextExtractionUiTests
 
         void ChooseDestination(AutomationElement picker)
         {
-            var format = WaitForElement(picker, automation, "FileTypeControlHost", InteractionTimeout).AsComboBox();
-            string selected = mp3 ? "WAV (*.wav)" : "MP3 (*.mp3)";
-            if (SelectedFormat(format) != selected)
-            {
-                format.Expand();
-                var option = factory.ByName(selected).And(process);
-                WaitFor(() => picker.FindFirstDescendant(option) ?? automation.GetDesktop().FindAllChildren(process)
-                    .Select(root => root.FindFirstDescendant(option)).FirstOrDefault(child => child != null),
-                    InteractionTimeout, "open file type options").Click();
-                WaitFor(() => SelectedFormat(format) == selected ? format : null, InteractionTimeout, "selected output type");
-            }
+            SelectAudioFormat(picker, automation, processId, mp3 ? "WAV (*.wav)" : "MP3 (*.mp3)");
             var name = WaitForElement(picker, automation, "1001", InteractionTimeout).AsTextBox();
             name.Focus();
             name.Text = target;

@@ -759,6 +759,18 @@ Ajustez la tolérance pour supprimer l’arrière-plan, puis désaturez la coule
   <data name="VideoEdit_SaveButton.AccessKey" xml:space="preserve">
     <value>S</value>
   </data>
+  <data name="VideoEdit_ExportAudioButton.Label" xml:space="preserve">
+    <value>Exporter l’audio</value>
+  </data>
+  <data name="VideoEdit_ExportAudioButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Enregistrer la sélection audio dans un fichier WAV ou MP3.</value>
+  </data>
+  <data name="VideoEdit_NoAudioTrack" xml:space="preserve">
+    <value>Cette vidéo ne contient pas de piste audio.</value>
+  </data>
+  <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
+    <value>Impossible d’exporter l’audio. Vérifiez le format de la vidéo et l’emplacement d’enregistrement, puis réessayez.</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>Enregistrer sous</value>
   </data>

@@ -2,6 +2,7 @@ using CaptureTool.Application.Abstractions.Edit.Audio.CopyAudioFile;
 using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
+using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
 using CaptureTool.Application.Abstractions.Localization;
 using CaptureTool.Application.Abstractions.Logging;
@@ -108,6 +109,7 @@ public sealed class MediaFailureStateTests
         return new VideoEditPageViewModel(
             Mock.Of<ISaveVideoFileUseCase>(),
             Mock.Of<ICopyVideoFileUseCase>(),
+            Mock.Of<IExportVideoAudioUseCase>(),
             Mock.Of<IOpenExternalEditorUseCase>(),
             Mock.Of<IOpenVideosFolderUseCase>(),
             logService,

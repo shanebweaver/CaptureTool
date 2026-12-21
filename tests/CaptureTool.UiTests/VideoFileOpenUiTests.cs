@@ -77,28 +77,7 @@ public sealed partial class ImageEditTextExtractionUiTests
 
         try
         {
-            var pickerCondition = automation.ConditionFactory.ByName("Open")
-                .And(automation.ConditionFactory.ByControlType(ControlType.Window));
-            var existingPickers = automation.GetDesktop().FindAllDescendants(pickerCondition)
-                .Select(element => element.Properties.NativeWindowHandle.Value).ToHashSet();
-            window.Focus();
-            WaitForElementByName(window, automation, "File", InteractionTimeout).Click();
-            WaitForElementByName(window, automation, "Open...", InteractionTimeout).Click();
-            var picker = WaitFor(() => automation.GetDesktop().FindAllDescendants(pickerCondition)
-                .FirstOrDefault(element => !existingPickers.Contains(element.Properties.NativeWindowHandle.Value)),
-                InteractionTimeout, "Windows file picker");
-            var edit = WaitFor(() => picker.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("1148")
-                .And(automation.ConditionFactory.ByControlType(ControlType.Edit))), InteractionTimeout, "file name field");
-            edit.Focus();
-            edit.AsTextBox().Text = video;
-            Assert.AreEqual(video, edit.AsTextBox().Text, "The picker contains the intended video path.");
-            Keyboard.Type(VirtualKeyShort.RETURN);
-            WaitFor(() =>
-            {
-                Assert.IsTrue(app.IsProcessRunning(), "The editor crashed after File > Open.");
-                var trim = window.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("VideoEdit_TrimButton"));
-                return trim?.IsEnabled == true ? trim : null;
-            }, AppLaunchTimeout, "video playback ready");
+            OpenVideoFromFileMenu(app, window, automation, video);
             Assert.AreEqual(ToggleState.Off, Element("Editor_DetailsToggle").Patterns.Toggle.Pattern.ToggleState.Value);
             WaitForElementRemoved(window, automation, "CaptureDetailsPane", InteractionTimeout);
             Element("Editor_DetailsToggle").Patterns.Toggle.Pattern.Toggle();
@@ -116,5 +95,31 @@ public sealed partial class ImageEditTextExtractionUiTests
         }
 
         AutomationElement Element(string id) => WaitForElement(window, automation, id, InteractionTimeout);
+    }
+
+    private static void OpenVideoFromFileMenu(LaunchedCaptureToolApp app, Window window, UIA3Automation automation, string video)
+    {
+        var pickerCondition = automation.ConditionFactory.ByName("Open")
+            .And(automation.ConditionFactory.ByControlType(ControlType.Window));
+        var existingPickers = automation.GetDesktop().FindAllDescendants(pickerCondition)
+            .Select(element => element.Properties.NativeWindowHandle.Value).ToHashSet();
+        window.Focus();
+        WaitForElementByName(window, automation, "File", InteractionTimeout).Click();
+        WaitForElementByName(window, automation, "Open...", InteractionTimeout).Click();
+        var picker = WaitFor(() => automation.GetDesktop().FindAllDescendants(pickerCondition)
+            .FirstOrDefault(element => !existingPickers.Contains(element.Properties.NativeWindowHandle.Value)),
+            InteractionTimeout, "Windows file picker");
+        var edit = WaitFor(() => picker.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("1148")
+            .And(automation.ConditionFactory.ByControlType(ControlType.Edit))), InteractionTimeout, "file name field");
+        edit.Focus();
+        edit.AsTextBox().Text = video;
+        Assert.AreEqual(video, edit.AsTextBox().Text, "The picker contains the intended video path.");
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        WaitFor(() =>
+        {
+            Assert.IsTrue(app.IsProcessRunning(), "The editor crashed after File > Open.");
+            var trim = window.FindFirstDescendant(automation.ConditionFactory.ByAutomationId("VideoEdit_TrimButton"));
+            return trim?.IsEnabled == true ? trim : null;
+        }, AppLaunchTimeout, "video playback ready");
     }
 }

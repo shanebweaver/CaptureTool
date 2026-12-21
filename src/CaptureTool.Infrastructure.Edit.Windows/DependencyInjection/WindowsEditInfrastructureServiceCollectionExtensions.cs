@@ -7,6 +7,7 @@ using CaptureTool.Application.Abstractions.Edit.Image.ObjectErase;
 using CaptureTool.Application.Abstractions.Edit.Image.Rendering;
 using CaptureTool.Application.Abstractions.Edit.Image.SuperResolution;
 using CaptureTool.Application.Abstractions.Edit.Image.TextExtraction;
+using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.SuperResolution;
 using CaptureTool.Infrastructure.Edit.Windows.Audio;
 using CaptureTool.Infrastructure.Edit.Windows.ChromaKey;
@@ -22,6 +23,7 @@ public static class WindowsEditInfrastructureServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Singleton<IAudioWaveformSource, WindowsAudioWaveformSource>());
         services.AddSingleton<IAudioSavePicker, WindowsAudioSavePicker>();
         services.AddSingleton<IAudioExportService, WindowsAudioExportService>();
+        services.AddSingleton<IVideoAudioExporter, WindowsAudioExportService>();
         services.AddSingleton<IChromaKeyService, Win2DChromaKeyService>();
         services.AddSingleton<IImageSuperResolutionService, WindowsImageSuperResolutionService>();
         services.AddSingleton<ITextExtractionService, WindowsTextExtractionService>();

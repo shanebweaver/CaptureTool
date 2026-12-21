@@ -1,5 +1,6 @@
 using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
+using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
 using CaptureTool.Application.Abstractions.Logging;
 using CaptureTool.Application.Abstractions.Media;
@@ -310,17 +311,72 @@ public class VideoEditPageViewModelTrimTests
         Assert.IsTrue(notifications.HasNotification);
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ExportAudioUsesCurrentRangeAndLeavesTheEditSnapshotAlone(bool trimmed)
+    {
+        var export = new Mock<IExportVideoAudioUseCase>();
+        export.Setup(x => x.ExecuteAsync(It.IsAny<ExportVideoAudioRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UseCaseResponse<ExportVideoAudioResponse>.Success(ExportVideoAudioResponse.Exported));
+        using var vm = CreateViewModel(exportAudio: export.Object);
+        vm.Load(new VideoFile("working.mp4", "Demo.v2.mov"));
+        Assert.IsFalse(vm.ExportAudioCommand.CanExecute(null));
+        vm.ReportMediaOpened();
+        vm.SetVideoDuration(TimeSpan.FromSeconds(10));
+        if (trimmed)
+        {
+            vm.ToggleTrimModeCommand.Execute(null);
+            vm.UpdateTrimStart(2);
+            vm.UpdateTrimEnd(7);
+            vm.ToggleTrimModeCommand.Execute(null);
+        }
+        vm.UpdatePlayhead(4);
+        Assert.IsTrue(vm.ExportAudioCommand.CanExecute(null));
+        await vm.ExportAudioCommand.ExecuteAsync(null);
+        export.Verify(x => x.ExecuteAsync(It.Is<ExportVideoAudioRequest>(r =>
+            r.VideoPath == "working.mp4" && r.SourcePath == "Demo.v2.mov" &&
+            r.TrimStart == (trimmed ? TimeSpan.FromSeconds(2) : null) &&
+            r.TrimEnd == (trimmed ? TimeSpan.FromSeconds(7) : null)), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.AreEqual(trimmed, vm.HasUnsavedChanges);
+        Assert.AreEqual(4d, vm.PlayheadSeconds);
+        Assert.AreEqual("working.mp4", vm.VideoPath);
+    }
+
+    [TestMethod]
+    public async Task ExportAudioDistinguishesMissingTrackCancellationAndFailure()
+    {
+        var export = new Mock<IExportVideoAudioUseCase>();
+        export.SetupSequence(x => x.ExecuteAsync(It.IsAny<ExportVideoAudioRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UseCaseResponse<ExportVideoAudioResponse>.Success(ExportVideoAudioResponse.NoAudioTrack))
+            .ReturnsAsync(UseCaseResponse<ExportVideoAudioResponse>.Cancelled())
+            .ReturnsAsync(UseCaseResponse<ExportVideoAudioResponse>.Failure());
+        var notifications = new AppNotificationService();
+        using var vm = CreateViewModel(exportAudio: export.Object, notifications: notifications);
+        vm.Load(new VideoFile("working.mp4"));
+        vm.ReportMediaOpened();
+        await vm.ExportAudioCommand.ExecuteAsync(null);
+        Assert.AreEqual("VideoEdit_NoAudioTrack", notifications.CurrentNotification?.Message);
+        notifications.DismissCurrent();
+        await vm.ExportAudioCommand.ExecuteAsync(null);
+        Assert.IsFalse(notifications.HasNotification);
+        await vm.ExportAudioCommand.ExecuteAsync(null);
+        Assert.AreEqual("VideoEdit_AudioExportFailed", notifications.CurrentNotification?.Message);
+    }
+
     private static VideoEditPageViewModel CreateViewModel(
         ISaveVideoFileUseCase? saveAction = null,
         ICopyVideoFileUseCase? copyAction = null,
         IOpenExternalEditorUseCase? openExternalEditorAction = null,
         IOpenVideosFolderUseCase? openVideosFolderAction = null,
         ILogService? logService = null,
-        IAppNotificationService? notifications = null)
+        IAppNotificationService? notifications = null,
+        IExportVideoAudioUseCase? exportAudio = null)
     {
         return new(
             saveAction ?? CreateSaveUseCase(),
             copyAction ?? CreateCopyUseCase(),
+            exportAudio ?? Mock.Of<IExportVideoAudioUseCase>(),
             openExternalEditorAction ?? Mock.Of<IOpenExternalEditorUseCase>(),
             openVideosFolderAction ?? Mock.Of<IOpenVideosFolderUseCase>(),
             logService ?? Mock.Of<ILogService>(),
