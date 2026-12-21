@@ -20,8 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using Windows.Media.Editing;
-using Windows.Storage;
+using Windows.Media.Core;
 
 namespace CaptureTool.Infrastructure.Capture.Windows.Tests;
 
@@ -162,8 +161,11 @@ public sealed class CaptureKitAudioRecordingIntegrationTests
                 bytes[0].Should().Be(0xff);
                 (bytes[1] & 0xfe).Should().Be(0xfa);
                 (bytes[2] >> 4).Should().Be(11, "192 kbps MPEG-1 Layer III");
-                var track = await BackgroundAudioTrack.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(path));
-                track.OriginalDuration.TotalSeconds.Should().BeApproximately(last.EndFrame / (double)last.SampleRate, 0.12);
+                using var stream = new MemoryStream(bytes, writable: false).AsRandomAccessStream();
+                using var media = MediaSource.CreateFromStream(stream, "audio/mpeg");
+                await media.OpenAsync();
+                Assert.IsNotNull(media.Duration);
+                media.Duration.Value.TotalSeconds.Should().BeApproximately(last.EndFrame / (double)last.SampleRate, 0.12);
             }
             else
             {

@@ -12,6 +12,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The .NET 11.0.1xx compiler cannot load a generator built against Roslyn 5.13 (CS9057). -->
+    <PackageVersion Update="Microsoft.CodeAnalysis.Common" Version="5.12.0" Condition="'$(CompilerApiVersion)' == 'roslyn5.12'" />
     <PackageReference Include="Microsoft.CodeAnalysis.Common" PrivateAssets="all" />
   </ItemGroup>
 
