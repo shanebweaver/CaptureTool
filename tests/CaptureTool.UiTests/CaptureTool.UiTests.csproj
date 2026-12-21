@@ -10,6 +10,7 @@
 
   <!-- Project references -->
   <ItemGroup>
+    <Compile Include="..\Fixtures\VideoAudioFixture.cs" Link="VideoAudioFixture.cs" />
     <ProjectReference
       Include="..\..\src\CaptureTool.Presentation.Windows.WinUI\CaptureTool.Presentation.Windows.WinUI.csproj"
       AdditionalProperties="WindowsAppSDKSelfContained=true;WindowsPackageType=None;EnableMsixTooling=false"

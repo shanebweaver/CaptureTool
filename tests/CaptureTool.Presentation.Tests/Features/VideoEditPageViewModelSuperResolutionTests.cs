@@ -1,6 +1,7 @@
 using CaptureTool.Application.Abstractions.Ai;
 using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
+using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
 using CaptureTool.Application.Abstractions.Edit.Video.SuperResolution;
 using CaptureTool.Application.Abstractions.Files;
@@ -136,6 +137,33 @@ public sealed class VideoEditPageViewModelSuperResolutionTests
         saveAction.Verify(action => action.ExecuteAsync(
             It.Is<SaveVideoFileRequest>(request => request.VideoPath == "enhanced.mp4"),
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task ExportAudioUsesEnhancedVideoAndDefersCleanupUntilCancellationCompletes()
+    {
+        var scratch = new Mock<IScratchArtifactStore>();
+        var export = new Mock<IExportVideoAudioUseCase>();
+        var pending = new TaskCompletionSource<UseCaseResponse<ExportVideoAudioResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken observed = default;
+        export.Setup(x => x.ExecuteAsync(It.Is<ExportVideoAudioRequest>(r =>
+            r.VideoPath == "enhanced.mp4" && r.SourcePath == "original.mov"), It.IsAny<CancellationToken>()))
+            .Returns((ExportVideoAudioRequest _, CancellationToken token) => { observed = token; return pending.Task; });
+        var vm = CreateViewModel(scratchArtifactStore: scratch.Object, exportAudio: export.Object);
+        vm.Load(new VideoFile("working.mp4", "original.mov"));
+        await vm.ToggleVideoSuperResolutionCommand.ExecuteAsync(null);
+        vm.ReportMediaOpened();
+        var command = vm.ExportAudioCommand.ExecuteAsync(null);
+        Assert.IsFalse(vm.ExportAudioCommand.CanExecute(null));
+        Assert.IsTrue(vm.CancelAudioExportCommand.CanExecute(null));
+        vm.Dispose();
+        Assert.IsTrue(observed.IsCancellationRequested);
+        scratch.Verify(x => x.DeleteArtifact("enhanced.mp4"), Times.Never);
+        pending.SetResult(UseCaseResponse<ExportVideoAudioResponse>.Cancelled());
+        await command;
+        scratch.Verify(x => x.DeleteArtifact("enhanced.mp4"), Times.Once);
+        scratch.Verify(x => x.DeleteArtifact("working.mp4"), Times.Once);
+        scratch.Verify(x => x.DeleteArtifact("original.mov"), Times.Never);
     }
 
     [TestMethod]
@@ -390,7 +418,8 @@ public sealed class VideoEditPageViewModelSuperResolutionTests
         ISaveVideoFileUseCase? saveAction = null,
         IAiFeatureConsentService? consentService = null,
         IScratchArtifactStore? scratchArtifactStore = null,
-        IFileSystem? fileSystem = null)
+        IFileSystem? fileSystem = null,
+        IExportVideoAudioUseCase? exportAudio = null)
     {
         service ??= CreateReadyService("enhanced.mp4");
         consentService ??= Mock.Of<IAiFeatureConsentService>(consent =>
@@ -404,6 +433,7 @@ public sealed class VideoEditPageViewModelSuperResolutionTests
         return new VideoEditPageViewModel(
             saveAction ?? Mock.Of<ISaveVideoFileUseCase>(),
             Mock.Of<ICopyVideoFileUseCase>(),
+            exportAudio ?? Mock.Of<IExportVideoAudioUseCase>(),
             Mock.Of<IOpenExternalEditorUseCase>(),
             Mock.Of<IOpenVideosFolderUseCase>(),
             Mock.Of<ILogService>(),

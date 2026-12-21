@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Fixtures\VideoAudioFixture.cs" Link="VideoAudioFixture.cs" />
     <None Update="Audio\*.mp3" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
