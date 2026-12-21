@@ -4,8 +4,7 @@ using CaptureTool.Domain.Capture;
 using CaptureTool.Infrastructure.Edit.Windows.Audio;
 using Microsoft.Extensions.DependencyInjection;
 using CaptureTool.Infrastructure.Edit.Windows.DependencyInjection;
-using Windows.Media.Editing;
-using Windows.Storage;
+using Windows.Media.Core;
 
 namespace CaptureTool.Infrastructure.Edit.Windows.Tests.Audio;
 
@@ -51,8 +50,12 @@ public sealed class WindowsAudioExportServiceTests
         Assert.AreEqual(11, bytes[2] >> 4, "192 kbps MPEG-1 Layer III");
         Assert.AreEqual(expectedRate, new[] { 44100, 48000, 32000, 0 }[(bytes[2] >> 2) & 3]);
         Assert.AreEqual(channels == 1, bytes[3] >> 6 == 3);
-        var track = await BackgroundAudioTrack.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(target));
-        Assert.AreEqual(milliseconds / 1000d, track.OriginalDuration.TotalSeconds, .12);
+        // Probe the exported bytes without giving a long-lived Windows media object a file handle.
+        using var stream = new MemoryStream(bytes, writable: false).AsRandomAccessStream();
+        using var media = MediaSource.CreateFromStream(stream, "audio/mpeg");
+        await media.OpenAsync().AsTask(token);
+        Assert.IsNotNull(media.Duration);
+        Assert.AreEqual(milliseconds / 1000d, media.Duration.Value.TotalSeconds, .12);
         var waveform = await new WindowsAudioWaveformSource().PrepareAsync(target, token);
         Assert.IsGreaterThan(.05, waveform.Query(TimeSpan.FromMilliseconds(Math.Max(0, milliseconds - 50)), waveform.Duration).Peak);
         Assert.AreEqual(0, progress.First());
