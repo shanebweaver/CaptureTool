@@ -27,16 +27,8 @@ public sealed partial class ImageEditTextExtractionUiTests
         string isolated = Path.Combine(repo, "tests", "CaptureTool.UiTests", "TestResults", "artifacts",
             "home-localization", language, Guid.NewGuid().ToString("N"));
         string data = Path.Combine(isolated, "data");
-        Directory.CreateDirectory(data);
         string fixture = Path.Combine(isolated, "Localization.png");
-        CreateOcrFixtureImage(fixture);
-        using (var stream = File.Create(Path.Combine(data, "RecentCaptures.json")))
-        using (var json = new Utf8JsonWriter(stream))
-        {
-            json.WriteStartArray(); json.WriteStartObject(); json.WriteString("FilePath", fixture);
-            json.WriteNumber("CaptureFileType", 0); json.WriteNumber("Origin", 0);
-            json.WriteString("LastActivityUtc", DateTime.UtcNow); json.WriteEndObject(); json.WriteEndArray();
-        }
+        CreateHomeRecentImage(data, fixture);
         var resources = XDocument.Load(Path.Combine(repo, "src", "CaptureTool.Presentation.Windows.WinUI",
             "Strings", language, "Resources.resw")).Root!.Elements("data")
             .ToDictionary(item => (string)item.Attribute("name")!, item => item.Element("value")!.Value);
@@ -113,6 +105,9 @@ public sealed partial class ImageEditTextExtractionUiTests
                 Assert.AreEqual(resources[optionKeys[index]], option.Name);
                 option.Patterns.Toggle.Pattern.Toggle();
                 button.Patterns.ExpandCollapse.Pattern.Collapse();
+                // WinUI retires the popup asynchronously. Reopening it during
+                // dismissal can lose the next expansion request.
+                WaitForElementRemoved(window, automation, $"Home_{menu}Option{index}", InteractionTimeout);
                 Assert.AreEqual(string.Format(CultureInfo.InvariantCulture, resources[formatKey], resources[optionKeys[index]]), button.Name);
             }
         }
@@ -123,5 +118,21 @@ public sealed partial class ImageEditTextExtractionUiTests
             CaptureWindowScreenshot(app.ProcessId, window, path);
             TestContext.AddResultFile(path);
         }
+    }
+
+    private static void CreateHomeRecentImage(string data, string fixture)
+    {
+        Directory.CreateDirectory(data);
+        CreateOcrFixtureImage(fixture);
+        using var stream = File.Create(Path.Combine(data, "RecentCaptures.json"));
+        using var json = new Utf8JsonWriter(stream);
+        json.WriteStartArray();
+        json.WriteStartObject();
+        json.WriteString("FilePath", fixture);
+        json.WriteNumber("CaptureFileType", 0);
+        json.WriteNumber("Origin", 0);
+        json.WriteString("LastActivityUtc", DateTime.UtcNow);
+        json.WriteEndObject();
+        json.WriteEndArray();
     }
 }

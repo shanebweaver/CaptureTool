@@ -6,12 +6,13 @@ namespace CaptureTool.UiTests;
 public sealed partial class ImageEditTextExtractionUiTests
 {
     [TestMethod]
-    [DataRow(true, 0)]
-    [DataRow(true, 150)]
-    [DataRow(true, 1000)]
-    [DataRow(false, 0)]
+    [DataRow(true, 0, false)]
+    [DataRow(true, 150, false)]
+    [DataRow(true, 1000, false)]
+    [DataRow(true, 0, true)]
+    [DataRow(false, 0, false)]
     [TestCategory("UI")]
-    public void Shutdown_FromHomeImmediately_ReturnsNormally(bool isolated, int delayMilliseconds)
+    public void Shutdown_FromHomeImmediately_ReturnsNormally(bool isolated, int delayMilliseconds, bool withRecents)
     {
         // Exercise app teardown without Visual Studio's injected XAML diagnostics.
         // Debugger-only native crashes need a separate F5 regression check.
@@ -26,9 +27,14 @@ public sealed partial class ImageEditTextExtractionUiTests
                 "home-shutdown", Guid.NewGuid().ToString("N"));
             string temp = Path.Combine(directory, "temp");
             Directory.CreateDirectory(temp);
+            string data = Path.Combine(directory, "data");
+            if (withRecents)
+            {
+                CreateHomeRecentImage(data, Path.Combine(directory, "recent.png"));
+            }
             string executable = ResolveAppExecutablePath(repo);
             using var app = isolated
-                ? LaunchApp(executable, string.Empty, Path.Combine(directory, "data"), temp, "en-US")
+                ? LaunchApp(executable, string.Empty, data, temp, "en-US")
                 : new LaunchedCaptureToolApp(UiTestAppLauncher.Launch(new ProcessStartInfo(executable)
                 {
                     UseShellExecute = false,
@@ -41,6 +47,11 @@ public sealed partial class ImageEditTextExtractionUiTests
             {
                 var window = WaitForMainWindow(app, automation, AppLaunchTimeout);
                 WaitForElement(window, automation, "Home_NewVideoCaptureButton", AppLaunchTimeout);
+                if (withRecents)
+                {
+                    var grid = WaitForElement(window, automation, "Home_RecentCaptures", AppLaunchTimeout);
+                    WaitForElementByName(grid, automation, "recent.png", AppLaunchTimeout);
+                }
                 if (delayMilliseconds > 0) Thread.Sleep(delayMilliseconds);
                 ClickNativeCloseButton(window);
                 Assert.IsTrue(process.WaitForExit((int)AppLaunchTimeout.TotalMilliseconds), "Home shutdown timed out.");

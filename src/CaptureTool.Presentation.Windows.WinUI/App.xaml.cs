@@ -4,6 +4,7 @@ using CaptureTool.Application.Abstractions.Themes;
 using CaptureTool.Presentation.Activation;
 using CaptureTool.Presentation.Windows.WinUI.Activation;
 using CaptureTool.Presentation.Windows.WinUI.UiTests;
+using CaptureTool.Presentation.Windows.WinUI.Xaml.Windows;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -63,13 +64,22 @@ public partial class App : Microsoft.UI.Xaml.Application
             if (UiTestLaunchOptions.ProtocolUri is { } protocolUri)
                 await activationHandler.HandleProtocolActivationAsync(new Uri(protocolUri));
             else
-                await activationHandler.HandleLaunchActivationAsync();
+                await LaunchMainWindowAsync(activationHandler);
             return;
         }
 
         AppActivationArguments args = AppInstance.GetCurrent().GetActivatedEventArgs();
         await HandleMaterializedActivationAsync(ActivationMaterializer.Materialize(args));
         _redirectedActivations.Attach(Activate);
+    }
+
+    private Task LaunchMainWindowAsync(IActivationHandler activationHandler)
+    {
+        // Create the WinUI root before startup yields. If the first window is created
+        // during Live Visual Tree attachment, WinUI can fail fast removing it on exit.
+        // The host loads its localized content after startup. Protocol launches stay lazy.
+        _ = ServiceProvider.GetService<MainWindow>();
+        return activationHandler.HandleLaunchActivationAsync();
     }
 
     internal void Activate(ActivationMaterializationResult activation)
@@ -112,7 +122,7 @@ public partial class App : Microsoft.UI.Xaml.Application
             switch (activation.Kind)
             {
                 case ExtendedActivationKind.Launch:
-                    await activationHandler.HandleLaunchActivationAsync();
+                    await LaunchMainWindowAsync(activationHandler);
                     break;
 
                 case ExtendedActivationKind.Protocol:
