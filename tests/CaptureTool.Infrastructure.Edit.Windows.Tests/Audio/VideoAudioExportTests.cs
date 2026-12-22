@@ -1,10 +1,12 @@
 using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Outputs;
+using CaptureTool.Domain.Audio;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Infrastructure.Edit.Windows.Audio;
 using CaptureTool.Infrastructure.Edit.Windows.DependencyInjection;
 using CaptureTool.Tests.Fixtures;
+using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CaptureTool.Infrastructure.Edit.Windows.Tests.Audio;
@@ -80,9 +82,37 @@ public sealed class VideoAudioExportTests
     }
 
     [TestMethod]
+    [DataRow(AudioFileFormat.Wav, AudioFileFormat.Wav)]
+    [DataRow(AudioFileFormat.Wav, AudioFileFormat.Mp3)]
+    [DataRow(AudioFileFormat.Mp3, AudioFileFormat.Wav)]
+    [DataRow(AudioFileFormat.Mp3, AudioFileFormat.Mp3)]
+    public async Task AudioEditorExportsOnlyTheSelectedTone(AudioFileFormat input, AudioFileFormat output)
+    {
+        var token = TestContext.CancellationToken;
+        var exporter = new WindowsAudioExportService();
+        string wav = Path.Combine(_folder.FullName, "source.wav");
+        VideoAudioFixture.WriteTones(wav);
+        string source = Path.ChangeExtension(wav, input.GetExtension());
+        if (input == AudioFileFormat.Mp3)
+            await exporter.ExportAsync(wav, null, new(source, input), null, token);
+        byte[] original = File.ReadAllBytes(source);
+        string path = Path.Combine(_folder.FullName, "selection" + output.GetExtension());
+        var trim = new AudioTrimRange(TimeSpan.FromSeconds(2.125), TimeSpan.FromSeconds(6.875));
+
+        await exporter.ExportAsync(source, source, new(path, output), null, token, trim);
+
+        var audio = new DecodedAudio();
+        WindowsPcmReader.Read(path, output, audio, token);
+        audio.Duration.Should().BeApproximately(4.75, input == AudioFileFormat.Wav && output == AudioFileFormat.Wav ? .0001 : .12);
+        audio.FrequencyAt(.1).Should().BeApproximately(880, 5);
+        audio.FrequencyAt(4).Should().BeApproximately(880, 5);
+        File.ReadAllBytes(source).Should().Equal(original);
+    }
+
+    [TestMethod]
     public void ClipsBothEdgesWithinOneStereoBufferWithoutSplittingFrames()
     {
-        var range = new VideoAudioRange(TimeSpan.TicksPerSecond + 1250, TimeSpan.TicksPerSecond + 3750);
+        var range = new PcmRange(TimeSpan.TicksPerSecond + 1250, TimeSpan.TicksPerSecond + 3750);
         short[] samples = [1, 2, 3, 4, 5, 6, 7, 8];
         var selected = range.Clip(samples, TimeSpan.TicksPerSecond, new PcmFormat(8000, 2));
         CollectionAssert.AreEqual(new short[] { 3, 4, 5, 6 }, selected.ToArray());

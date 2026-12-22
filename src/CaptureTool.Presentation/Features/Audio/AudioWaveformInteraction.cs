@@ -105,7 +105,8 @@ public sealed class AudioWaveformInteraction
         return Seek(TimeSpan.FromTicks(target));
     }
 
-    private TimeSpan Clamp(TimeSpan time) => TimeSpan.FromTicks(Math.Clamp(time.Ticks, 0, State.Duration?.Ticks ?? 0));
+    private TimeSpan Clamp(TimeSpan time) => State.Trim?.Clamp(time) ??
+        TimeSpan.FromTicks(Math.Clamp(time.Ticks, 0, State.Duration?.Ticks ?? 0));
 
     private void ClearPreview()
     {

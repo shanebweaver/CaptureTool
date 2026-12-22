@@ -1167,6 +1167,24 @@ Passen Sie die Toleranz an, um den Hintergrund zu entfernen, und entsättigen Si
   <data name="AudioEdit_SaveButton.AccessKey" xml:space="preserve">
     <value>S</value>
   </data>
+  <data name="AudioEdit_PreviewError.Message" xml:space="preserve">
+    <value>Die Audiovorschau konnte nicht vorbereitet werden. Versuchen Sie es erneut oder ändern Sie die Auswahl.</value>
+  </data>
+  <data name="AudioEdit_TrimButton.Label" xml:space="preserve">
+    <value>Zuschneiden</value>
+  </data>
+  <data name="AudioTrimToolbar_ResetTrimLabel.Text" xml:space="preserve">
+    <value>Zuschnitt zurücksetzen</value>
+  </data>
+  <data name="AudioEdit_TrimStartLabel.Text" xml:space="preserve">
+    <value>Anfang</value>
+  </data>
+  <data name="AudioEdit_TrimDurationLabel.Text" xml:space="preserve">
+    <value>Ausgewählte Dauer</value>
+  </data>
+  <data name="AudioEdit_TrimEndLabel.Text" xml:space="preserve">
+    <value>Ende</value>
+  </data>
   <data name="AudioEdit_SaveButton.Label" xml:space="preserve">
     <value>Speichern unter</value>
   </data>

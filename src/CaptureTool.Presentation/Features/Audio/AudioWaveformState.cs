@@ -15,6 +15,7 @@ public sealed record AudioWaveformState
     public AudioWaveformMode Mode { get; }
     public TimeSpan? Duration { get; }
     public TimeSpan Position { get; }
+    public AudioTrimRange? Trim { get; }
     public AudioWaveformMediaState MediaState { get; }
     public AudioWaveformAvailability Availability { get; }
     public AudioWaveformEnvelope? Envelope { get; }
@@ -23,7 +24,8 @@ public sealed record AudioWaveformState
         MediaState is AudioWaveformMediaState.Ready or AudioWaveformMediaState.Playing or AudioWaveformMediaState.Paused;
 
     public AudioWaveformState(Guid sourceId, AudioWaveformMode mode, TimeSpan? duration, TimeSpan position,
-        AudioWaveformMediaState mediaState, AudioWaveformAvailability availability, AudioWaveformEnvelope? envelope = null)
+        AudioWaveformMediaState mediaState, AudioWaveformAvailability availability, AudioWaveformEnvelope? envelope = null,
+        AudioTrimRange? trim = null)
     {
         if (sourceId == Guid.Empty) throw new ArgumentException("A source/session identity is required.", nameof(sourceId));
         if (duration < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(duration));
@@ -37,15 +39,19 @@ public sealed record AudioWaveformState
         SourceId = sourceId;
         Mode = mode;
         Duration = duration;
-        Position = TimeSpan.FromTicks(Math.Clamp(position.Ticks, 0, duration?.Ticks ?? long.MaxValue));
+        Trim = trim;
+        Position = trim?.Clamp(position) ?? TimeSpan.FromTicks(Math.Clamp(position.Ticks, 0, duration?.Ticks ?? long.MaxValue));
         MediaState = mediaState;
         Availability = availability;
         Envelope = envelope;
     }
 
     public AudioWaveformState WithMedia(TimeSpan? duration, TimeSpan position, AudioWaveformMediaState mediaState)
-        => new(SourceId, Mode, duration, position, mediaState, Availability, Envelope);
+        => new(SourceId, Mode, duration, position, mediaState, Availability, Envelope, Trim);
+
+    public AudioWaveformState WithTrim(AudioTrimRange? trim)
+        => new(SourceId, Mode, Duration, Position, MediaState, Availability, Envelope, trim);
 
     public AudioWaveformState WithWaveform(AudioWaveformAvailability availability, AudioWaveformEnvelope? envelope = null)
-        => new(SourceId, Mode, Duration, Position, MediaState, availability, envelope);
+        => new(SourceId, Mode, Duration, Position, MediaState, availability, envelope, Trim);
 }

@@ -43,7 +43,7 @@ internal sealed class SaveAudioFileUseCase(
 
                 token.ThrowIfCancellationRequested();
                 stage = TelemetryFailureStages.Write;
-                await exporter.ExportAsync(request.AudioFilePath, request.SourcePath, target, request.Progress, token);
+                await exporter.ExportAsync(request.AudioFilePath, request.SourcePath, target, request.Progress, token, request.Trim);
                 return new SaveAudioFileResponse();
             }
             catch (Exception exception) when (exception is not OperationCanceledException)

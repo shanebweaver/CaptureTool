@@ -33,7 +33,7 @@ internal static class VideoAudioFixture
         Assert.AreEqual(TranscodeFailureReason.None, result);
     }
 
-    private static void WriteTones(string path)
+    internal static void WriteTones(string path)
     {
         const int rate = 48000;
         const int bytes = rate * 10 * sizeof(short);

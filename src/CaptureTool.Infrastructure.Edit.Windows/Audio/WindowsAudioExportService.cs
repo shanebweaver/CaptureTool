@@ -2,6 +2,7 @@ using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Application.Abstractions.Telemetry;
+using CaptureTool.Domain.Audio;
 using CaptureTool.Domain.Capture;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -22,8 +23,9 @@ internal sealed class WindowsAudioExportService : IAudioExportService, IVideoAud
     internal WindowsAudioExportService(Func<string, FileStream> createOutput) => _createOutput = createOutput;
 
     public Task ExportAsync(string workingPath, string? originalPath, AudioSaveTarget target,
-        IProgress<int>? progress, CancellationToken cancellationToken) =>
-        Task.Run(() => Export(workingPath, originalPath, target, progress, cancellationToken), cancellationToken);
+        IProgress<int>? progress, CancellationToken cancellationToken, AudioTrimRange? trim = null) =>
+        Task.Run(() => Export(workingPath, originalPath, target, progress, cancellationToken,
+            trim == null ? null : new PcmRange(trim.Start.Ticks, trim.End.Ticks)), cancellationToken);
 
     public async Task<bool> HasAudioAsync(string videoPath, CancellationToken cancellationToken)
     {
@@ -34,16 +36,17 @@ internal sealed class WindowsAudioExportService : IAudioExportService, IVideoAud
 
     public Task ExportAsync(ExportVideoAudioRequest request, AudioSaveTarget target, CancellationToken cancellationToken) =>
         Task.Run(() => Export(request.VideoPath, request.SourcePath, target, request.Progress, cancellationToken,
-            new VideoAudioRange(request.TrimStart.GetValueOrDefault().Ticks, request.TrimEnd?.Ticks)), cancellationToken);
+            new PcmRange(request.TrimStart.GetValueOrDefault().Ticks, request.TrimEnd?.Ticks), isVideo: true), cancellationToken);
 
     private void Export(string workingPath, string? originalPath, AudioSaveTarget target,
-        IProgress<int>? progress, CancellationToken token, VideoAudioRange? video = null)
+        IProgress<int>? progress, CancellationToken token, PcmRange? range, bool isVideo = false)
     {
         string source = Path.GetFullPath(workingPath);
         string destination = Path.GetFullPath(target.FilePath);
-        // A video always needs decoding, even when its embedded codec matches the destination.
-        AudioFileFormat? format = video.HasValue ? null : AudioFileFormats.FromExtension(Path.GetExtension(source))
+        AudioFileFormat? format = isVideo ? null : AudioFileFormats.FromExtension(Path.GetExtension(source))
             ?? throw new NotSupportedException("Unknown audio source format.");
+        // A selected interval always needs decoding, even for a same-format save.
+        bool copyWholeFile = range == null && format == target.Format;
         if (AudioFileFormats.FromExtension(Path.GetExtension(destination)) != target.Format ||
             destination.AsSpan(Path.GetPathRoot(destination)!.Length).Contains(':'))
             throw new InvalidDataException("Invalid audio destination.");
@@ -53,7 +56,7 @@ internal sealed class WindowsAudioExportService : IAudioExportService, IVideoAud
         var current = VersionOf(destination);
         if (SameFile(current, ReadVersion(input.SafeFileHandle)))
         {
-            if (format == target.Format) return;
+            if (copyWholeFile) return;
             throw new IOException("Cannot convert onto the open file.");
         }
         if (!string.IsNullOrEmpty(originalPath) &&
@@ -71,14 +74,14 @@ internal sealed class WindowsAudioExportService : IAudioExportService, IVideoAud
             using (var output = _createOutput(stage))
             {
                 staged = ReadVersion(output.SafeFileHandle);
-                if (format == target.Format)
+                if (copyWholeFile)
                     Copy(input, output, progress, token);
                 else
                 {
                     try
                     {
                         IPcmSink sink = target.Format == AudioFileFormat.Mp3 ? new Mp3Writer(output) : new PcmWaveWriter(output);
-                        WindowsPcmReader.Read(source, format, sink, token, progress, video);
+                        WindowsPcmReader.Read(source, format, sink, token, progress, range);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
@@ -91,7 +94,7 @@ internal sealed class WindowsAudioExportService : IAudioExportService, IVideoAud
             token.ThrowIfCancellationRequested();
             var completed = VersionOf(stage);
             if (!SameFile(staged, completed)) throw new IOException("The temporary audio file changed.");
-            if (format != target.Format) WindowsPcmReader.Verify(stage, target.Format, token);
+            if (!copyWholeFile) WindowsPcmReader.Verify(stage, target.Format, token);
             progress?.Report(99);
             if (VersionOf(stage) != completed) throw new IOException("The temporary audio file changed.");
             CheckDestination(target, VersionOf(destination));

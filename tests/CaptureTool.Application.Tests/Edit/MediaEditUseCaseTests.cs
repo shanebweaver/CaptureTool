@@ -7,6 +7,7 @@ using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
 using CaptureTool.Application.Abstractions.Edit.Video.OpenVideoEditPage;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
+using CaptureTool.Application.Abstractions.Logging;
 using CaptureTool.Application.Abstractions.Media;
 using CaptureTool.Application.Abstractions.Navigation;
 using CaptureTool.Application.Abstractions.Outputs;
@@ -19,8 +20,10 @@ using CaptureTool.Application.Edit.External;
 using CaptureTool.Application.Edit.Video.CopyVideoFile;
 using CaptureTool.Application.Edit.Video.OpenVideoEditPage;
 using CaptureTool.Application.Edit.Video.SaveVideoFile;
+using CaptureTool.Domain.Audio;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
+using FluentAssertions;
 using Moq;
 
 namespace CaptureTool.Application.Tests.Edit;
@@ -61,7 +64,7 @@ public sealed class MediaEditUseCaseTests
     {
         string audioPath = await CreateTempFileAsync("audio.wav", "audio");
         var clipboard = new Mock<IClipboardService>();
-        var useCase = new CopyAudioFileUseCase(clipboard.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        var useCase = CreateAudioCopy(clipboard.Object);
 
         Assert.IsTrue(useCase.CanExecute(new CopyAudioFileRequest(audioPath)));
         CopyAudioFileResponse response = (await useCase.ExecuteAsync(new CopyAudioFileRequest(audioPath), TestContext.CancellationToken)).Value!;
@@ -74,7 +77,7 @@ public sealed class MediaEditUseCaseTests
     public async Task CopyAudioFileUseCase_WithMissingFile_ReturnsNotCopied()
     {
         var clipboard = new Mock<IClipboardService>();
-        var useCase = new CopyAudioFileUseCase(clipboard.Object, TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        var useCase = CreateAudioCopy(clipboard.Object);
 
         Assert.IsFalse(useCase.CanExecute(new CopyAudioFileRequest(@"C:\missing.wav")));
         CopyAudioFileResponse response = (await useCase.ExecuteAsync(new CopyAudioFileRequest(@"C:\missing.wav"), TestContext.CancellationToken)).Value!;
@@ -82,6 +85,47 @@ public sealed class MediaEditUseCaseTests
         Assert.IsFalse(response.Copied);
         clipboard.Verify(service => service.CopyFileAsync(It.IsAny<ClipboardFile>()), Times.Never);
     }
+
+    [TestMethod]
+    [DataRow(AudioFileFormat.Wav, true)]
+    [DataRow(AudioFileFormat.Mp3, true)]
+    [DataRow(AudioFileFormat.Mp3, false)]
+    public async Task TrimmedCopyPublishesOnlyTheRenderedFileAndReleasesItsLease(AudioFileFormat format, bool publish)
+    {
+        var token = TestContext.CancellationToken;
+        string source = await CreateTempFileAsync("source" + format.GetExtension(), "original");
+        var range = new AudioTrimRange(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3));
+        string path = "selection" + format.GetExtension();
+        var scratch = new Mock<IScratchArtifactStore>();
+        scratch.Setup(x => x.CreateLeasedArtifactPath("clipboard-audio-trim", format.GetExtension())).Returns(path);
+        var exporter = new Mock<IAudioExportService>();
+        var clipboard = new Mock<IClipboardService>();
+        var progress = new Progress<int>();
+        var useCase = CreateAudioCopy(clipboard.Object, exporter.Object, scratch.Object);
+        var request = new CopyAudioFileRequest(source, range, progress);
+        if (publish)
+        {
+            var result = await useCase.ExecuteAsync(request, token);
+            result.Value.Should().Be(new CopyAudioFileResponse());
+        }
+        else
+        {
+            clipboard.Setup(x => x.CopyFileAsync(It.IsAny<ClipboardFile>())).ThrowsAsync(new IOException());
+            Func<Task> copy = () => useCase.ExecuteAsync(request, token);
+            await copy.Should().ThrowAsync<IOException>();
+        }
+
+        exporter.Verify(x => x.ExportAsync(source, null, new AudioSaveTarget(path, format), progress, token, range), Times.Once);
+        clipboard.Verify(x => x.CopyFileAsync(It.Is<ClipboardFile>(file => file.FilePath == path)), Times.Once);
+        clipboard.VerifyNoOtherCalls();
+        scratch.Verify(x => x.RelinquishArtifact(path), publish ? Times.Once : Times.Never);
+        scratch.Verify(x => x.DeleteArtifact(path), publish ? Times.Never : Times.Once);
+    }
+
+    private static CopyAudioFileUseCase CreateAudioCopy(IClipboardService clipboard,
+        IAudioExportService? exporter = null, IScratchArtifactStore? scratch = null) =>
+        new(clipboard, TestFileSystem.Instance, TestUseCaseExecutor.Instance,
+            exporter ?? Mock.Of<IAudioExportService>(), scratch ?? Mock.Of<IScratchArtifactStore>(), Mock.Of<ILogService>());
 
     [TestMethod]
     [DataRow(".wav", AudioFileFormat.Wav, AudioFileFormat.Mp3)]
@@ -101,11 +145,14 @@ public sealed class MediaEditUseCaseTests
         var progress = new Progress<int>();
         var token = TestContext.CancellationToken;
 
-        var response = await useCase.ExecuteAsync(new(working, original, progress), token);
-
-        Assert.IsTrue(response.Value!.Saved);
-        picker.Verify(x => x.Pick(source, null), Times.Once);
-        exporter.Verify(x => x.ExportAsync(working, original, target, progress, token), Times.Once);
+        var trim = new AudioTrimRange(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3));
+        foreach (var range in new AudioTrimRange?[] { null, trim })
+        {
+            var response = await useCase.ExecuteAsync(new(working, original, progress, range), token);
+            response.Value.Should().Be(new SaveAudioFileResponse());
+            exporter.Verify(x => x.ExportAsync(working, original, target, progress, token, range), Times.Once);
+        }
+        picker.Verify(x => x.Pick(source, null), Times.Exactly(2));
     }
 
     [TestMethod]

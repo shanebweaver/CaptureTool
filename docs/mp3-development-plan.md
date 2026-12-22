@@ -47,7 +47,15 @@ The open-filter and import tests exercise the filter lists and routing. Manual c
 
 Open a WAV or MP3 in the audio editor and press Ctrl+S. Choose a format under **Save as type** and enter a new name. The dialog starts with the open document's format on every save. The document, playhead and recording preference stay in place. Use **Cancel** or Escape during conversion.
 
-Matching formats preserve the entire file, including tags. WAV to MP3 uses the Windows MP3 encoder at 192 kbps and drains its final frames. MP3 to WAV writes the decoded samples as 16-bit PCM. Conversion does not preserve tags or recover detail lost in compression.
+With no trim, matching formats preserve the entire file, including tags. WAV to MP3 uses the Windows MP3 encoder at 192 kbps and drains its final frames. MP3 to WAV writes the decoded samples as 16-bit PCM. Conversion does not preserve tags or recover detail lost in compression.
+
+### Audio trimming (#355)
+
+Choose **Trim** and drag either handle on the waveform. With a handle focused, use Left or Right for 0.1-second steps, or hold Shift for one-second steps. Home and End move to the limits. The timestamps refer to the original recording.
+
+Playback, **Copy** and **Save as** use the selected range even after you close the trim controls. **Reset trim** restores the full recording. Copy uses the source format. Save as lets you choose WAV or MP3. Both render the selection from decoded samples, so even a same-format trim drops tags and re-encodes MP3 audio. The original recording stays intact.
+
+The player previews a temporary WAV containing only the selected samples. Changing the selection, resetting it or closing the editor releases the preview. MP3 cuts use the same decoded frame count as the waveform. The decoder reads from the start and discards earlier samples, so cuts near the end of a long MP3 can take longer to prepare. When the complete waveform ends before the duration reported by Windows, the last decoded sample sets the MP3 trim limit.
 
 ### Local Windows x64 checks
 

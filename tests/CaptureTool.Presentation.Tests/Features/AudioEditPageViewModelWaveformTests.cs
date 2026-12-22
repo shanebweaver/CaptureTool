@@ -46,6 +46,44 @@ public sealed class AudioEditPageViewModelWaveformTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task Mp3_TrimEndsAtLastDecodedSampleRegardlessOfLoadOrder(bool waveformFirst)
+    {
+        var completion = new TaskCompletionSource<AudioWaveformEnvelope>();
+        var source = new Mock<IAudioWaveformSource>();
+        source.Setup(value => value.PrepareAsync("sample.MP3", It.IsAny<CancellationToken>())).Returns(completion.Task);
+        var tasks = new Mock<ITaskEnvironment>();
+        tasks.Setup(value => value.TryExecute(It.IsAny<Action>())).Callback<Action>(action => action()).Returns(true);
+        using var viewModel = CreateViewModel(waveform: new(source.Object, tasks.Object));
+        viewModel.Load(new AudioFile("sample.MP3"));
+        var mediaEnd = TimeSpan.FromMilliseconds(10031);
+        var decodedEnd = TimeSpan.FromMilliseconds(10019);
+        var position = TimeSpan.FromSeconds(4);
+        if (!waveformFirst)
+        {
+            viewModel.ReportMediaOpened(mediaEnd, position, isPlaying: true);
+            viewModel.AudioDuration.Should().Be(mediaEnd);
+        }
+
+        completion.SetResult(new(decodedEnd, [new(TimeSpan.Zero, decodedEnd, .5)]));
+        await viewModel.WaveformPreparation;
+        if (waveformFirst)
+        {
+            viewModel.CanTrim.Should().BeFalse();
+            viewModel.ReportMediaOpened(mediaEnd, position, isPlaying: true);
+        }
+
+        viewModel.Waveform.State.Position.Should().Be(position);
+        viewModel.Waveform.State.IsPlaying.Should().BeTrue();
+        viewModel.Waveform.State.Duration.Should().Be(decodedEnd);
+        viewModel.AudioDuration.Should().Be(decodedEnd);
+        viewModel.UpdateTrimStart(mediaEnd);
+        viewModel.TrimStart.Should().Be(decodedEnd - TimeSpan.FromMilliseconds(10));
+        viewModel.TrimEnd.Should().Be(decodedEnd);
+    }
+
+    [TestMethod]
     public async Task WaveformOnlyFailure_DoesNotFailMediaOrDisableTimeline()
     {
         var source = new Mock<IAudioWaveformSource>();
@@ -241,6 +279,103 @@ public sealed class AudioEditPageViewModelWaveformTests
         store.Verify(x => x.DeleteArtifact("working.wav"), Times.Once);
     }
 
+    [TestMethod]
+    public void Trim_ConstrainsBothHandlesAndWaveformNavigationUntilReset()
+    {
+        using var editor = CreateViewModel();
+        editor.Load(new AudioFile("working.wav"));
+        editor.ToggleTrimModeCommand.CanExecute(null).Should().BeFalse();
+        editor.ReportMediaOpened(TimeSpan.FromSeconds(10));
+        editor.ToggleTrimModeCommand.Execute(null);
+        editor.HasUnsavedChanges.Should().BeFalse();
+        editor.UpdateTrimEnd(TimeSpan.FromSeconds(7));
+        editor.UpdateTrimStart(TimeSpan.FromSeconds(8));
+        editor.TrimStart.Should().Be(TimeSpan.FromMilliseconds(6990));
+        editor.UpdateTrimStart(TimeSpan.FromSeconds(2));
+        editor.UpdateTrimEnd(TimeSpan.Zero);
+        editor.TrimEnd.Should().Be(TimeSpan.FromMilliseconds(2010));
+        editor.UpdateTrimEnd(TimeSpan.FromSeconds(7));
+        editor.ToggleTrimModeCommand.Execute(null);
+        editor.IsInTrimMode.Should().BeFalse();
+        editor.HasUnsavedChanges.Should().BeTrue();
+        editor.ReloadMedia();
+        editor.ReportMediaOpened(TimeSpan.FromSeconds(10));
+
+        var interaction = new AudioWaveformInteraction(editor.Waveform.State);
+        interaction.DisplayPosition.Should().Be(TimeSpan.FromSeconds(2));
+        (interaction.Navigate(AudioWaveformNavigationKey.End)?.Position).Should().Be(TimeSpan.FromSeconds(7));
+        interaction.BeginDrag(TimeSpan.Zero);
+        interaction.DisplayPosition.Should().Be(TimeSpan.FromSeconds(2));
+        interaction.MoveDrag(TimeSpan.FromSeconds(10));
+        (interaction.CommitDrag()?.Position).Should().Be(TimeSpan.FromSeconds(7));
+
+        editor.ResetTrimCommand.Execute(null);
+        editor.Trim.Should().BeNull();
+        editor.Waveform.State.Trim.Should().BeNull();
+        editor.HasUnsavedChanges.Should().BeFalse();
+        editor.TrimEnd.Should().Be(TimeSpan.FromSeconds(10));
+    }
+
+    [TestMethod]
+    [DataRow(9010, 9000)]
+    [DataRow(9005, 0)]
+    [DataRow(9000, 0)]
+    [DataRow(5, 0)]
+    [DataRow(0, 0)]
+    public void Reload_ShorterMediaRetainsOnlyAValidSelection(int durationMs, int expectedStartMs)
+    {
+        using var editor = CreateViewModel();
+        editor.Load(new AudioFile("working.wav"));
+        editor.ReportMediaOpened(TimeSpan.FromSeconds(10));
+        editor.ToggleTrimModeCommand.Execute(null);
+        editor.UpdateTrimStart(TimeSpan.FromSeconds(9));
+        editor.ReloadMedia();
+        var duration = TimeSpan.FromMilliseconds(durationMs);
+        editor.ReportMediaOpened(duration);
+
+        editor.TrimStart.Should().Be(TimeSpan.FromMilliseconds(expectedStartMs));
+        editor.TrimEnd.Should().Be(duration);
+        editor.Waveform.State.Trim.Should().Be(editor.Trim);
+        editor.HasUnsavedChanges.Should().Be(expectedStartMs != 0);
+        editor.IsInTrimMode.Should().Be(durationMs > 10);
+        editor.UpdateTrimEnd(TimeSpan.Zero);
+        editor.TrimEnd.Should().Be(TimeSpan.FromMilliseconds(Math.Min(durationMs, expectedStartMs + 10)));
+    }
+
+    [TestMethod]
+    public async Task Trim_CopyAndSaveUseTheSelectionAndOnlySuccessfulSaveChangesTheSavedRange()
+    {
+        var copy = new Mock<ICopyAudioFileUseCase>();
+        var save = new Mock<ISaveAudioFileUseCase>();
+        var trim = new AudioTrimRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(7));
+        copy.Setup(x => x.ExecuteAsync(It.Is<CopyAudioFileRequest>(r => r.Trim == trim && r.AudioPath == "working.mp3"),
+            It.IsAny<CancellationToken>())).ReturnsAsync(UseCaseResponse<CopyAudioFileResponse>.Success(new()));
+        save.SetupSequence(x => x.ExecuteAsync(It.Is<SaveAudioFileRequest>(r => r.Trim == trim),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UseCaseResponse<SaveAudioFileResponse>.Cancelled())
+            .ReturnsAsync(UseCaseResponse<SaveAudioFileResponse>.Failure())
+            .ReturnsAsync(UseCaseResponse<SaveAudioFileResponse>.Success(new()));
+        using var editor = CreateViewModel(save: save.Object, copy: copy.Object);
+        editor.Load(new AudioFile("working.mp3"));
+        editor.ReportMediaOpened(TimeSpan.FromSeconds(10));
+        editor.UpdateTrimStart(trim.Start);
+        editor.UpdateTrimEnd(trim.End);
+        await editor.CopyCommand.ExecuteAsync(null);
+        copy.VerifyAll();
+        editor.HasUnsavedChanges.Should().BeTrue();
+        (await editor.SaveAsync()).Should().BeFalse();
+        editor.HasUnsavedChanges.Should().BeTrue();
+        (await editor.SaveAsync()).Should().BeFalse();
+        editor.HasUnsavedChanges.Should().BeTrue();
+        (await editor.SaveAsync()).Should().BeTrue();
+        editor.HasUnsavedChanges.Should().BeFalse();
+        editor.ResetTrimCommand.Execute(null);
+        editor.HasUnsavedChanges.Should().BeTrue();
+        editor.UpdateTrimStart(trim.Start);
+        editor.UpdateTrimEnd(trim.End);
+        editor.HasUnsavedChanges.Should().BeFalse();
+    }
+
     private static AudioEditPageViewModel CreateViewModel(
         IOpenExternalEditorUseCase? openExternalEditorAction = null,
         IOpenAudioFolderUseCase? openAudioFolderAction = null,
@@ -248,11 +383,12 @@ public sealed class AudioEditPageViewModelWaveformTests
         IFileSystem? fileSystem = null,
         AudioWaveformSessionViewModel? waveform = null,
         ISaveAudioFileUseCase? save = null,
+        ICopyAudioFileUseCase? copy = null,
         IOutputFailureNotifier? outputFailures = null)
     {
         return new AudioEditPageViewModel(
             save ?? Mock.Of<ISaveAudioFileUseCase>(),
-            Mock.Of<ICopyAudioFileUseCase>(),
+            copy ?? Mock.Of<ICopyAudioFileUseCase>(),
             openExternalEditorAction ?? Mock.Of<IOpenExternalEditorUseCase>(),
             openAudioFolderAction ?? Mock.Of<IOpenAudioFolderUseCase>(),
             waveform ?? new AudioWaveformSessionViewModel(Mock.Of<IAudioWaveformSource>(), Mock.Of<ITaskEnvironment>()),

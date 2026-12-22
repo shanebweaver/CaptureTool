@@ -6,6 +6,9 @@ internal sealed class PcmWaveWriter(Stream output) : IPcmSink
 {
     private PcmFormat _format;
 
+    public PcmFormat SelectFormat(PcmFormat source) =>
+        new(Math.Clamp(source.Rate, 8000u, 48000u), Math.Min(source.Channels, 2));
+
     public void Begin(PcmFormat format)
     {
         _format = format;

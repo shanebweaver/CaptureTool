@@ -1,5 +1,7 @@
 using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Outputs;
+using CaptureTool.Domain.Audio;
+using FluentAssertions;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Infrastructure.Edit.Windows.Audio;
 using Microsoft.Extensions.DependencyInjection;
@@ -88,6 +90,36 @@ public sealed class WindowsAudioExportServiceTests
     }
 
     [TestMethod]
+    [DataRow("stereo-vbr.mp3", 1000, 100)]
+    [DataRow("stereo-vbr.mp3", 4980, 20)]
+    [DataRow("stereo-vbr.mp3", 700, 550)]
+    [DataRow("stereo-vbr.mp3", 8920, 180)]
+    [DataRow("mono-cbr.mp3", 1100, 500)]
+    public async Task TrimMp3_PreservesTheSelectedPcmFramesAndTone(string fixture, int startMs, int lengthMs)
+    {
+        var token = TestContext.CancellationToken;
+        var trim = new AudioTrimRange(TimeSpan.FromMilliseconds(startMs), TimeSpan.FromMilliseconds(startMs + lengthMs));
+        string source = Fixture(fixture);
+        string full = FilePath("full.wav");
+        string cut = FilePath("cut.wav");
+        string mp3 = FilePath("cut.mp3");
+        await _export.ExportAsync(source, null, new(full, AudioFileFormat.Wav), null, token);
+        await _export.ExportAsync(source, null, new(cut, AudioFileFormat.Wav), null, token, trim);
+        var decoded = await File.ReadAllBytesAsync(full, token);
+        int rate = BitConverter.ToInt32(decoded, 24);
+        int stride = BitConverter.ToUInt16(decoded, 32);
+        int offset = 44 + startMs * rate / 1000 * stride;
+        int length = lengthMs * rate / 1000 * stride;
+        var selection = await File.ReadAllBytesAsync(cut, token);
+        selection.Length.Should().Be(44 + length);
+        selection.AsSpan(44).SequenceEqual(decoded.AsSpan(offset, length)).Should().BeTrue();
+
+        await _export.ExportAsync(source, null, new(mp3, AudioFileFormat.Mp3), null, token, trim);
+        var encoded = await new WindowsAudioWaveformSource().PrepareAsync(mp3, token);
+        encoded.Query(TimeSpan.Zero, encoded.Duration).Peak.Should().BeGreaterThan(.35);
+    }
+
+    [TestMethod]
     [DataRow(AudioFileFormat.Wav)]
     [DataRow(AudioFileFormat.Mp3)]
     public async Task SameFormat_ConfirmedOverwriteCopiesEveryByteAndSelfSaveIsHarmless(AudioFileFormat format)
@@ -103,6 +135,25 @@ public sealed class WindowsAudioExportServiceTests
         CollectionAssert.AreEqual(original, File.ReadAllBytes(path));
         CollectionAssert.AreEqual(original, File.ReadAllBytes(source));
         Assert.IsGreaterThan(TimeSpan.Zero, (await new WindowsAudioWaveformSource().PrepareAsync(path, token)).Duration);
+    }
+
+    [TestMethod]
+    public async Task TrimCannotReplaceItsOwnSourceOrOverwriteOnCancellation()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+        string source = WriteWav(48000, 2, 2000);
+        byte[] original = File.ReadAllBytes(source);
+        string path = FilePath("target.wav");
+        File.WriteAllText(path, "existing");
+        var trim = new AudioTrimRange(TimeSpan.FromMilliseconds(50), TimeSpan.FromSeconds(1));
+        AudioSaveTarget Target(string file) => new(file, AudioFileFormat.Wav, WindowsAudioExportService.VersionOf(file));
+        Func<Task> self = () => _export.ExportAsync(source, source, Target(source), null, cancellation.Token, trim);
+        await self.Should().ThrowAsync<IOException>();
+        var progress = new InlineProgress(percent => { if (percent > 0) cancellation.Cancel(); });
+        Func<Task> cancel = () => _export.ExportAsync(source, source, Target(path), progress, cancellation.Token, trim);
+        await cancel.Should().ThrowAsync<OperationCanceledException>();
+        File.ReadAllBytes(source).Should().Equal(original);
+        File.ReadAllText(path).Should().Be("existing");
     }
 
     [TestMethod]

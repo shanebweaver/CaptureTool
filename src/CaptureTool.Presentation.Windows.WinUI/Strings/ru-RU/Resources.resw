@@ -1173,6 +1173,24 @@ Microsoft может отдельно обрабатывать данные о �
   <data name="AudioEdit_SaveButton.AccessKey" xml:space="preserve">
     <value>S</value>
   </data>
+  <data name="AudioEdit_PreviewError.Message" xml:space="preserve">
+    <value>Не удалось подготовить аудио для прослушивания. Повторите попытку или измените выделенный фрагмент.</value>
+  </data>
+  <data name="AudioEdit_TrimButton.Label" xml:space="preserve">
+    <value>Обрезать</value>
+  </data>
+  <data name="AudioTrimToolbar_ResetTrimLabel.Text" xml:space="preserve">
+    <value>Сбросить обрезку</value>
+  </data>
+  <data name="AudioEdit_TrimStartLabel.Text" xml:space="preserve">
+    <value>Начало</value>
+  </data>
+  <data name="AudioEdit_TrimDurationLabel.Text" xml:space="preserve">
+    <value>Длительность фрагмента</value>
+  </data>
+  <data name="AudioEdit_TrimEndLabel.Text" xml:space="preserve">
+    <value>Конец</value>
+  </data>
   <data name="AudioEdit_SaveButton.Label" xml:space="preserve">
     <value>Сохранить как</value>
   </data>

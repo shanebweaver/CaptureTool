@@ -9,55 +9,37 @@ namespace CaptureTool.Infrastructure.Edit.Windows.Audio;
 internal sealed class PcmWaveformBuilder
 {
     private readonly List<AudioWaveformBin> _bins = [];
-    private readonly uint _rate;
+    private readonly PcmTimeline _timeline;
     private readonly int _channels;
     private readonly int _limit;
     private long _framesPerBin;
-    private long? _origin;
-    private long _segmentStart;
-    private long _segmentFrames;
     private long _binStart;
     private long _binFrames;
     private int _peak;
-    private bool _streamTick;
 
     public PcmWaveformBuilder(uint rate, int channels, int limit = 262_144)
     {
         ArgumentOutOfRangeException.ThrowIfZero(rate);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 2);
-        _rate = rate;
+        _timeline = new(rate);
         _channels = channels;
         _limit = limit;
         _framesPerBin = Math.Max(1, (rate + 10L) / 20);
     }
 
-    private long Position => checked(_segmentStart +
-        (long)(((Int128)_segmentFrames * TimeSpan.TicksPerSecond + _rate / 2) / _rate));
+    private long Position => _timeline.Position;
 
-    public void StreamTick(long timestamp)
-    {
-        _origin ??= timestamp;
-        _streamTick = true;
-    }
+    public void StreamTick(long timestamp) => _timeline.StreamTick(timestamp);
 
     public void Append(ReadOnlySpan<short> samples, long timestamp, CancellationToken token)
     {
         if (samples.Length % _channels != 0) throw new InvalidDataException("Incomplete PCM frame.");
         if (samples.IsEmpty) return;
 
-        _origin ??= timestamp;
-        long start = checked(timestamp - _origin.Value);
-        // Windows can trim decoder delay from the first PCM packet while
-        // retaining compressed packet timestamps. Only a stream tick marks
-        // a gap. Otherwise the decoded frames are contiguous.
-        if (_streamTick && start > Position)
-        {
-            Flush();
-            _segmentStart = start;
-            _segmentFrames = 0;
-        }
-        _streamTick = false;
+        long previousEnd = Position;
+        _timeline.BeginSample(timestamp);
+        if (Position != previousEnd) Flush(previousEnd);
 
         while (!samples.IsEmpty)
         {
@@ -71,24 +53,24 @@ internal sealed class PcmWaveformBuilder
             int count = frames * _channels;
             foreach (short sample in samples[..count]) _peak = Math.Max(_peak, Math.Abs((int)sample));
             samples = samples[count..];
-            _segmentFrames += frames;
+            _timeline.Advance(frames);
             _binFrames += frames;
-            if (_binFrames == _framesPerBin) Flush();
+            if (_binFrames == _framesPerBin) Flush(Position);
         }
     }
 
     public AudioWaveformEnvelope Finish(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        Flush();
+        Flush(Position);
         if (_bins.Count == 0) throw new InvalidDataException("The file contains no decodable audio.");
         return new(TimeSpan.FromTicks(Position), _bins);
     }
 
-    private void Flush()
+    private void Flush(long end)
     {
         if (_binFrames == 0) return;
-        _bins.Add(new(TimeSpan.FromTicks(_binStart), TimeSpan.FromTicks(Position), _peak / 32768d));
+        _bins.Add(new(TimeSpan.FromTicks(_binStart), TimeSpan.FromTicks(end), _peak / 32768d));
         _binFrames = 0;
         _peak = 0;
     }

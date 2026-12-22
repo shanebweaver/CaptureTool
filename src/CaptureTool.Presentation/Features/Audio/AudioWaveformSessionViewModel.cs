@@ -33,6 +33,7 @@ public sealed class AudioWaveformSessionViewModel : ViewModelBase
             {
                 if (!availabilityChanged) return;
                 RaisePropertyChanged(nameof(IsPreparing));
+                RaisePropertyChanged(nameof(DecodedDuration));
                 RaisePropertyChanged(nameof(HasStatus));
                 RaisePropertyChanged(nameof(StatusMessage));
                 RaisePropertyChanged(nameof(CanRetry));
@@ -44,6 +45,7 @@ public sealed class AudioWaveformSessionViewModel : ViewModelBase
 
     public IAsyncRelayCommand RetryCommand { get; }
     public bool IsPreparing => State.Availability == AudioWaveformAvailability.Loading;
+    public TimeSpan? DecodedDuration => State.Availability == AudioWaveformAvailability.Ready ? State.Envelope?.Duration : null;
     public bool HasStatus => _path is not null && State.Availability != AudioWaveformAvailability.Ready;
     public bool CanRetry => !_disposed && _path is not null &&
         State.Availability is AudioWaveformAvailability.Failed or AudioWaveformAvailability.Partial or AudioWaveformAvailability.Unavailable;
@@ -85,6 +87,8 @@ public sealed class AudioWaveformSessionViewModel : ViewModelBase
             State = State.WithMedia(duration, position, mediaState);
         }
     }
+
+    public void SetTrim(AudioTrimRange? trim) => State = State.WithTrim(trim);
 
     public Task RetryAsync()
     {

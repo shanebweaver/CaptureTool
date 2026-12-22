@@ -272,8 +272,8 @@ public sealed partial class AudioWaveform
         protected override bool IsEnabledCore()
             => owner.IsEnabled && (owner.State?.Mode == AudioWaveformMode.Capture || owner.State?.CanSeek == true);
         public bool IsReadOnly => !owner.IsEnabled || owner.State?.CanSeek != true;
-        public double Minimum => 0;
-        public double Maximum => owner.State?.Duration?.TotalSeconds ?? 0;
+        public double Minimum => owner.State?.Trim?.Start.TotalSeconds ?? 0;
+        public double Maximum => owner.State?.Trim?.End.TotalSeconds ?? owner.State?.Duration?.TotalSeconds ?? 0;
         public double SmallChange => 1;
         public double LargeChange => 10;
         public double Value => owner.State?.Position.TotalSeconds ?? 0;

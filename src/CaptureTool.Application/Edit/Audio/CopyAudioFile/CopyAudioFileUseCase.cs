@@ -1,50 +1,57 @@
 using CaptureTool.Application.Abstractions.Clipboard;
 using CaptureTool.Application.Abstractions.Edit.Audio.CopyAudioFile;
+using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Files;
+using CaptureTool.Application.Abstractions.Logging;
+using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
 using CaptureTool.Application.UseCases;
+using CaptureTool.Domain.Capture;
 
 namespace CaptureTool.Application.Edit.Audio.CopyAudioFile;
 
-internal sealed class CopyAudioFileUseCase : ICopyAudioFileUseCase
+internal sealed class CopyAudioFileUseCase(IClipboardService clipboard, IFileSystem files,
+    IUseCaseExecutor executor, IAudioExportService exporter, IScratchArtifactStore scratch,
+    ILogService log) : ICopyAudioFileUseCase
 {
-    private const string ActivityId = "CopyAudioFile";
-
-    private readonly IUseCaseExecutor _useCaseExecutor;
-    private readonly IClipboardService _clipboardService;
-    private readonly IFileSystem _fileSystem;
-
-    public CopyAudioFileUseCase(IClipboardService clipboardService,
-        IFileSystem fileSystem,
-        IUseCaseExecutor useCaseExecutor)
-    {
-        _useCaseExecutor = useCaseExecutor;
-        _clipboardService = clipboardService;
-        _fileSystem = fileSystem;
-    }
-
-    public bool CanExecute(CopyAudioFileRequest request)
-    {
-        string audioPath = request.AudioPath;
-        bool canExecute = !string.IsNullOrEmpty(audioPath) && _fileSystem.FileExists(audioPath);
-        return canExecute;
-    }
+    public bool CanExecute(CopyAudioFileRequest request) =>
+        !string.IsNullOrEmpty(request.AudioPath) && files.FileExists(request.AudioPath);
 
     public Task<UseCaseResponse<CopyAudioFileResponse>> ExecuteAsync(CopyAudioFileRequest request, CancellationToken cancellationToken = default)
     {
-        return _useCaseExecutor.ExecuteAsync(
-            activityId: ActivityId,
-            useCase: async _ =>
+        return executor.ExecuteAsync("CopyAudioFile", async token =>
+        {
+            if (!CanExecute(request)) return new CopyAudioFileResponse(false);
+            string? artifact = null;
+            bool published = false;
+            try
             {
-                if (string.IsNullOrEmpty(request.AudioPath) || !_fileSystem.FileExists(request.AudioPath))
+                if (request.Trim is { } trim)
                 {
-                    return new CopyAudioFileResponse(false);
+                    var format = AudioFileFormats.FromExtension(Path.GetExtension(request.AudioPath))
+                        ?? throw new NotSupportedException("Unknown audio source format.");
+                    artifact = scratch.CreateLeasedArtifactPath("clipboard-audio-trim", format.GetExtension());
+                    await exporter.ExportAsync(request.AudioPath, null, new(artifact, format), request.Progress, token, trim);
                 }
 
-                ClipboardFile clipboardAudio = new(request.AudioPath);
-                await _clipboardService.CopyFileAsync(clipboardAudio);
+                token.ThrowIfCancellationRequested();
+                await clipboard.CopyFileAsync(new ClipboardFile(artifact ?? request.AudioPath));
+                published = true;
                 return new CopyAudioFileResponse();
-            },
-            cancellationToken: cancellationToken);
+            }
+            finally
+            {
+                if (artifact != null)
+                {
+                    try
+                    {
+                        // The clipboard references this file until the user pastes it.
+                        if (published) scratch.RelinquishArtifact(artifact);
+                        else scratch.DeleteArtifact(artifact);
+                    }
+                    catch (Exception ex) { log.LogException(ex, "Failed to release the clipboard audio file."); }
+                }
+            }
+        }, cancellationToken);
     }
 }
