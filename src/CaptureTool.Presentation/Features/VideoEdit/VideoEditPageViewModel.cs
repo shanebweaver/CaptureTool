@@ -3,6 +3,7 @@ using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
 using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
+using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFrame;
 using CaptureTool.Application.Abstractions.Edit.Video.SuperResolution;
 using CaptureTool.Application.Abstractions.EditSessions;
 using CaptureTool.Application.Abstractions.Files;
@@ -74,6 +75,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
     }
 
     public IAsyncRelayCommand SaveCommand { get; }
+    public IAsyncRelayCommand SaveFrameCommand { get; }
     public IAsyncRelayCommand ExportAudioCommand { get; }
     public System.Windows.Input.ICommand CancelAudioExportCommand { get; }
     public double AudioExportProgress { get; private set => Set(ref field, value); }
@@ -120,6 +122,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
                 RaisePropertyChanged(nameof(HasMediaFailure));
                 RaisePropertyChanged(nameof(CanRetryMedia));
                 RetryMediaCommand.NotifyCanExecuteChanged();
+                SaveFrameCommand.NotifyCanExecuteChanged();
                 ExportAudioCommand.NotifyCanExecuteChanged();
             }
         }
@@ -216,6 +219,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
             TrimEndSeconds < VideoDurationSeconds - TrimComparisonToleranceSeconds);
 
     private readonly ISaveVideoFileUseCase _saveAction;
+    private readonly ISaveVideoFrameUseCase _saveFrame;
     private readonly IExportVideoAudioUseCase _exportAudio;
     private readonly ICopyVideoFileUseCase _copyAction;
     private readonly IOpenExternalEditorUseCase _openExternalEditorAction;
@@ -234,6 +238,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
     private string? _superResolutionVideoPath;
     private VideoEditSnapshot? _savedEditSnapshot;
     private CancellationTokenSource? _enhancementCancellation;
+    private int _activeExports;
     private bool _isDisposed;
 
     public string EditSessionName => "video edit session";
@@ -248,6 +253,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         ISaveVideoFileUseCase saveAction,
         ICopyVideoFileUseCase copyAction,
         IExportVideoAudioUseCase exportAudio,
+        ISaveVideoFrameUseCase saveFrame,
         IOpenExternalEditorUseCase openExternalEditorAction,
         IOpenVideosFolderUseCase openVideosFolderAction,
         ILogService logService,
@@ -262,6 +268,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
     {
         _saveAction = saveAction;
         _exportAudio = exportAudio;
+        _saveFrame = saveFrame;
         _copyAction = copyAction;
         _openExternalEditorAction = openExternalEditorAction;
         _openVideosFolderAction = openVideosFolderAction;
@@ -277,6 +284,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         _fileSystem = fileSystem;
 
         SaveCommand = new AsyncRelayCommand(SaveCommandAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
+        SaveFrameCommand = new AsyncRelayCommand(SaveFrameAsync, () => IsMediaReady && !_isDisposed);
         ExportAudioCommand = new AsyncRelayCommand(ExportAudioAsync, () => IsMediaReady && !_isDisposed);
         CancelAudioExportCommand = ExportAudioCommand.CreateCancelCommand();
         CopyCommand = new AsyncRelayCommand(CopyAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
@@ -503,6 +511,31 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         await SaveAsync(CancellationToken.None);
     }
 
+    private async Task SaveFrameAsync(CancellationToken token)
+    {
+        if (_isDisposed || !IsMediaReady || VideoPath is not { } path) return;
+
+        _activeExports++;
+        try
+        {
+            var request = new SaveVideoFrameRequest(path, TimeSpan.FromSeconds(PlayheadSeconds), DetailsSourcePath);
+            var response = await _saveFrame.ExecuteAsync(request, token);
+            if (_isDisposed) return;
+
+            TrackOutput("save_frame", response.Result, response.Value != null);
+            if (response.Result == UseCaseResult.Failed && !token.IsCancellationRequested)
+            {
+                _notificationService.ShowError(GetLocalizedString("VideoEdit_SaveFrameFailed"));
+                OutputTelemetry.TrackFailure(_telemetryService, "video", "save_frame", response.OutputFailure ??
+                    new OutputFailure(TelemetryFailureStages.Write, TelemetryFailureReasons.Unknown));
+            }
+        }
+        finally
+        {
+            EndExport();
+        }
+    }
+
     private async Task ExportAudioAsync(CancellationToken token)
     {
         if (_isDisposed || !IsMediaReady || VideoPath is not { } path) return;
@@ -513,6 +546,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
             if (!token.IsCancellationRequested && ExportAudioCommand.IsRunning)
                 AudioExportProgress = Math.Max(AudioExportProgress, percent);
         });
+        _activeExports++;
         try
         {
             var request = new ExportVideoAudioRequest(path, GetTrimStartForRequest(), GetTrimEndForRequest(),
@@ -536,8 +570,14 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         }
         finally
         {
-            if (_isDisposed) DeleteScratchArtifacts();
+            EndExport();
         }
+    }
+
+    private void EndExport()
+    {
+        _activeExports--;
+        if (_isDisposed && _activeExports == 0) DeleteScratchArtifacts();
     }
 
     private async Task CopyAsync()
@@ -715,8 +755,9 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         // the UI thread during disposal. The operation disposes its own token source.
         if (_enhancementCancellation != null) _ = ObserveCancellationAsync(_enhancementCancellation.CancelAsync());
         ExportAudioCommand.Cancel();
+        SaveFrameCommand.Cancel();
         // An active export may still hold the working video open until its reader exits.
-        if (!ExportAudioCommand.IsRunning) DeleteScratchArtifacts();
+        if (_activeExports == 0) DeleteScratchArtifacts();
         _originalVideoPath = null;
         _superResolutionVideoPath = null;
         VideoPath = null;

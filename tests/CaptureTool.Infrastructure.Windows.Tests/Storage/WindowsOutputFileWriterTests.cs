@@ -95,6 +95,18 @@ public sealed class WindowsOutputFileWriterTests
     }
 
     [TestMethod]
+    public void MissingCachedUpdaterRequiresAnExistingOneDriveFileAndExactError()
+    {
+        const int notFound = unchecked((int)0x80070490);
+        string path = Path.Combine(CreateTestDirectory(), "frame.jpg");
+        WindowsOutputFileWriter.IsMissingOneDriveUpdater(notFound, "OneDrive", path).Should().BeFalse();
+        File.WriteAllText(path, "saved");
+        WindowsOutputFileWriter.IsMissingOneDriveUpdater(notFound, "OneDrive", path).Should().BeTrue();
+        WindowsOutputFileWriter.IsMissingOneDriveUpdater(notFound, "other", path).Should().BeFalse();
+        WindowsOutputFileWriter.IsMissingOneDriveUpdater(unchecked((int)0x80070005), "OneDrive", path).Should().BeFalse();
+    }
+
+    [TestMethod]
     [DataRow(FileUpdateStatus.Complete)]
     [DataRow(FileUpdateStatus.CompleteAndRenamed)]
     public void SuccessfulProviderOutcomesAreAccepted(FileUpdateStatus status)

@@ -771,6 +771,15 @@ Ajuste la tolerancia para eliminar el fondo y desature el color clave para limpi
   <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
     <value>No se pudo exportar el audio. Comprueba el formato del vídeo y la ubicación de guardado e inténtalo de nuevo.</value>
   </data>
+  <data name="VideoEdit_SaveFrameButton.Label" xml:space="preserve">
+    <value>Guardar fotograma</value>
+  </data>
+  <data name="VideoEdit_SaveFrameButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Guardar el fotograma actual del vídeo como imagen PNG o JPG.</value>
+  </data>
+  <data name="VideoEdit_SaveFrameFailed" xml:space="preserve">
+    <value>No se pudo guardar el fotograma. Comprueba el formato del vídeo y la ubicación de guardado e inténtalo de nuevo.</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>Guardar como</value>
   </data>

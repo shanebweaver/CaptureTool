@@ -990,6 +990,15 @@ Adjust the tolerance to remove the background, then desaturate the key color to 
   <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
     <value>Couldn’t export audio. Check the video format and save location, then try again.</value>
   </data>
+  <data name="VideoEdit_SaveFrameButton.Label" xml:space="preserve">
+    <value>Save frame</value>
+  </data>
+  <data name="VideoEdit_SaveFrameButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Save the current video frame as a PNG or JPG image.</value>
+  </data>
+  <data name="VideoEdit_SaveFrameFailed" xml:space="preserve">
+    <value>Couldn’t save the frame. Check the video format and save location, then try again.</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>Save as</value>
     <comment>The label for the save button on the video edit page.</comment>

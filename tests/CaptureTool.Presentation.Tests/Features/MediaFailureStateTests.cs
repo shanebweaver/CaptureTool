@@ -4,6 +4,7 @@ using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
 using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
+using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFrame;
 using CaptureTool.Application.Abstractions.Localization;
 using CaptureTool.Application.Abstractions.Logging;
 using CaptureTool.Application.Abstractions.Settings.OpenAudioFolder;
@@ -110,6 +111,7 @@ public sealed class MediaFailureStateTests
             Mock.Of<ISaveVideoFileUseCase>(),
             Mock.Of<ICopyVideoFileUseCase>(),
             Mock.Of<IExportVideoAudioUseCase>(),
+            Mock.Of<ISaveVideoFrameUseCase>(),
             Mock.Of<IOpenExternalEditorUseCase>(),
             Mock.Of<IOpenVideosFolderUseCase>(),
             logService,
