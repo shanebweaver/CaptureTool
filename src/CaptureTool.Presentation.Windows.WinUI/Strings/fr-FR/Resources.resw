@@ -1173,6 +1173,24 @@ Ajustez la tolérance pour supprimer l’arrière-plan, puis désaturez la coule
   <data name="AudioEdit_SaveButton.AccessKey" xml:space="preserve">
     <value>S</value>
   </data>
+  <data name="AudioEdit_PreviewError.Message" xml:space="preserve">
+    <value>Impossible de préparer l’aperçu audio. Réessayez ou modifiez la sélection.</value>
+  </data>
+  <data name="AudioEdit_TrimButton.Label" xml:space="preserve">
+    <value>Rogner</value>
+  </data>
+  <data name="AudioTrimToolbar_ResetTrimLabel.Text" xml:space="preserve">
+    <value>Réinitialiser le rognage</value>
+  </data>
+  <data name="AudioEdit_TrimStartLabel.Text" xml:space="preserve">
+    <value>Début</value>
+  </data>
+  <data name="AudioEdit_TrimDurationLabel.Text" xml:space="preserve">
+    <value>Durée sélectionnée</value>
+  </data>
+  <data name="AudioEdit_TrimEndLabel.Text" xml:space="preserve">
+    <value>Fin</value>
+  </data>
   <data name="AudioEdit_SaveButton.Label" xml:space="preserve">
     <value>Enregistrer sous</value>
   </data>

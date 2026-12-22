@@ -31,6 +31,13 @@
                 AutomationProperties.AutomationId="Editor_DetailsToggle"
                 Icon="Bullets"
                 IsChecked="{x:Bind DetailsHost.IsPaneOpen, Mode=OneWay}" />
+            <AppBarToggleButton
+                x:Uid="AudioEdit_TrimButton"
+                AutomationProperties.AutomationId="AudioEdit_TrimButton"
+                Command="{x:Bind ViewModel.ToggleTrimModeCommand}"
+                Icon="Trim"
+                IsChecked="{x:Bind ViewModel.IsInTrimMode, Mode=OneWay}"
+                IsEnabled="{x:Bind ViewModel.CanTrim, Mode=OneWay}" />
             <!--  Open in Clipchamp  -->
             <AppBarButton
                 x:Uid="AudioEdit_OpenInClipchampButton"
@@ -43,9 +50,10 @@
             <!--  Copy  -->
             <AppBarButton
                 x:Uid="AudioEdit_CopyButton"
+                AutomationProperties.AutomationId="AudioEdit_Copy"
                 Command="{x:Bind ViewModel.CopyCommand}"
                 Icon="Copy"
-                IsEnabled="{x:Bind ViewModel.IsMediaReady, Mode=OneWay}">
+                IsEnabled="{x:Bind ViewModel.CanSave, Mode=OneWay}">
                 <AppBarButton.KeyboardAccelerators>
                     <KeyboardAccelerator Key="C" Modifiers="Control" />
                 </AppBarButton.KeyboardAccelerators>
@@ -74,9 +82,12 @@
         <controls:CaptureDetailsHost
             x:Name="DetailsHost"
             Grid.Row="1"
+            EndSeconds="{x:Bind ViewModel.TrimEndSeconds, Mode=OneWay}"
+            HasEdits="{x:Bind ViewModel.HasUnsavedChanges, Mode=OneWay}"
             IsSourceReady="{x:Bind ViewModel.IsMediaReady, Mode=OneWay}"
             MediaKind="Audio"
             SourcePath="{x:Bind ViewModel.DetailsSourcePath, Mode=OneWay}"
+            StartSeconds="{x:Bind ViewModel.TrimStartSeconds, Mode=OneWay}"
             WorkingPath="{x:Bind ViewModel.AudioPath, Mode=OneWay}">
             <Grid Padding="0">
                 <Grid.RowDefinitions>
@@ -100,23 +111,140 @@
                     </InfoBar.ActionButton>
                 </InfoBar>
 
-                <Border
+                <Grid
                     Grid.Row="1"
-                    Padding="20,0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
                     Background="{ThemeResource CardBackgroundFillColorDefault}"
                     BorderBrush="{ThemeResource CardStrokeColorDefault}"
                     BorderThickness="0,1"
+                    SizeChanged="AudioSurface_SizeChanged"
                     Visibility="{x:Bind ViewModel.IsMediaReady, Mode=OneWay}">
-                    <controls:AudioWaveform
-                        x:Name="Waveform"
-                        x:Uid="AudioWaveform_TimeControl"
-                        MaxHeight="300"
-                        AutomationProperties.AutomationId="AudioWaveform_Time"
-                        NavigationRequested="Waveform_NavigationRequested"
-                        State="{x:Bind ViewModel.Waveform.State, Mode=OneWay}" />
-                </Border>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <controls:AudioTrimToolbar
+                        x:Name="TrimToolbarHost"
+                        Grid.ColumnSpan="2"
+                        Margin="12,8"
+                        HorizontalAlignment="Center"
+                        IsHitTestVisible="{x:Bind ViewModel.IsInTrimMode, Mode=OneWay}"
+                        ResetTrimCommand="{x:Bind ViewModel.ResetTrimCommand, Mode=OneWay}"
+                        Visibility="Collapsed" />
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2" MaxHeight="300">
+                        <controls:AudioWaveform
+                            x:Name="Waveform"
+                            x:Uid="AudioWaveform_TimeControl"
+                            MinHeight="80"
+                            Margin="20,0"
+                            AutomationProperties.AutomationId="AudioWaveform_Time"
+                            NavigationRequested="Waveform_NavigationRequested"
+                            SizeChanged="Waveform_SizeChanged"
+                            State="{x:Bind ViewModel.Waveform.State, Mode=OneWay}" />
+                        <Grid
+                            MaxHeight="72"
+                            Margin="0,32,0,0"
+                            IsHitTestVisible="{x:Bind ViewModel.CanTrim, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.IsInTrimMode, Mode=OneWay}">
+                            <Grid.Resources>
+                                <Style x:Key="TrimHandleStyle" TargetType="Border">
+                                    <Setter Property="Width" Value="18" />
+                                    <Setter Property="HorizontalAlignment" Value="Left" />
+                                    <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                                    <Setter Property="CornerRadius" Value="4" />
+                                    <Setter Property="IsTabStop" Value="True" />
+                                    <Setter Property="UseSystemFocusVisuals" Value="True" />
+                                    <Setter Property="ManipulationMode" Value="None" />
+                                </Style>
+                            </Grid.Resources>
+                            <Border
+                                x:Name="TrimStartHandle"
+                                x:Uid="VideoTrimRangeSlider_StartThumb"
+                                AutomationProperties.AutomationId="AudioEdit_TrimStart"
+                                KeyDown="TrimHandle_KeyDown"
+                                PointerCaptureLost="TrimHandle_PointerCaptureLost"
+                                PointerMoved="TrimHandle_PointerMoved"
+                                PointerPressed="TrimHandle_PointerPressed"
+                                PointerReleased="TrimHandle_PointerReleased"
+                                Style="{StaticResource TrimHandleStyle}">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="TrimStartOffset" />
+                                </Border.RenderTransform>
+                                <Border Width="3" Height="24" Background="{ThemeResource TextOnAccentFillColorPrimaryBrush}" CornerRadius="2" />
+                            </Border>
+                            <Border
+                                x:Name="TrimEndHandle"
+                                x:Uid="VideoTrimRangeSlider_EndThumb"
+                                AutomationProperties.AutomationId="AudioEdit_TrimEnd"
+                                KeyDown="TrimHandle_KeyDown"
+                                PointerCaptureLost="TrimHandle_PointerCaptureLost"
+                                PointerMoved="TrimHandle_PointerMoved"
+                                PointerPressed="TrimHandle_PointerPressed"
+                                PointerReleased="TrimHandle_PointerReleased"
+                                Style="{StaticResource TrimHandleStyle}">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="TrimEndOffset" />
+                                </Border.RenderTransform>
+                                <Border Width="3" Height="24" Background="{ThemeResource TextOnAccentFillColorPrimaryBrush}" CornerRadius="2" />
+                            </Border>
+                        </Grid>
+                    </Grid>
+                    <Grid
+                        x:Name="TrimTimes"
+                        Grid.Row="2"
+                        Grid.ColumnSpan="2"
+                        MinHeight="44"
+                        Margin="20,12,20,8"
+                        Visibility="{x:Bind TrimToolbarHost.Visibility, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1.6*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" HorizontalAlignment="Left">
+                            <TextBlock
+                                x:Uid="AudioEdit_TrimStartLabel"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextAlignment="Left" />
+                            <TextBlock
+                                AutomationProperties.AutomationId="AudioEdit_TrimStartTime"
+                                FontWeight="SemiBold"
+                                Text="{x:Bind FormatTime(ViewModel.TrimStart), Mode=OneWay}"
+                                TextAlignment="Left" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                            <TextBlock
+                                x:Uid="AudioEdit_TrimDurationLabel"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextAlignment="Center" />
+                            <TextBlock
+                                AutomationProperties.AutomationId="AudioEdit_TrimDurationTime"
+                                FontWeight="SemiBold"
+                                Text="{x:Bind FormatDuration(ViewModel.TrimStart, ViewModel.TrimEnd), Mode=OneWay}"
+                                TextAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                            <TextBlock
+                                x:Uid="AudioEdit_TrimEndLabel"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextAlignment="Right" />
+                            <TextBlock
+                                AutomationProperties.AutomationId="AudioEdit_TrimEndTime"
+                                FontWeight="SemiBold"
+                                Text="{x:Bind FormatTime(ViewModel.TrimEnd), Mode=OneWay}"
+                                TextAlignment="Right" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
 
 
                 <Grid Grid.RowSpan="2" Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(ViewModel.IsMediaLoading), Mode=OneWay}">
@@ -202,6 +330,15 @@
                 </Button>
             </Grid>
             <Grid Grid.Row="1" Margin="32,12,32,0">
+                <StackPanel
+                    x:Name="PreviewLoading"
+                    HorizontalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="Collapsed">
+                    <ProgressRing Width="18" Height="18" IsActive="True" />
+                    <TextBlock x:Uid="VideoEdit_RenderingTrimPreviewText" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
                 <TextBlock x:Uid="AudioWaveform_PositionText" AutomationProperties.AutomationId="AudioWaveform_PositionText"
                            Text="{x:Bind Waveform.PositionText, Mode=OneWay}" HorizontalAlignment="Left" />
                 <TextBlock x:Uid="AudioWaveform_DurationText" AutomationProperties.AutomationId="AudioWaveform_DurationText"
@@ -212,6 +349,17 @@
                     <MediaTransportControls AutomationProperties.AutomationId="AudioEdit_Transport" IsSeekBarVisible="False" IsSeekEnabled="False" />
                 </MediaPlayerElement.TransportControls>
             </MediaPlayerElement>
+            <InfoBar
+                x:Name="PreviewError"
+                x:Uid="AudioEdit_PreviewError"
+                Grid.Row="2"
+                VerticalAlignment="Center"
+                IsClosable="False"
+                Severity="Warning">
+                <InfoBar.ActionButton>
+                    <Button x:Uid="MediaFailure_RetryButton" Click="RetryPreview_Click" />
+                </InfoBar.ActionButton>
+            </InfoBar>
         </Grid>
     </Grid>
 

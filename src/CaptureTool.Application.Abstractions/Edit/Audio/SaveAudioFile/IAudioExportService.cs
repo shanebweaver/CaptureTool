@@ -1,3 +1,4 @@
+using CaptureTool.Domain.Audio;
 using CaptureTool.Domain.Capture;
 
 namespace CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
@@ -15,5 +16,5 @@ public interface IAudioSavePicker
 public interface IAudioExportService
 {
     Task ExportAsync(string workingPath, string? originalPath, AudioSaveTarget target,
-        IProgress<int>? progress, CancellationToken cancellationToken);
+        IProgress<int>? progress, CancellationToken cancellationToken, AudioTrimRange? trim = null);
 }

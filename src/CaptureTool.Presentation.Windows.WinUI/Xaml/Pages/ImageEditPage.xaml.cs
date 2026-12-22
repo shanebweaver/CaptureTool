@@ -6,8 +6,6 @@ using CaptureTool.Presentation.Windows.WinUI.Xaml.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using System.ComponentModel;
 using System.Drawing;
 using Point = global::Windows.Foundation.Point;
@@ -23,18 +21,13 @@ public sealed partial class ImageEditPage : ImageEditPageBase
     private MenuFlyoutItem? _shareMenuItem;
     private MenuFlyoutItem? _undoMenuItem;
     private MenuFlyoutItem? _redoMenuItem;
-    private readonly Dictionary<FrameworkElement, Storyboard> _toolbarAnimations = [];
-
-    private const int ToolbarFadeDurationMilliseconds = 130;
-    private const int ToolbarSlideDurationMilliseconds = 160;
-    private const double ToolbarHiddenOffset = -8;
+    private readonly FloatingToolbarAnimator _toolbars = new();
 
     public override async Task PrepareForShutdownAsync()
     {
         DetachEventHandlers();
         Bindings.StopTracking();
-        foreach (Storyboard animation in _toolbarAnimations.Values) animation.Stop();
-        _toolbarAnimations.Clear();
+        _toolbars.StopAll();
         // Cancellation alone does not mean inference has finished. Keep the UI
         // dispatcher alive until every editor operation has left its finally.
         try
@@ -148,15 +141,15 @@ public sealed partial class ImageEditPage : ImageEditPageBase
 
     private void InitializeToolbarHosts()
     {
-        SetToolbarHostState(ChromaKeyToolbarHost, ViewModel.IsChromaKeyModeActive);
-        SetToolbarHostState(ShapeToolbarHost, ViewModel.IsShapesModeActive);
-        SetToolbarHostState(TextToolbarHost, ViewModel.IsTextModeActive);
-        SetToolbarHostState(ColorPickerToolbarHost, ViewModel.IsColorPickerModeActive);
-        SetToolbarHostState(TextExtractionToolbarHost, ViewModel.IsTextExtractionModeActive);
-        SetToolbarHostState(ImageDescriptionToolbarHost, ViewModel.IsImageDescriptionModeActive);
-        SetToolbarHostState(ForegroundExtractionToolbarHost, ViewModel.IsForegroundExtractionModeActive);
-        SetToolbarHostState(ObjectEraseToolbarHost, ViewModel.IsObjectEraseModeActive);
-        SetToolbarHostState(ObjectExtractionToolbarHost, ViewModel.IsObjectExtractionModeActive);
+        _toolbars.SetVisible(ChromaKeyToolbarHost, ViewModel.IsChromaKeyModeActive);
+        _toolbars.SetVisible(ShapeToolbarHost, ViewModel.IsShapesModeActive);
+        _toolbars.SetVisible(TextToolbarHost, ViewModel.IsTextModeActive);
+        _toolbars.SetVisible(ColorPickerToolbarHost, ViewModel.IsColorPickerModeActive);
+        _toolbars.SetVisible(TextExtractionToolbarHost, ViewModel.IsTextExtractionModeActive);
+        _toolbars.SetVisible(ImageDescriptionToolbarHost, ViewModel.IsImageDescriptionModeActive);
+        _toolbars.SetVisible(ForegroundExtractionToolbarHost, ViewModel.IsForegroundExtractionModeActive);
+        _toolbars.SetVisible(ObjectEraseToolbarHost, ViewModel.IsObjectEraseModeActive);
+        _toolbars.SetVisible(ObjectExtractionToolbarHost, ViewModel.IsObjectExtractionModeActive);
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -166,190 +159,33 @@ public sealed partial class ImageEditPage : ImageEditPageBase
         switch (e.PropertyName)
         {
             case nameof(ViewModel.IsChromaKeyModeActive):
-                AnimateToolbarHost(ChromaKeyToolbarHost, ViewModel.IsChromaKeyModeActive);
+                _toolbars.Animate(ChromaKeyToolbarHost, ViewModel.IsChromaKeyModeActive);
                 break;
             case nameof(ViewModel.IsShapesModeActive):
-                AnimateToolbarHost(ShapeToolbarHost, ViewModel.IsShapesModeActive);
+                _toolbars.Animate(ShapeToolbarHost, ViewModel.IsShapesModeActive);
                 break;
             case nameof(ViewModel.IsTextModeActive):
-                AnimateToolbarHost(TextToolbarHost, ViewModel.IsTextModeActive);
+                _toolbars.Animate(TextToolbarHost, ViewModel.IsTextModeActive);
                 break;
             case nameof(ViewModel.IsColorPickerModeActive):
-                AnimateToolbarHost(ColorPickerToolbarHost, ViewModel.IsColorPickerModeActive);
+                _toolbars.Animate(ColorPickerToolbarHost, ViewModel.IsColorPickerModeActive);
                 break;
             case nameof(ViewModel.IsTextExtractionModeActive):
-                AnimateToolbarHost(TextExtractionToolbarHost, ViewModel.IsTextExtractionModeActive);
+                _toolbars.Animate(TextExtractionToolbarHost, ViewModel.IsTextExtractionModeActive);
                 break;
             case nameof(ViewModel.IsImageDescriptionModeActive):
-                AnimateToolbarHost(ImageDescriptionToolbarHost, ViewModel.IsImageDescriptionModeActive);
+                _toolbars.Animate(ImageDescriptionToolbarHost, ViewModel.IsImageDescriptionModeActive);
                 break;
             case nameof(ViewModel.IsForegroundExtractionModeActive):
-                AnimateToolbarHost(ForegroundExtractionToolbarHost, ViewModel.IsForegroundExtractionModeActive);
+                _toolbars.Animate(ForegroundExtractionToolbarHost, ViewModel.IsForegroundExtractionModeActive);
                 break;
             case nameof(ViewModel.IsObjectEraseModeActive):
-                AnimateToolbarHost(ObjectEraseToolbarHost, ViewModel.IsObjectEraseModeActive);
+                _toolbars.Animate(ObjectEraseToolbarHost, ViewModel.IsObjectEraseModeActive);
                 break;
             case nameof(ViewModel.IsObjectExtractionModeActive):
-                AnimateToolbarHost(ObjectExtractionToolbarHost, ViewModel.IsObjectExtractionModeActive);
+                _toolbars.Animate(ObjectExtractionToolbarHost, ViewModel.IsObjectExtractionModeActive);
                 break;
         }
-    }
-
-    private void SetToolbarHostState(FrameworkElement host, bool isVisible)
-    {
-        StopToolbarAnimation(host);
-        host.Visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
-        host.Opacity = isVisible ? 1 : 0;
-        GetToolbarTranslateTransform(host).Y = isVisible ? 0 : ToolbarHiddenOffset;
-    }
-
-    private void AnimateToolbarHost(FrameworkElement host, bool show)
-    {
-        if (show)
-        {
-            AnimateToolbarIn(host);
-        }
-        else
-        {
-            AnimateToolbarOut(host);
-        }
-    }
-
-    private void AnimateToolbarIn(FrameworkElement host)
-    {
-        StopToolbarAnimation(host);
-
-        host.Visibility = Visibility.Visible;
-        host.Opacity = 0;
-        TranslateTransform translate = GetToolbarTranslateTransform(host);
-        translate.Y = ToolbarHiddenOffset;
-
-        Storyboard storyboard = CreateToolbarStoryboard(
-            host,
-            translate,
-            0,
-            1,
-            ToolbarHiddenOffset,
-            0,
-            EasingMode.EaseOut);
-
-        _toolbarAnimations[host] = storyboard;
-        storyboard.Completed += (_, _) =>
-        {
-            if (_toolbarAnimations.TryGetValue(host, out Storyboard? active) && active == storyboard)
-            {
-                _toolbarAnimations.Remove(host);
-                host.Opacity = 1;
-                translate.Y = 0;
-            }
-        };
-        storyboard.Begin();
-    }
-
-    private void AnimateToolbarOut(FrameworkElement host)
-    {
-        StopToolbarAnimation(host);
-
-        if (host.Visibility != Visibility.Visible)
-        {
-            SetToolbarHostState(host, false);
-            return;
-        }
-
-        TranslateTransform translate = GetToolbarTranslateTransform(host);
-        Storyboard storyboard = CreateToolbarStoryboard(
-            host,
-            translate,
-            host.Opacity,
-            0,
-            translate.Y,
-            ToolbarHiddenOffset,
-            EasingMode.EaseIn);
-
-        _toolbarAnimations[host] = storyboard;
-        storyboard.Completed += (_, _) =>
-        {
-            if (_toolbarAnimations.TryGetValue(host, out Storyboard? active) && active == storyboard)
-            {
-                _toolbarAnimations.Remove(host);
-                SetToolbarHostState(host, false);
-            }
-        };
-        storyboard.Begin();
-    }
-
-    private void StopToolbarAnimation(FrameworkElement host)
-    {
-        if (_toolbarAnimations.Remove(host, out Storyboard? storyboard))
-        {
-            storyboard.Stop();
-        }
-    }
-
-    private static TranslateTransform GetToolbarTranslateTransform(FrameworkElement host)
-    {
-        if (host.RenderTransform is TranslateTransform translate)
-        {
-            return translate;
-        }
-
-        translate = new TranslateTransform();
-        host.RenderTransform = translate;
-        return translate;
-    }
-
-    private static Storyboard CreateToolbarStoryboard(
-        FrameworkElement host,
-        TranslateTransform translate,
-        double fromOpacity,
-        double toOpacity,
-        double fromY,
-        double toY,
-        EasingMode easingMode)
-    {
-        var storyboard = new Storyboard();
-        AddDoubleAnimation(
-            storyboard,
-            host,
-            nameof(UIElement.Opacity),
-            fromOpacity,
-            toOpacity,
-            ToolbarFadeDurationMilliseconds,
-            new SineEase { EasingMode = easingMode });
-
-        AddDoubleAnimation(
-            storyboard,
-            translate,
-            nameof(TranslateTransform.Y),
-            fromY,
-            toY,
-            ToolbarSlideDurationMilliseconds,
-            new SineEase { EasingMode = easingMode });
-
-        return storyboard;
-    }
-
-    private static void AddDoubleAnimation(
-        Storyboard storyboard,
-        DependencyObject target,
-        string targetProperty,
-        double from,
-        double to,
-        int durationMilliseconds,
-        EasingFunctionBase easingFunction)
-    {
-        var animation = new DoubleAnimation
-        {
-            From = from,
-            To = to,
-            Duration = TimeSpan.FromMilliseconds(durationMilliseconds),
-            EasingFunction = easingFunction,
-            EnableDependentAnimation = true
-        };
-
-        Storyboard.SetTarget(animation, target);
-        Storyboard.SetTargetProperty(animation, targetProperty);
-        storyboard.Children.Add(animation);
     }
 
     private void UpdateImageContextMenuState()

@@ -190,7 +190,14 @@ public sealed partial class AudioWaveform : UserControl
             return;
         }
         if (_layout is null) return;
-        double head = state.Mode == AudioWaveformMode.Capture ? viewport.HeadX : viewport.GetX(_interaction?.DisplayPosition ?? state.Position);
+        double head = viewport.GetX(_interaction?.DisplayPosition ?? state.Position);
+        float start = (float)viewport.GetX(state.Trim?.Start ?? TimeSpan.Zero);
+        float end = (float)viewport.GetX(state.Trim?.End ?? viewport.Duration);
+        if (state.Trim != null)
+        {
+            if (!contrast) drawing.FillRectangle(start, top, end - start, bottom - top, Fade(accent, .07));
+            drawing.DrawRectangle(start, top, end - start, bottom - top, contrast ? primary : accent, 1);
+        }
         double baselineStart = Math.Clamp(viewport.GetX(TimeSpan.Zero), 0, ActualWidth);
         double baselineEnd = state.Mode == AudioWaveformMode.Capture ? viewport.HeadX : ActualWidth;
         for (double x = baselineStart; x <= baselineEnd; x += 6)
@@ -199,8 +206,10 @@ public sealed partial class AudioWaveform : UserControl
         foreach (var bar in _layout.Bars)
         {
             if (!bar.Range.HasData || bar.Range.Peak <= 0) continue;
-            bool elapsed = bar.X + bar.Width / 2 <= head;
+            double x = bar.X + bar.Width / 2;
+            bool elapsed = x <= head;
             Color color = contrast ? primary : elapsed ? accent : Fade(accent, .5);
+            if (x < start || x > end) color = contrast ? baseline : Fade(primary, .15);
             float height = (float)(bar.Range.Peak * amplitude * 2);
             float width = (float)(contrast && !elapsed ? 1 : bar.Width);
             drawing.FillRoundedRectangle((float)(bar.X + (bar.Width - width) / 2), center - height / 2,

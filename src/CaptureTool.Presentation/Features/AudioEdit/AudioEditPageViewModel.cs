@@ -1,6 +1,7 @@
 using CaptureTool.Application.Abstractions.Edit.Audio.CopyAudioFile;
 using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Edit.External;
+using CaptureTool.Application.Abstractions.EditSessions;
 using CaptureTool.Application.Abstractions.Files;
 using CaptureTool.Application.Abstractions.Localization;
 using CaptureTool.Application.Abstractions.Outputs;
@@ -16,7 +17,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CaptureTool.Presentation.Features.AudioEdit;
 
-public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<AudioFile>
+public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<AudioFile>, IEditableSession
 {
     public string? DetailsSourcePath { get; private set => Set(ref field, value); }
     private AudioFile? _loadedFile;
@@ -72,8 +73,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
                 RaisePropertyChanged(nameof(IsMediaReady));
                 RaisePropertyChanged(nameof(HasMediaFailure));
                 RaisePropertyChanged(nameof(CanRetryMedia));
-                RaisePropertyChanged(nameof(CanSave));
-                SaveCommand.NotifyCanExecuteChanged();
+                UpdateSaveCommands();
                 RetryMediaCommand.NotifyCanExecuteChanged();
             }
         }
@@ -125,15 +125,19 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         _openExternalEditorAction = openExternalEditorAction;
         _openAudioFolderAction = openAudioFolderAction;
         Waveform = waveform;
+        Waveform.PropertyChanged += Waveform_PropertyChanged;
         _telemetryService = telemetryService;
         _localizationService = localizationService;
         _scratchArtifactStore = scratchArtifactStore;
         _fileSystem = fileSystem;
         _outputFailures = outputFailures;
 
-        SaveCommand = new AsyncRelayCommand(SaveAsync, () => CanSave, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
+        ToggleTrimModeCommand = new RelayCommand(() => IsInTrimMode = !IsInTrimMode, () => CanTrim);
+        ResetTrimCommand = new RelayCommand(() => SetTrim(null), () => CanTrim && Trim != null);
+        SaveCommand = new AsyncRelayCommand(() => SaveAsync(), () => CanSave, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         CancelSaveCommand = new RelayCommand(CancelSave, () => _saveCancellation is { IsCancellationRequested: false });
-        CopyCommand = new AsyncRelayCommand(CopyAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
+        CopyCommand = new AsyncRelayCommand(() => RunOutputAsync(OutputOperation.Copy, default), () => CanSave,
+            AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         OpenInClipchampCommand = new AsyncRelayCommand(OpenInClipchampAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         OpenAudioFolderCommand = new AsyncRelayCommand(OpenAudioFolderAsync, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         RetryMediaCommand = new RelayCommand(RetryMedia, () => CanRetryMedia);
@@ -145,6 +149,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
     public override void Dispose()
     {
+        Waveform.PropertyChanged -= Waveform_PropertyChanged;
         Waveform.Dispose();
         CancelSave();
         // An active export releases its own scratch copy after the worker closes it.
@@ -176,6 +181,8 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
 
     public void ReportMediaOpened(TimeSpan? duration = null, TimeSpan? position = null, bool isPlaying = false)
     {
+        duration = GetPlayableDuration(duration);
+        SetDuration(duration ?? TimeSpan.Zero);
         Waveform.ReportMedia(Waveform.State.SourceId, duration, position ?? TimeSpan.Zero,
             isPlaying ? AudioWaveformMediaState.Playing : AudioWaveformMediaState.Ready);
         MediaFailureCategory = null;
@@ -228,10 +235,14 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         if (Waveform.CanRetry) WaveformPreparation = Waveform.RetryAsync();
     }
 
-    private async Task SaveAsync()
+    public Task<bool> SaveAsync(CancellationToken cancellationToken = default)
+        => RunOutputAsync(OutputOperation.Save, cancellationToken);
+
+    private async Task<bool> RunOutputAsync(OutputOperation operation, CancellationToken cancellationToken)
     {
-        if (!CanSave || AudioPath is not { } path) return;
-        using var cancellation = new CancellationTokenSource();
+        if (!CanSave || AudioPath is not { } path || cancellationToken.IsCancellationRequested) return false;
+        var trim = Trim;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _saveCancellation = cancellation;
         SaveProgress = 0;
         UpdateSaveCommands();
@@ -242,13 +253,32 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
                 if (_saveCancellation == cancellation && AudioPath != null && !cancellation.IsCancellationRequested)
                     SaveProgress = Math.Max(SaveProgress, percent);
             });
-            var response = await _saveAction.ExecuteAsync(
-                new SaveAudioFileRequest(path, DetailsSourcePath, progress), cancellation.Token);
-            bool saved = response?.Value?.Saved == true;
-            if (saved && AudioPath != null) SaveProgress = 100;
-            TrackOutput("save", response?.Result ?? UseCaseResult.Failed, saved);
-            if (!saved && response?.Result != UseCaseResult.Cancelled && AudioPath != null)
-                _outputFailures?.Notify(OutputOperation.Save);
+            UseCaseResult result;
+            bool completed;
+            if (operation == OutputOperation.Copy)
+            {
+                var response = await _copyAction.ExecuteAsync(new CopyAudioFileRequest(path, trim, progress), cancellation.Token);
+                result = response?.Result ?? UseCaseResult.Failed;
+                completed = response?.Value?.Copied == true;
+            }
+            else
+            {
+                var response = await _saveAction.ExecuteAsync(
+                    new SaveAudioFileRequest(path, DetailsSourcePath, progress, trim), cancellation.Token);
+                result = response?.Result ?? UseCaseResult.Failed;
+                completed = response?.Value?.Saved == true;
+                if (completed && result == UseCaseResult.Succeeded)
+                {
+                    _savedTrim = trim;
+                    RaisePropertyChanged(nameof(HasUnsavedChanges));
+                }
+            }
+            TrackOutput(operation == OutputOperation.Copy ? "copy" : "save", result, completed);
+            bool succeeded = completed && result == UseCaseResult.Succeeded;
+            if (succeeded && AudioPath != null) SaveProgress = 100;
+            if (!succeeded && result != UseCaseResult.Cancelled && AudioPath != null)
+                _outputFailures?.Notify(operation);
+            return succeeded;
         }
         finally
         {
@@ -268,24 +298,12 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     {
         RaisePropertyChanged(nameof(IsSaving));
         RaisePropertyChanged(nameof(CanSave));
+        RaisePropertyChanged(nameof(CanTrim));
+        ToggleTrimModeCommand.NotifyCanExecuteChanged();
+        ResetTrimCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
+        CopyCommand.NotifyCanExecuteChanged();
         CancelSaveCommand.NotifyCanExecuteChanged();
-    }
-
-    private async Task CopyAsync()
-    {
-        if (string.IsNullOrEmpty(AudioPath))
-        {
-            return;
-        }
-
-        var response = await _copyAction.ExecuteAsync(
-            new CopyAudioFileRequest(AudioPath),
-            CancellationToken.None);
-        TrackOutput(
-            "copy",
-            response?.Result ?? UseCaseResult.Failed,
-            response?.Value?.Copied == true);
     }
 
     private async Task OpenAudioFolderAsync()

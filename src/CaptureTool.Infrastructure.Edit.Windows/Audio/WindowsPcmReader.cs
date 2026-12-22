@@ -43,7 +43,7 @@ internal static unsafe class WindowsPcmReader
         Read(path, source, null, token);
 
     internal static void Read(string path, AudioFileFormat? source, IPcmSink? sink, CancellationToken token,
-        IProgress<int>? progress = null, VideoAudioRange? video = null)
+        IProgress<int>? progress = null, PcmRange? range = null)
     {
         token.ThrowIfCancellationRequested();
         PInvoke.CoInitializeEx(null, COINIT.COINIT_MULTITHREADED).ThrowOnFailure();
@@ -61,7 +61,10 @@ internal static unsafe class WindowsPcmReader
                 using (sink as IDisposable)
                 {
                     sink?.Begin(format);
-                    ReadSamples(reader, format, sink, token, progress, video);
+                    // Seeking into an MP3 can skip frames or produce silence at the cut.
+                    // Decode sequentially and discard the prefix without buffering it.
+                    var timeline = source == AudioFileFormat.Mp3 && range.HasValue ? new PcmTimeline(format.Rate) : null;
+                    ReadSamples(reader, format, sink, token, progress, range, timeline);
                     token.ThrowIfCancellationRequested();
                     sink?.Complete(token);
                 }
@@ -158,10 +161,10 @@ internal static unsafe class WindowsPcmReader
     }
 
     private static void ReadSamples(IMFSourceReader* reader, PcmFormat format, IPcmSink? sink,
-        CancellationToken token, IProgress<int>? progress, VideoAudioRange? video)
+        CancellationToken token, IProgress<int>? progress, PcmRange? range, PcmTimeline? timeline)
     {
-        long start = video?.Start ?? 0;
-        long duration = progress == null ? 0 : (video?.End ?? GetDuration(reader)) - start;
+        long start = timeline == null ? range?.Start ?? 0 : 0;
+        long duration = progress == null ? 0 : (range?.End ?? GetDuration(reader)) - start;
         if (start > 0)
         {
             // Seeking can land before the selection. Clip decoded buffers at both boundaries below.
@@ -193,11 +196,20 @@ internal static unsafe class WindowsPcmReader
                         throw new InvalidDataException("The exported audio could not be decoded.");
                     continue;
                 }
-                if ((flags & MF_SOURCE_READERF_STREAMTICK) != 0) sink.StreamTick(timestamp);
+                if ((flags & MF_SOURCE_READERF_STREAMTICK) != 0)
+                {
+                    timeline?.StreamTick(timestamp);
+                    sink.StreamTick(timestamp);
+                }
                 if (sample != null)
                 {
-                    if (timestamp >= video?.End) return;
-                    AppendSample(sink, sample, timestamp, token, format, video);
+                    if (timeline != null)
+                    {
+                        timeline.BeginSample(timestamp);
+                        timestamp = timeline.Position;
+                    }
+                    if (timestamp >= range?.End) return;
+                    AppendSample(sink, sample, timestamp, token, format, range, timeline);
                 }
                 if (duration > 0)
                 {
@@ -214,7 +226,7 @@ internal static unsafe class WindowsPcmReader
     }
 
     private static void AppendSample(IPcmSink sink, IMFSample* sample, long timestamp, CancellationToken token,
-        PcmFormat format, VideoAudioRange? video)
+        PcmFormat format, PcmRange? range, PcmTimeline? timeline)
     {
         IMFMediaBuffer* buffer = null;
         try
@@ -228,7 +240,12 @@ internal static unsafe class WindowsPcmReader
                 if (data == null || length > capacity || length % sizeof(short) != 0)
                     throw new InvalidDataException("Invalid PCM sample buffer.");
                 var samples = new ReadOnlySpan<short>(data, checked((int)(length / sizeof(short))));
-                if (video is { } range) samples = range.Clip(samples, timestamp, format);
+                if (range is { } selection)
+                {
+                    int frames = samples.Length / format.Channels;
+                    samples = selection.Clip(samples, timeline?.SegmentStart ?? timestamp, format, timeline?.Frames ?? 0);
+                    timeline?.Advance(frames);
+                }
                 if (!samples.IsEmpty) sink.Write(samples, timestamp, token);
             }
             finally
@@ -243,15 +260,15 @@ internal static unsafe class WindowsPcmReader
     }
 }
 
-internal readonly record struct VideoAudioRange(long Start, long? End)
+internal readonly record struct PcmRange(long Start, long? End)
 {
     // Media Foundation timestamps and TimeSpan both use 100 ns ticks. Cut only at complete PCM frames.
-    public ReadOnlySpan<short> Clip(ReadOnlySpan<short> samples, long timestamp, PcmFormat format)
+    public ReadOnlySpan<short> Clip(ReadOnlySpan<short> samples, long timestamp, PcmFormat format, long precedingFrames = 0)
     {
         if (samples.Length % format.Channels != 0) throw new InvalidDataException("Partial PCM frame.");
         int frames = samples.Length / format.Channels;
         int Offset(long boundary) => format.Channels * (int)Math.Clamp(
-            Math.Round((boundary - (double)timestamp) * format.Rate / TimeSpan.TicksPerSecond), 0, frames);
+            Math.Round((boundary - (double)timestamp) * format.Rate / TimeSpan.TicksPerSecond) - precedingFrames, 0, frames);
         return samples[Offset(Start)..(End.HasValue ? Offset(End.Value) : samples.Length)];
     }
 }

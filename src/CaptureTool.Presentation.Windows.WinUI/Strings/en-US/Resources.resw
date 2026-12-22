@@ -1011,6 +1011,24 @@ Adjust the tolerance to remove the background, then desaturate the key color to 
     <value>Open the screen recordings folder in File Explorer.</value>
     <comment>The tooltip for the button that opens the screen recordings folder on the video edit page.</comment>
   </data>
+  <data name="AudioEdit_PreviewError.Message" xml:space="preserve">
+    <value>Couldn’t prepare the audio preview. Try again or change the selection.</value>
+  </data>
+  <data name="AudioEdit_TrimButton.Label" xml:space="preserve">
+    <value>Trim</value>
+  </data>
+  <data name="AudioTrimToolbar_ResetTrimLabel.Text" xml:space="preserve">
+    <value>Reset trim</value>
+  </data>
+  <data name="AudioEdit_TrimStartLabel.Text" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="AudioEdit_TrimDurationLabel.Text" xml:space="preserve">
+    <value>Selected duration</value>
+  </data>
+  <data name="AudioEdit_TrimEndLabel.Text" xml:space="preserve">
+    <value>End</value>
+  </data>
   <data name="AudioEdit_SaveButton.Label" xml:space="preserve">
     <value>Save as</value>
     <comment>The label for the save button on the audio edit page.</comment>

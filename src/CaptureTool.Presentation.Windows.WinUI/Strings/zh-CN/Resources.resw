@@ -1173,6 +1173,24 @@ Microsoft 可能会根据其隐私声明单独处理与下载、购买、反馈�
   <data name="AudioEdit_SaveButton.AccessKey" xml:space="preserve">
     <value>S</value>
   </data>
+  <data name="AudioEdit_PreviewError.Message" xml:space="preserve">
+    <value>无法准备音频预览。请重试或更改所选范围。</value>
+  </data>
+  <data name="AudioEdit_TrimButton.Label" xml:space="preserve">
+    <value>剪裁</value>
+  </data>
+  <data name="AudioTrimToolbar_ResetTrimLabel.Text" xml:space="preserve">
+    <value>重置剪裁</value>
+  </data>
+  <data name="AudioEdit_TrimStartLabel.Text" xml:space="preserve">
+    <value>开始</value>
+  </data>
+  <data name="AudioEdit_TrimDurationLabel.Text" xml:space="preserve">
+    <value>所选时长</value>
+  </data>
+  <data name="AudioEdit_TrimEndLabel.Text" xml:space="preserve">
+    <value>结束</value>
+  </data>
   <data name="AudioEdit_SaveButton.Label" xml:space="preserve">
     <value>另存为</value>
   </data>

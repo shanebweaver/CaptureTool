@@ -1,7 +1,12 @@
+using CaptureTool.Application.Abstractions.Edit.Audio.SaveAudioFile;
 using CaptureTool.Application.Abstractions.Logging;
+using CaptureTool.Application.Abstractions.Storage;
+using CaptureTool.Domain.Audio;
+using CaptureTool.Domain.Capture;
 using CaptureTool.Presentation.Features.Audio;
 using CaptureTool.Presentation.Features.AudioEdit;
 using CaptureTool.Presentation.Features.Media;
+using CaptureTool.Presentation.Windows.WinUI.Xaml.Controls;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Navigation;
@@ -17,11 +22,16 @@ public sealed partial class AudioEditPage : AudioEditPageBase
     private static readonly TimeSpan WaveformUpdateInterval = TimeSpan.FromMilliseconds(50);
 
     private readonly ILogService _logService;
+    private readonly IAudioExportService _exporter;
+    private readonly IScratchArtifactStore _scratch;
+    private readonly FloatingToolbarAnimator _toolbars = new();
     private MediaPlayer? _mediaPlayer;
     private string? _currentAudioPath;
-    private TimeSpan _audioDuration;
     private Guid _mediaSourceId;
-    private long _mediaRequestVersion;
+    private CancellationTokenSource? _pendingOpen;
+    private string? _previewPath;
+    private double _volume = 1;
+    private bool _muted;
     private MediaSource? _mediaSource;
     private DispatcherQueueTimer? _waveformTimer;
     private TimeSpan? _resumePosition;
@@ -32,27 +42,28 @@ public sealed partial class AudioEditPage : AudioEditPageBase
     {
         InitializeComponent();
         DetailsHost.ToggleControl = DetailsToggle;
+        DetailsHost.ActivateMode = () =>
+        {
+            if (ViewModel.IsInTrimMode) ViewModel.ToggleTrimModeCommand.Execute(null);
+        };
         DetailsHost.FileRenamed = ViewModel.ApplyCaptureRename;
         DetailsHost.Navigate = passage =>
         {
-            if (!ViewModel.IsMediaReady || _mediaPlayer == null || passage.SelectedLocation?.Time is not { } time || time > _audioDuration) return false;
+            if (!ViewModel.IsMediaReady || passage.SelectedLocation?.Time is not { } time ||
+                time < ViewModel.TrimStart || time > ViewModel.TrimEnd) return false;
             Waveform.AbandonInteraction();
-            _mediaAtEnd = false;
-            _mediaPlayer.Pause();
-            _mediaPlayer.PlaybackSession.Position = time;
-            ReportPosition(_mediaPlayer.PlaybackSession.Position);
-            return true;
+            return Seek(time, play: false);
         };
         _logService = App.Current.ServiceProvider.GetService<ILogService>();
-        _mediaPlayer = CreateMediaPlayer();
-        AudioPlayer.SetMediaPlayer(_mediaPlayer);
+        _exporter = App.Current.ServiceProvider.GetService<IAudioExportService>();
+        _scratch = App.Current.ServiceProvider.GetService<IScratchArtifactStore>();
         AudioPlayer.Loaded += AudioPlayer_Loaded;
         AudioPlayer.Unloaded += AudioPlayer_Unloaded;
     }
 
     private MediaPlayer CreateMediaPlayer()
     {
-        var mediaPlayer = new MediaPlayer();
+        var mediaPlayer = new MediaPlayer { AutoPlay = false, IsMuted = _muted, Volume = _volume };
         mediaPlayer.MediaOpened += MediaPlayer_MediaOpened;
         mediaPlayer.MediaEnded += MediaPlayer_MediaEnded;
         mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
@@ -73,12 +84,8 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     public void SuspendMediaPlayback()
     {
-        if (_mediaPlayer is null)
-        {
-            return;
-        }
-
-        _resumePosition = _mediaPlayer.PlaybackSession.Position;
+        if (_isMediaPlaybackSuspended) return;
+        _resumePosition ??= ViewModel.Waveform.State.Position;
         _isMediaPlaybackSuspended = true;
         StopAndClearMediaPlayer();
     }
@@ -97,19 +104,17 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     private void AudioPlayer_Unloaded(object sender, RoutedEventArgs e)
     {
+        _toolbars.StopAll();
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         ViewModel.Waveform.PropertyChanged -= Waveform_PropertyChanged;
-        AudioPlayer.SetMediaPlayer(null);
         StopAndClearMediaPlayer();
         DisposeWaveformTimer();
-        DisposeMediaPlayer();
-        _mediaPlayer = null;
     }
 
     private void PauseMediaPlayer()
     {
         Waveform.AbandonInteraction();
-        _mediaRequestVersion++;
+        _pendingOpen?.Cancel();
         ViewModel.Waveform.CancelPreparation();
         StopWaveformTimer();
         _currentAudioPath = null;
@@ -120,14 +125,8 @@ public sealed partial class AudioEditPage : AudioEditPageBase
     {
         PauseMediaPlayer();
 
-        if (_mediaPlayer is null)
-        {
-            return;
-        }
-
-        _mediaPlayer.Source = null;
-        _mediaSource?.Dispose();
-        _mediaSource = null;
+        AudioPlayer.SetMediaPlayer(null);
+        DisposeMediaPlayer();
     }
 
     private void DisposeMediaPlayer()
@@ -137,6 +136,8 @@ public sealed partial class AudioEditPage : AudioEditPageBase
             return;
         }
 
+        _muted = _mediaPlayer.IsMuted;
+        _volume = _mediaPlayer.Volume;
         _mediaPlayer.MediaOpened -= MediaPlayer_MediaOpened;
         _mediaPlayer.MediaEnded -= MediaPlayer_MediaEnded;
         _mediaPlayer.MediaFailed -= MediaPlayer_MediaFailed;
@@ -145,12 +146,16 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         _mediaPlayer.PlaybackSession.SeekCompleted -= PlaybackSession_SeekCompleted;
         _mediaPlayer.Source = null;
         _mediaPlayer.Dispose();
+        _mediaPlayer = null;
         _mediaSource?.Dispose();
         _mediaSource = null;
+        if (_previewPath != null) _scratch.DeleteArtifact(_previewPath);
+        _previewPath = null;
     }
 
     private void AudioPlayer_Loaded(object sender, RoutedEventArgs e)
     {
+        _toolbars.SetVisible(TrimToolbarHost, ViewModel.IsInTrimMode);
         TryInitializeAudio();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ViewModel.Waveform.PropertyChanged += Waveform_PropertyChanged;
@@ -158,6 +163,26 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(AudioEditPageViewModel.AudioDuration)) PositionTrimHandles();
+        if (e.PropertyName == nameof(AudioEditPageViewModel.IsInTrimMode))
+        {
+            _toolbars.Animate(TrimToolbarHost, ViewModel.IsInTrimMode);
+            if (ViewModel.IsInTrimMode)
+            {
+                DetailsHost.IsPaneOpen = false;
+                PositionTrimHandles();
+            }
+        }
+        if (e.PropertyName == nameof(AudioEditPageViewModel.Trim))
+        {
+            PositionTrimHandles();
+            if (ViewModel.IsMediaReady && !_isMediaPlaybackSuspended && ViewModel.AudioPath is { } path)
+            {
+                Waveform.AbandonInteraction();
+                _resumePosition = null;
+                _ = InitializeAudioAsync(path, ViewModel.Trim);
+            }
+        }
         if (e.PropertyName == nameof(AudioEditPageViewModel.AudioPath) ||
             e.PropertyName == nameof(AudioEditPageViewModel.IsAudioReady) ||
             e.PropertyName == nameof(AudioEditPageViewModel.MediaLoadState))
@@ -192,9 +217,12 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         return false;
     }
 
-    private async Task InitializeAudioAsync(string filePath)
+    private async Task InitializeAudioAsync(string filePath, AudioTrimRange? trim = null)
     {
-        long request = ++_mediaRequestVersion;
+        _pendingOpen?.Cancel();
+        using var request = new CancellationTokenSource();
+        _pendingOpen = request;
+        string? preview = null;
         Guid sourceId = ViewModel.Waveform.State.SourceId;
         _currentAudioPath = filePath;
         _mediaSourceId = sourceId;
@@ -202,26 +230,50 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         {
             // Each open gets its own player, so already-queued events from a previous
             // source (including the same path) cannot confirm the new timeline.
-            AudioPlayer.SetMediaPlayer(null);
-            DisposeMediaPlayer();
-            _mediaPlayer = CreateMediaPlayer();
-            AudioPlayer.SetMediaPlayer(_mediaPlayer);
-            _audioDuration = TimeSpan.Zero;
+            AudioPlayer.IsEnabled = false;
+            PreviewError.IsOpen = false;
+            PreviewLoading.Visibility = Visibility.Collapsed;
+            if (_mediaPlayer != null)
+            {
+                AudioPlayer.SetMediaPlayer(null);
+                DisposeMediaPlayer();
+            }
             _mediaAtEnd = false;
             StopWaveformTimer();
-            ReportPosition(TimeSpan.Zero);
+            if (ViewModel.IsMediaReady)
+                ViewModel.Waveform.ReportMedia(sourceId, ViewModel.AudioDuration, _resumePosition ?? ViewModel.TrimStart, AudioWaveformMediaState.Paused);
 
-            StorageFile file = await StorageFile.GetFileFromPathAsync(filePath);
-            if (request != _mediaRequestVersion || sourceId != ViewModel.Waveform.State.SourceId || _mediaPlayer is null) return;
+            if (trim != null)
+            {
+                // Coalesce handle movement. A bounded PCM source prevents playback
+                // beyond either cut, even while the UI thread is busy.
+                await Task.Delay(150, request.Token);
+                PreviewLoading.Visibility = Visibility.Visible;
+                preview = _scratch.CreateLeasedArtifactPath("audio-trim-preview", ".wav");
+                await _exporter.ExportAsync(filePath, null, new(preview, AudioFileFormat.Wav), null, request.Token, trim);
+            }
+
+            request.Token.ThrowIfCancellationRequested();
+            StorageFile file = await StorageFile.GetFileFromPathAsync(preview ?? filePath).AsTask(request.Token);
+            if (request.IsCancellationRequested || sourceId != ViewModel.Waveform.State.SourceId) return;
+            _mediaPlayer = CreateMediaPlayer();
+            _previewPath = preview;
+            preview = null;
             _mediaSource = MediaSource.CreateFromStorageFile(file);
+            AudioPlayer.SetMediaPlayer(_mediaPlayer);
             _mediaPlayer.Source = _mediaSource;
         }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception exception)
         {
-            if (request != _mediaRequestVersion || sourceId != ViewModel.Waveform.State.SourceId) return;
-            _currentAudioPath = null;
+            if (request.IsCancellationRequested || sourceId != ViewModel.Waveform.State.SourceId) return;
             _logService.LogException(exception, "Failed to initialize audio playback.");
-            ViewModel.ReportMediaFailed(MediaFailureCategory.FileUnavailable);
+            PlaybackFailed(MediaFailureCategory.FileUnavailable, trim != null);
+        }
+        finally
+        {
+            if (_pendingOpen == request) _pendingOpen = null;
+            if (preview != null) _scratch.DeleteArtifact(preview);
         }
     }
 
@@ -230,18 +282,22 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         DispatcherQueue.TryEnqueue(() =>
         {
             if (!IsCurrentPlayer(sender)) return;
-            _audioDuration = sender.PlaybackSession.NaturalDuration;
-            ViewModel.ReportMediaOpened(_audioDuration, sender.PlaybackSession.Position,
-                sender.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
-            DetailsHost.EndSeconds = _audioDuration.TotalSeconds;
-            if (_resumePosition is { } resumePosition)
+            if (_previewPath == null)
             {
-                sender.PlaybackSession.Position = _audioDuration > TimeSpan.Zero && resumePosition < _audioDuration
-                    ? resumePosition
-                    : TimeSpan.Zero;
-                _resumePosition = null;
+                ViewModel.ReportMediaOpened(sender.PlaybackSession.NaturalDuration);
+                // On resume, validate the selection against the reopened original first.
+                if (ViewModel.Trim is { } trim)
+                {
+                    _ = InitializeAudioAsync(_currentAudioPath!, trim);
+                    return;
+                }
             }
 
+            PreviewLoading.Visibility = Visibility.Collapsed;
+            AudioPlayer.IsEnabled = true;
+            if (_resumePosition is { } resume && resume >= ViewModel.TrimStart && resume <= ViewModel.TrimEnd)
+                sender.PlaybackSession.Position = resume - ViewModel.TrimStart;
+            _resumePosition = null;
             ReportPosition(sender.PlaybackSession.Position);
             UpdateWaveformTimer(sender.PlaybackSession);
         });
@@ -252,14 +308,29 @@ public sealed partial class AudioEditPage : AudioEditPageBase
         DispatcherQueue.TryEnqueue(() =>
         {
             if (!IsCurrentPlayer(sender)) return;
-            _currentAudioPath = null;
-            StopWaveformTimer();
             _logService.LogWarning($"Audio playback failed ({args.Error}): {args.ErrorMessage}");
             MediaFailureCategory category = args.Error == MediaPlayerError.SourceNotSupported
                 ? MediaFailureCategory.Unsupported
                 : MediaFailureCategory.Playback;
-            ViewModel.ReportMediaFailed(category);
+            PlaybackFailed(category, _previewPath != null);
         });
+    }
+
+    private void PlaybackFailed(MediaFailureCategory category, bool preview)
+    {
+        _currentAudioPath = null;
+        StopWaveformTimer();
+        AudioPlayer.SetMediaPlayer(null);
+        DisposeMediaPlayer();
+        PreviewLoading.Visibility = Visibility.Collapsed;
+        if (preview) PreviewError.IsOpen = true;
+        else ViewModel.ReportMediaFailed(category);
+    }
+
+    private void RetryPreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.AudioPath is { } path && ViewModel.Trim is { } trim)
+            _ = InitializeAudioAsync(path, trim);
     }
 
     private void MediaPlayer_MediaEnded(MediaPlayer sender, object args)
@@ -269,7 +340,7 @@ public sealed partial class AudioEditPage : AudioEditPageBase
             if (!IsCurrentPlayer(sender)) return;
             _mediaAtEnd = true;
             StopWaveformTimer();
-            ReportPosition(_audioDuration);
+            ReportPosition(ViewModel.TrimEnd);
         });
     }
 
@@ -310,22 +381,32 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     private void Waveform_NavigationRequested(object? sender, AudioWaveformNavigationIntent intent)
     {
-        if (_mediaPlayer is not { } player || !IsCurrentPlayer(player) || intent.SourceId != _mediaSourceId ||
-            !ViewModel.Waveform.State.CanSeek || !player.PlaybackSession.CanSeek) return;
+        if (intent.SourceId != _mediaSourceId || !ViewModel.Waveform.State.CanSeek) return;
         if (intent.Kind == AudioWaveformNavigationKind.BeginPreview)
         {
-            player.Pause();
+            _mediaPlayer?.Pause();
+            return;
         }
-        else
+        Seek(intent.Position, intent.ShouldPlay);
+    }
+
+    private bool Seek(TimeSpan position, bool play)
+    {
+        if (_isMediaPlaybackSuspended || _currentAudioPath == null) return false;
+        if (!AudioPlayer.IsEnabled)
         {
-            _mediaAtEnd = false;
-            player.PlaybackSession.Position = intent.Position;
-            if (intent.ShouldPlay) player.Play();
-            else player.Pause();
+            _resumePosition = position;
+            return true;
         }
+        if (_mediaPlayer is not { } player || !IsCurrentPlayer(player) || !player.PlaybackSession.CanSeek) return false;
+        _mediaAtEnd = false;
+        player.PlaybackSession.Position = position - ViewModel.TrimStart;
+        if (play) player.Play();
+        else player.Pause();
         // Read the media clock rather than publishing the requested seek as if
         // it had completed. PositionChanged/SeekCompleted confirm later results.
         ReportPosition(player.PlaybackSession.Position);
+        return true;
     }
 
     private void WaveformTimer_Tick(DispatcherQueueTimer sender, object args)
@@ -341,11 +422,12 @@ public sealed partial class AudioEditPage : AudioEditPageBase
 
     private void ReportPosition(TimeSpan position)
     {
-        if (_mediaPlayer is { } player && IsCurrentPlayer(player) && ViewModel.IsMediaReady)
+        if (_mediaPlayer is { } player && IsCurrentPlayer(player) && ViewModel.IsMediaReady && AudioPlayer.IsEnabled)
         {
-            if (_mediaAtEnd && player.PlaybackSession.PlaybackState != MediaPlaybackState.Playing) position = _audioDuration;
-            ViewModel.Waveform.ReportMedia(_mediaSourceId, _audioDuration > TimeSpan.Zero ? _audioDuration : null, position,
-                player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing ? AudioWaveformMediaState.Playing : AudioWaveformMediaState.Paused);
+            bool playing = player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
+            position = _mediaAtEnd ? ViewModel.TrimEnd : ViewModel.TrimStart + position;
+            ViewModel.Waveform.ReportMedia(_mediaSourceId, ViewModel.AudioDuration > TimeSpan.Zero ? ViewModel.AudioDuration : null, position,
+                playing && !_mediaAtEnd ? AudioWaveformMediaState.Playing : AudioWaveformMediaState.Paused);
         }
     }
 

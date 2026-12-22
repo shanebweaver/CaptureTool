@@ -51,7 +51,7 @@ public sealed partial class ImageEditTextExtractionUiTests
     public void AudioWaveform_FullDurationFitsAvailableWidth(double seconds) => RunWaveformScenario(false, durationSeconds: seconds);
 
     private void RunWaveformScenario(bool malformedFile, bool? navigationPlaying = null, double durationSeconds = 10,
-        bool? touchPlaying = null, bool mp3 = false, bool export = false)
+        bool? touchPlaying = null, bool mp3 = false, bool export = false, bool trim = false)
     {
         if (!ShouldRunUiTests()) Assert.Inconclusive("Enable isolated desktop UI tests.");
         using var dpi = new DesktopDpiScope();
@@ -136,6 +136,12 @@ public sealed partial class ImageEditTextExtractionUiTests
         WaitFor(() => timeline.IsEnabled && Math.Abs(progress.Maximum.Value - durationSeconds) < tolerance ? window : null, InteractionTimeout, "confirmed audio duration");
         Assert.IsFalse(window.FindAllDescendants(automation.ConditionFactory.ByAutomationId("ProgressSlider"))
             .Any(slider => !slider.IsOffscreen), "The waveform replaces the transport seek slider.");
+        if (trim)
+        {
+            if (mp3) VerifyMp3TailTrim(window, automation, timeline, recording);
+            else VerifyAudioTrim(window, automation, app.ProcessId, timeline, recording);
+            return;
+        }
         if (export)
         {
             VerifyAudioExport(window, automation, app.ProcessId, timeline, recording, mp3, cancel: durationSeconds > 60);
@@ -360,22 +366,6 @@ public sealed partial class ImageEditTextExtractionUiTests
             var bounds = timeline.BoundingRectangle;
             return new Point((int)(bounds.Left + bounds.Width * fraction), (int)(bounds.Top + bounds.Height * .35));
         }
-        void MovePointer(Point point)
-        {
-            // Cursor teleporting does not update WinUI's captured pointer data.
-            // Inject an actual absolute movement across the virtual desktop.
-            int left = User32.GetSystemMetrics(SystemMetric.SM_XVIRTUALSCREEN);
-            int top = User32.GetSystemMetrics(SystemMetric.SM_YVIRTUALSCREEN);
-            int width = User32.GetSystemMetrics(SystemMetric.SM_CXVIRTUALSCREEN);
-            int height = User32.GetSystemMetrics(SystemMetric.SM_CYVIRTUALSCREEN);
-            INPUT[] inputs = [INPUT.MouseInput(new MOUSEINPUT
-            {
-                dx = (int)Math.Round(Math.Clamp(point.X - left, 0, width - 1) * 65535d / (width - 1)),
-                dy = (int)Math.Round(Math.Clamp(point.Y - top, 0, height - 1) * 65535d / (height - 1)),
-                dwFlags = MouseEventFlags.MOUSEEVENTF_MOVE | MouseEventFlags.MOUSEEVENTF_ABSOLUTE | MouseEventFlags.MOUSEEVENTF_VIRTUALDESK
-            })];
-            Assert.AreEqual(1u, User32.SendInput(1, inputs, INPUT.Size));
-        }
         void ShiftArrow(VirtualKeyShort key, double expected)
         {
             // Cursor arrows are extended keys. Without that flag Windows treats
@@ -415,6 +405,23 @@ public sealed partial class ImageEditTextExtractionUiTests
                 WaitFor(() => play.Name == "Pause" && progress.Value.Value > 2.1 ? window : null, InteractionTimeout, "playing transport");
             }
         }
+    }
+
+    private static void MovePointer(Point point)
+    {
+        // Cursor teleporting does not update WinUI's captured pointer data.
+        // Inject an actual absolute movement across the virtual desktop.
+        int left = User32.GetSystemMetrics(SystemMetric.SM_XVIRTUALSCREEN);
+        int top = User32.GetSystemMetrics(SystemMetric.SM_YVIRTUALSCREEN);
+        int width = User32.GetSystemMetrics(SystemMetric.SM_CXVIRTUALSCREEN);
+        int height = User32.GetSystemMetrics(SystemMetric.SM_CYVIRTUALSCREEN);
+        INPUT[] inputs = [INPUT.MouseInput(new MOUSEINPUT
+        {
+            dx = (int)Math.Round(Math.Clamp(point.X - left, 0, width - 1) * 65535d / (width - 1)),
+            dy = (int)Math.Round(Math.Clamp(point.Y - top, 0, height - 1) * 65535d / (height - 1)),
+            dwFlags = MouseEventFlags.MOUSEEVENTF_MOVE | MouseEventFlags.MOUSEEVENTF_ABSOLUTE | MouseEventFlags.MOUSEEVENTF_VIRTUALDESK
+        })];
+        Assert.AreEqual(1u, User32.SendInput(1, inputs, INPUT.Size));
     }
 
     private static void AssertWaveformHead(string screenshot, Window window, AutomationElement timeline, double fraction)
