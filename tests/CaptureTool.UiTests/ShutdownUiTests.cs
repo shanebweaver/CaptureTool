@@ -42,7 +42,9 @@ public sealed partial class ImageEditTextExtractionUiTests
             var consent = WaitForElement(window, automation, "CaptureMemoryConsentDialog", InteractionTimeout);
             WaitForElementByName(consent, automation, "Allow local AI", InteractionTimeout).AsButton().Invoke();
             WaitForElementRemoved(window, automation, "CaptureMemoryConsentDialog", InteractionTimeout);
-            const string source = "editor";
+            // Unedited captures reuse the background analysis. An edit requires
+            // fresh inference on the editor's current pixels.
+            string source = editedImage ? "editor" : "background";
             WaitFor(() => ReadLog().Contains($"UI test inference started: {source}.", StringComparison.Ordinal)
                 ? window : null, InteractionTimeout, "AI provider running");
 

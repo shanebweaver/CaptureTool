@@ -17,7 +17,9 @@ internal sealed partial class MainWindowHost : IMainWindowHost, IDisposable
             return;
         }
 
-        _mainWindow = new MainWindow();
+        var window = App.Current.ServiceProvider.GetService<MainWindow>();
+        window.InitializeContent();
+        _mainWindow = window;
     }
 
     public void ExcludeWindowFromCapture(bool exclude)
@@ -34,8 +36,6 @@ internal sealed partial class MainWindowHost : IMainWindowHost, IDisposable
 
     public void Show()
     {
-        // Keep construction lazy so protocol-only capture activations cannot load a hidden
-        // main window and display optional dialogs over the selection or capture overlays.
         Initialize();
 
         if (_mainWindow == null)

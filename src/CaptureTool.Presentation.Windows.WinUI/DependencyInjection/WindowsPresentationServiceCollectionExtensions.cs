@@ -14,6 +14,7 @@ using CaptureTool.Presentation.Windows.WinUI.AudioCapture;
 using CaptureTool.Presentation.Windows.WinUI.Capture;
 using CaptureTool.Presentation.Windows.WinUI.EditSessions;
 using CaptureTool.Presentation.Windows.WinUI.Telemetry;
+using CaptureTool.Presentation.Windows.WinUI.Xaml.Windows;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CaptureTool.Presentation.Windows.WinUI.DependencyInjection;
@@ -29,6 +30,7 @@ public static class WindowsPresentationServiceCollectionExtensions
             sp.GetService<ICaptureMemoryService>(),
             App.Current.Exit,
             App.Current.PrepareForShutdownAsync));
+        services.AddSingleton<MainWindow>();
         services.AddSingleton<AppNavigationHandler>();
         services.AddSingleton<INavigationHandler>(sp => sp.GetRequiredService<AppNavigationHandler>());
         services.AddSingleton<IWindowHandleProvider>(sp => sp.GetRequiredService<AppNavigationHandler>());

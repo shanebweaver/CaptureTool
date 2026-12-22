@@ -19,12 +19,6 @@ public abstract partial class ViewBase<VM> : UserControl where VM : IViewModel
         Unloaded += OnUnloaded;
     }
 
-    ~ViewBase()
-    {
-        Loaded -= OnLoaded;
-        Unloaded -= OnUnloaded;
-    }
-
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _loadCts ??= new();

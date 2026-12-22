@@ -70,10 +70,14 @@ public sealed partial class MainWindow : Window
             presenter.PreferredMinimumHeight = MinWindowSize.Height;
         }
 
+        _notificationTimer = DispatcherQueue.CreateTimer();
+    }
+
+    internal void InitializeContent()
+    {
         InitializeComponent();
         // Keep the shared observer active for metadata and consent error notifications.
         _ = ViewModelLocator.GetViewModel<CaptureMemoryViewModel>();
-        _notificationTimer = DispatcherQueue.CreateTimer();
         _notificationTimer.Interval = TimeSpan.FromSeconds(6);
         _notificationTimer.Tick += NotificationTimer_Tick;
         RootGrid.Loaded += RootGrid_Loaded;
@@ -372,6 +376,10 @@ public sealed partial class MainWindow : Window
         AppTitleBar.SizeChanged -= AppTitleBar_SizeChanged;
         _notificationTimer.Stop();
         _notificationTimer.Tick -= NotificationTimer_Tick;
+        _editSessionConfirmationService.XamlRoot = null;
+        _audioCaptureNavigationConfirmationService.XamlRoot = null;
+        _captureDiscardConfirmationService.XamlRoot = null;
+        _telemetryConsentDialogService.XamlRoot = null;
         _captureMemoryDialogs.XamlRoot = null;
 
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;

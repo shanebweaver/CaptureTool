@@ -18,14 +18,13 @@ public sealed partial class AppMenuView : AppMenuViewBase
     public AppMenuView()
     {
         InitializeComponent();
-        ViewModel.RecentCapturesUpdated += ViewModel_RecentCapturesUpdated;
         Loaded += AppMenuView_Loaded;
+        Unloaded += AppMenuView_Unloaded;
     }
 
-    ~AppMenuView()
+    private void AppMenuView_Unloaded(object sender, RoutedEventArgs e)
     {
         ViewModel.RecentCapturesUpdated -= ViewModel_RecentCapturesUpdated;
-        Loaded -= AppMenuView_Loaded;
     }
 
     private void ViewModel_RecentCapturesUpdated(object? sender, EventArgs e)
@@ -33,8 +32,9 @@ public sealed partial class AppMenuView : AppMenuViewBase
         ReloadRecentCapturesMenu();
     }
 
-    private void AppMenuView_Loaded(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    private void AppMenuView_Loaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.RecentCapturesUpdated += ViewModel_RecentCapturesUpdated;
         ReloadRecentCapturesMenu();
     }
 
@@ -71,7 +71,7 @@ public sealed partial class AppMenuView : AppMenuViewBase
 
                     if (CanLoadRecentCaptureThumbnail(recentCapture.CaptureFileType))
                     {
-                        _ = LoadRecentCaptureThumbnailAsync(recentCapture.FilePath, recentCapture.CaptureFileType, recentCaptureItem);
+                        _ = LoadRecentCaptureThumbnailAsync(recentCapture.FilePath, recentCaptureItem);
                     }
                 }
             }
@@ -80,30 +80,26 @@ public sealed partial class AppMenuView : AppMenuViewBase
 
     private async Task LoadRecentCaptureThumbnailAsync(
         string filePath,
-        CaptureFileType fileType,
         MenuFlyoutItem recentCaptureItem)
     {
-        if (!CanLoadRecentCaptureThumbnail(fileType))
-        {
-            recentCaptureItem.Icon = CreateFallbackIcon(fileType);
-            return;
-        }
-
+        // The item already has a fallback. Never touch its XAML after unload.
         try
         {
             StorageFile file = await StorageFile.GetFileFromPathAsync(filePath);
+            if (!ViewModel.IsLoaded) return;
             using var thumbnail = await file.GetThumbnailAsync(
                 ThumbnailMode.SingleItem,
                 RecentCaptureThumbnailSize,
                 ThumbnailOptions.UseCurrentScale);
 
-            if (thumbnail.Size == 0)
+            if (!ViewModel.IsLoaded || thumbnail.Size == 0)
             {
                 return;
             }
 
             BitmapImage thumbnailImage = new();
             await thumbnailImage.SetSourceAsync(thumbnail);
+            if (!ViewModel.IsLoaded) return;
             recentCaptureItem.Icon = new ImageIcon
             {
                 Width = RecentCaptureThumbnailSize,
@@ -115,8 +111,8 @@ public sealed partial class AppMenuView : AppMenuViewBase
         }
         catch (Exception ex)
         {
+            if (!ViewModel.IsLoaded) return;
             _logService.LogException(ex, $"Failed to load recent capture thumbnail for '{filePath}'.");
-            recentCaptureItem.Icon = CreateFallbackIcon(fileType);
         }
     }
 
