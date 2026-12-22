@@ -771,6 +771,15 @@ Microsoft может отдельно обрабатывать данные о �
   <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
     <value>Не удалось экспортировать аудио. Проверьте формат видео и место сохранения, затем повторите попытку.</value>
   </data>
+  <data name="VideoEdit_SaveFrameButton.Label" xml:space="preserve">
+    <value>Сохранить кадр</value>
+  </data>
+  <data name="VideoEdit_SaveFrameButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Сохранить текущий кадр видео в формате PNG или JPG.</value>
+  </data>
+  <data name="VideoEdit_SaveFrameFailed" xml:space="preserve">
+    <value>Не удалось сохранить кадр. Проверьте формат видео и место сохранения, затем повторите попытку.</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>Сохранить как</value>
   </data>

@@ -12,6 +12,7 @@ using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
 using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.OpenVideoEditPage;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
+using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFrame;
 using CaptureTool.Application.Capture.Video;
 using CaptureTool.Application.Capture.Video.CancelVideoCapture;
 using CaptureTool.Application.Capture.Video.PrepareVideoCapture;
@@ -26,6 +27,7 @@ using CaptureTool.Application.Edit.Video.CopyVideoFile;
 using CaptureTool.Application.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Edit.Video.OpenVideoEditPage;
 using CaptureTool.Application.Edit.Video.SaveVideoFile;
+using CaptureTool.Application.Edit.Video.SaveVideoFrame;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CaptureTool.Application.DependencyInjection;
@@ -58,6 +60,7 @@ internal static class VideoServiceCollectionExtensions
         services.AddTransient<ICopyVideoFileUseCase, CopyVideoFileUseCase>();
         services.AddTransient<IExportVideoAudioUseCase, ExportVideoAudioUseCase>();
         services.AddTransient<ISaveVideoFileUseCase, SaveVideoFileUseCase>();
+        services.AddTransient<ISaveVideoFrameUseCase, SaveVideoFrameUseCase>();
         services.AddTransient<IOpenVideoEditPageUseCase, OpenVideoEditPageUseCase>();
 
         return services;

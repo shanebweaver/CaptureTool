@@ -771,6 +771,15 @@ Microsoft 可能会根据其隐私声明单独处理与下载、购买、反馈�
   <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
     <value>无法导出音频。请检查视频格式和保存位置，然后重试。</value>
   </data>
+  <data name="VideoEdit_SaveFrameButton.Label" xml:space="preserve">
+    <value>保存当前帧</value>
+  </data>
+  <data name="VideoEdit_SaveFrameButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>将当前视频帧保存为 PNG 或 JPG 图片。</value>
+  </data>
+  <data name="VideoEdit_SaveFrameFailed" xml:space="preserve">
+    <value>无法保存当前帧。请检查视频格式和保存位置，然后重试。</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>另存为</value>
   </data>

@@ -1,6 +1,8 @@
 using CaptureTool.Application.Abstractions.Outputs;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.Telemetry;
+using System.Runtime.InteropServices;
+using Windows.Foundation;
 using Windows.Storage;
 using Windows.Storage.Provider;
 using Windows.Storage.Streams;
@@ -112,14 +114,28 @@ public sealed class WindowsOutputFileWriter : IOutputFileWriter
     {
         try
         {
-            FileUpdateStatus status = await CachedFileManager.CompleteUpdatesAsync(file);
-            ValidateUpdateStatus(status);
+            IAsyncOperation<FileUpdateStatus> update;
+            try
+            {
+                update = CachedFileManager.CompleteUpdatesAsync(file);
+            }
+            catch (COMException exception) when (IsMissingOneDriveUpdater(exception.HResult, file.Provider.Id, file.Path))
+            {
+                // A local OneDrive sync folder may have no cached-file updater. Only
+                // handle the synchronous lookup failure, never a failed update.
+                return;
+            }
+            ValidateUpdateStatus(await update);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             throw OutputOperationException.Wrap(exception, TelemetryFailureStages.ProviderComplete);
         }
     }
+
+    internal static bool IsMissingOneDriveUpdater(int hresult, string providerId, string path) =>
+        hresult == unchecked((int)0x80070490) && providerId == "OneDrive" && File.Exists(path);
+
     internal static void ValidateUpdateStatus(FileUpdateStatus status)
     {
         if (status is FileUpdateStatus.Complete or FileUpdateStatus.CompleteAndRenamed) return;

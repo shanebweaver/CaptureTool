@@ -2,6 +2,7 @@ using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
 using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
+using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFrame;
 using CaptureTool.Application.Abstractions.Logging;
 using CaptureTool.Application.Abstractions.Media;
 using CaptureTool.Application.Abstractions.Settings.OpenVideosFolder;
@@ -10,6 +11,7 @@ using CaptureTool.Application.Abstractions.UseCases;
 using CaptureTool.Domain.FileSystem;
 using CaptureTool.Presentation.Features.VideoEdit;
 using CaptureTool.Presentation.Notifications;
+using FluentAssertions;
 using Moq;
 
 namespace CaptureTool.Presentation.Tests.Features;
@@ -364,6 +366,56 @@ public class VideoEditPageViewModelTrimTests
         Assert.AreEqual("VideoEdit_AudioExportFailed", notifications.CurrentNotification?.Message);
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SaveFrameUsesAbsolutePlayheadAndPreservesEdits(bool inTrimMode)
+    {
+        var save = new Mock<ISaveVideoFrameUseCase>();
+        var request = new SaveVideoFrameRequest("working.mp4", TimeSpan.FromMilliseconds(4125), "Demo.v2.mov");
+        save.Setup(x => x.ExecuteAsync(request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UseCaseResponse<SaveVideoFrameResponse>.Success(new("frame.png")));
+        using var vm = CreateViewModel(saveFrame: save.Object);
+        vm.Load(new VideoFile("working.mp4", "Demo.v2.mov"));
+        vm.SaveFrameCommand.CanExecute(null).Should().BeFalse();
+        vm.SetVideoDuration(TimeSpan.FromSeconds(10));
+        vm.ReportMediaOpened();
+        vm.ToggleTrimModeCommand.Execute(null);
+        vm.UpdateTrimStart(2);
+        vm.UpdateTrimEnd(7);
+        if (!inTrimMode) vm.ToggleTrimModeCommand.Execute(null);
+        vm.UpdatePlayhead(4.125);
+
+        vm.SaveFrameCommand.CanExecute(null).Should().BeTrue();
+        await vm.SaveFrameCommand.ExecuteAsync(null);
+
+        save.Verify(x => x.ExecuteAsync(request, It.IsAny<CancellationToken>()), Times.Once);
+        vm.Should().BeEquivalentTo(new
+        {
+            VideoPath = "working.mp4", PlayheadSeconds = 4.125, TrimStartSeconds = 2d, TrimEndSeconds = 7d,
+            IsInTrimMode = inTrimMode, HasUnsavedChanges = true
+        });
+    }
+
+    [TestMethod]
+    public async Task SaveFrameOnlyNotifiesOnFailureAndKeepsCleanSessionClean()
+    {
+        var save = new Mock<ISaveVideoFrameUseCase>();
+        save.SetupSequence(x => x.ExecuteAsync(It.IsAny<SaveVideoFrameRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UseCaseResponse<SaveVideoFrameResponse>.Cancelled())
+            .ReturnsAsync(UseCaseResponse<SaveVideoFrameResponse>.Failure());
+        var notifications = new AppNotificationService();
+        using var vm = CreateViewModel(saveFrame: save.Object, notifications: notifications);
+        vm.Load(new VideoFile("working.mp4"));
+        vm.ReportMediaOpened();
+
+        await vm.SaveFrameCommand.ExecuteAsync(null);
+        notifications.CurrentNotification.Should().BeNull();
+        await vm.SaveFrameCommand.ExecuteAsync(null);
+        (notifications.CurrentNotification?.Message).Should().Be("VideoEdit_SaveFrameFailed");
+        vm.HasUnsavedChanges.Should().BeFalse();
+    }
+
     private static VideoEditPageViewModel CreateViewModel(
         ISaveVideoFileUseCase? saveAction = null,
         ICopyVideoFileUseCase? copyAction = null,
@@ -371,12 +423,14 @@ public class VideoEditPageViewModelTrimTests
         IOpenVideosFolderUseCase? openVideosFolderAction = null,
         ILogService? logService = null,
         IAppNotificationService? notifications = null,
-        IExportVideoAudioUseCase? exportAudio = null)
+        IExportVideoAudioUseCase? exportAudio = null,
+        ISaveVideoFrameUseCase? saveFrame = null)
     {
         return new(
             saveAction ?? CreateSaveUseCase(),
             copyAction ?? CreateCopyUseCase(),
             exportAudio ?? Mock.Of<IExportVideoAudioUseCase>(),
+            saveFrame ?? Mock.Of<ISaveVideoFrameUseCase>(),
             openExternalEditorAction ?? Mock.Of<IOpenExternalEditorUseCase>(),
             openVideosFolderAction ?? Mock.Of<IOpenVideosFolderUseCase>(),
             logService ?? Mock.Of<ILogService>(),

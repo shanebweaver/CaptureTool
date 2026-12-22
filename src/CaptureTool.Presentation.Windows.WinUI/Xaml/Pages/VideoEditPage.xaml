@@ -93,6 +93,13 @@
                 Command="{x:Bind ViewModel.ExportAudioCommand}"
                 Icon="Audio" />
 
+            <AppBarButton
+                x:Uid="VideoEdit_SaveFrameButton"
+                AutomationProperties.AutomationId="VideoEdit_SaveFrameButton"
+                Click="SaveFrameButton_Click"
+                Command="{x:Bind ViewModel.SaveFrameCommand}"
+                Icon="Pictures" />
+
             <!--  Open screen recordings folder  -->
             <AppBarButton
                 x:Uid="VideoEdit_OpenVideosFolderButton"

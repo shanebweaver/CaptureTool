@@ -66,16 +66,16 @@ public sealed partial class ImageEditTextExtractionUiTests
             var name = WaitForElement(picker, automation, "1001", InteractionTimeout).AsTextBox();
             Assert.AreEqual("WAV (*.wav)", SelectedFormat(types));
             Assert.AreEqual("Demo.v2.wav", name.Text);
-            SelectAudioFormat(picker, automation, app.ProcessId, "MP3 (*.mp3)");
+            SelectSaveFormat(picker, automation, app.ProcessId, "MP3 (*.mp3)");
             Assert.AreEqual("Demo.v2.mp3", name.Text);
             string edited = Path.Combine(folder, "Edited.name");
             name.Focus();
             name.Text = edited + ".mp3";
-            SelectAudioFormat(picker, automation, app.ProcessId, "WAV (*.wav)");
+            SelectSaveFormat(picker, automation, app.ProcessId, "WAV (*.wav)");
             Assert.AreEqual(edited + ".wav", name.Text);
 
             string path = edited + (extension == "" ? ".wav" : extension);
-            if (extension == ".mp3") SelectAudioFormat(picker, automation, app.ProcessId, "MP3 (*.mp3)");
+            if (extension == ".mp3") SelectSaveFormat(picker, automation, app.ProcessId, "MP3 (*.mp3)");
             name.Focus();
             Assert.AreEqual(path, name.Text);
             var action = factory.ByAutomationId(extension == "" ? "2" : "1").And(factory.ByControlType(ControlType.Button));

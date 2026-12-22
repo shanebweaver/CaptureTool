@@ -777,6 +777,15 @@ Passen Sie die Toleranz an, um den Hintergrund zu entfernen, und entsättigen Si
   <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
     <value>Audio konnte nicht exportiert werden. Überprüfen Sie das Videoformat und den Speicherort und versuchen Sie es erneut.</value>
   </data>
+  <data name="VideoEdit_SaveFrameButton.Label" xml:space="preserve">
+    <value>Einzelbild speichern</value>
+  </data>
+  <data name="VideoEdit_SaveFrameButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Das aktuelle Videobild als PNG- oder JPG-Datei speichern.</value>
+  </data>
+  <data name="VideoEdit_SaveFrameFailed" xml:space="preserve">
+    <value>Das Einzelbild konnte nicht gespeichert werden. Überprüfen Sie das Videoformat und den Speicherort und versuchen Sie es erneut.</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>Speichern unter</value>
   </data>

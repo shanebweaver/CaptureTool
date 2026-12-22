@@ -7,12 +7,16 @@ namespace CaptureTool.Tests.Fixtures;
 
 internal static class VideoAudioFixture
 {
-    // The 2–7 second selection has a different pitch from both discarded ends.
+    // Distinct colors let frame tests distinguish the 2–7 second selection from either end.
     public static async Task CreateAsync(string videoPath, CancellationToken token, bool withAudio = true)
     {
         var composition = new MediaComposition();
         composition.Clips.Add(MediaClip.CreateFromColor(global::Windows.UI.Color.FromArgb(255, 42, 82, 120),
-            TimeSpan.FromSeconds(10)));
+            TimeSpan.FromSeconds(2)));
+        composition.Clips.Add(MediaClip.CreateFromColor(global::Windows.UI.Color.FromArgb(255, 180, 50, 30),
+            TimeSpan.FromSeconds(5)));
+        composition.Clips.Add(MediaClip.CreateFromColor(global::Windows.UI.Color.FromArgb(255, 20, 170, 60),
+            TimeSpan.FromSeconds(3)));
         var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.Vga);
         if (withAudio)
         {

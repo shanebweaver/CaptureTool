@@ -3,6 +3,7 @@ using CaptureTool.Application.Abstractions.Edit.External;
 using CaptureTool.Application.Abstractions.Edit.Video.CopyVideoFile;
 using CaptureTool.Application.Abstractions.Edit.Video.ExportVideoAudio;
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFile;
+using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFrame;
 using CaptureTool.Application.Abstractions.Edit.Video.SuperResolution;
 using CaptureTool.Application.Abstractions.Files;
 using CaptureTool.Application.Abstractions.Localization;
@@ -161,6 +162,40 @@ public sealed class VideoEditPageViewModelSuperResolutionTests
         scratch.Verify(x => x.DeleteArtifact("enhanced.mp4"), Times.Never);
         pending.SetResult(UseCaseResponse<ExportVideoAudioResponse>.Cancelled());
         await command;
+        scratch.Verify(x => x.DeleteArtifact("enhanced.mp4"), Times.Once);
+        scratch.Verify(x => x.DeleteArtifact("working.mp4"), Times.Once);
+        scratch.Verify(x => x.DeleteArtifact("original.mov"), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task SaveFrameUsesEnhancedVideoAndDisposalWaitsForBothExports()
+    {
+        var scratch = new Mock<IScratchArtifactStore>();
+        var save = new Mock<ISaveVideoFrameUseCase>();
+        var export = new Mock<IExportVideoAudioUseCase>();
+        var frame = new TaskCompletionSource<UseCaseResponse<SaveVideoFrameResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var audio = new TaskCompletionSource<UseCaseResponse<ExportVideoAudioResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var request = new SaveVideoFrameRequest("enhanced.mp4", TimeSpan.Zero, "original.mov");
+        CancellationToken observed = default;
+        save.Setup(x => x.ExecuteAsync(request, It.IsAny<CancellationToken>()))
+            .Returns((SaveVideoFrameRequest _, CancellationToken token) => { observed = token; return frame.Task; });
+        export.Setup(x => x.ExecuteAsync(It.IsAny<ExportVideoAudioRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(audio.Task);
+        var vm = CreateViewModel(scratchArtifactStore: scratch.Object, saveFrame: save.Object, exportAudio: export.Object);
+        vm.Load(new VideoFile("working.mp4", "original.mov"));
+        await vm.ToggleVideoSuperResolutionCommand.ExecuteAsync(null);
+        vm.ReportMediaOpened();
+        var audioCommand = vm.ExportAudioCommand.ExecuteAsync(null);
+        var frameCommand = vm.SaveFrameCommand.ExecuteAsync(null);
+        vm.SaveFrameCommand.CanExecute(null).Should().BeFalse();
+
+        vm.Dispose();
+        observed.IsCancellationRequested.Should().BeTrue();
+        audio.SetResult(UseCaseResponse<ExportVideoAudioResponse>.Cancelled());
+        await audioCommand;
+        scratch.Verify(x => x.DeleteArtifact(It.IsAny<string>()), Times.Never);
+        frame.SetResult(UseCaseResponse<SaveVideoFrameResponse>.Cancelled());
+        await frameCommand;
         scratch.Verify(x => x.DeleteArtifact("enhanced.mp4"), Times.Once);
         scratch.Verify(x => x.DeleteArtifact("working.mp4"), Times.Once);
         scratch.Verify(x => x.DeleteArtifact("original.mov"), Times.Never);
@@ -419,7 +454,8 @@ public sealed class VideoEditPageViewModelSuperResolutionTests
         IAiFeatureConsentService? consentService = null,
         IScratchArtifactStore? scratchArtifactStore = null,
         IFileSystem? fileSystem = null,
-        IExportVideoAudioUseCase? exportAudio = null)
+        IExportVideoAudioUseCase? exportAudio = null,
+        ISaveVideoFrameUseCase? saveFrame = null)
     {
         service ??= CreateReadyService("enhanced.mp4");
         consentService ??= Mock.Of<IAiFeatureConsentService>(consent =>
@@ -434,6 +470,7 @@ public sealed class VideoEditPageViewModelSuperResolutionTests
             saveAction ?? Mock.Of<ISaveVideoFileUseCase>(),
             Mock.Of<ICopyVideoFileUseCase>(),
             exportAudio ?? Mock.Of<IExportVideoAudioUseCase>(),
+            saveFrame ?? Mock.Of<ISaveVideoFrameUseCase>(),
             Mock.Of<IOpenExternalEditorUseCase>(),
             Mock.Of<IOpenVideosFolderUseCase>(),
             Mock.Of<ILogService>(),

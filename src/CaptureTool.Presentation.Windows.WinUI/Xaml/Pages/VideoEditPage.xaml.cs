@@ -83,6 +83,7 @@ public sealed partial class VideoEditPage : VideoEditPageBase
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         ViewModel.ExportAudioCommand.Cancel();
+        ViewModel.SaveFrameCommand.Cancel();
         _isMediaPlaybackSuspended = false;
         PauseMediaPlayers();
         base.OnNavigatedFrom(e);
@@ -340,6 +341,15 @@ public sealed partial class VideoEditPage : VideoEditPageBase
 
             UpdatePlayheadFromMedia(currentSeconds);
         });
+    }
+
+    private void SaveFrameButton_Click(object sender, RoutedEventArgs e)
+    {
+        // Refresh the playhead before the command runs, between playback timer ticks.
+        if (ActivePlaybackSession is { PlaybackState: MediaPlaybackState.Playing } session)
+        {
+            UpdatePlayheadFromMedia(session.Position.TotalSeconds);
+        }
     }
 
     private void TrimPreviewPlayButton_Click(object sender, RoutedEventArgs e)

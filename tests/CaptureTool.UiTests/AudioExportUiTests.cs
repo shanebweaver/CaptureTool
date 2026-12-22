@@ -9,7 +9,7 @@ public sealed partial class ImageEditTextExtractionUiTests
     private static string SelectedFormat(ComboBox types) => types.Patterns.Value.IsSupported
         ? types.Patterns.Value.Pattern.Value.Value : types.Patterns.LegacyIAccessible.Pattern.Value.Value;
 
-    private static void SelectAudioFormat(AutomationElement picker, UIA3Automation automation, int processId, string selected)
+    private static void SelectSaveFormat(AutomationElement picker, UIA3Automation automation, int processId, string selected)
     {
         var factory = automation.ConditionFactory;
         var process = factory.ByProcessId(processId);
@@ -55,7 +55,7 @@ public sealed partial class ImageEditTextExtractionUiTests
 
         void ChooseDestination(AutomationElement picker)
         {
-            SelectAudioFormat(picker, automation, processId, mp3 ? "WAV (*.wav)" : "MP3 (*.mp3)");
+            SelectSaveFormat(picker, automation, processId, mp3 ? "WAV (*.wav)" : "MP3 (*.mp3)");
             var name = WaitForElement(picker, automation, "1001", InteractionTimeout).AsTextBox();
             name.Focus();
             name.Text = target;

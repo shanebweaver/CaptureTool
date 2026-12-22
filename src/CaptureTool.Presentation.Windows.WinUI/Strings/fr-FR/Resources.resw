@@ -771,6 +771,15 @@ Ajustez la tolérance pour supprimer l’arrière-plan, puis désaturez la coule
   <data name="VideoEdit_AudioExportFailed" xml:space="preserve">
     <value>Impossible d’exporter l’audio. Vérifiez le format de la vidéo et l’emplacement d’enregistrement, puis réessayez.</value>
   </data>
+  <data name="VideoEdit_SaveFrameButton.Label" xml:space="preserve">
+    <value>Enregistrer l’image</value>
+  </data>
+  <data name="VideoEdit_SaveFrameButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Enregistrer l’image actuelle de la vidéo au format PNG ou JPG.</value>
+  </data>
+  <data name="VideoEdit_SaveFrameFailed" xml:space="preserve">
+    <value>Impossible d’enregistrer l’image. Vérifiez le format de la vidéo et l’emplacement d’enregistrement, puis réessayez.</value>
+  </data>
   <data name="VideoEdit_SaveButton.Label" xml:space="preserve">
     <value>Enregistrer sous</value>
   </data>
