@@ -64,7 +64,16 @@ internal static unsafe class WindowsPcmReader
                     // Seeking into an MP3 can skip frames or produce silence at the cut.
                     // Decode sequentially and discard the prefix without buffering it.
                     var timeline = source == AudioFileFormat.Mp3 && range.HasValue ? new PcmTimeline(format.Rate) : null;
-                    ReadSamples(reader, format, sink, token, progress, range, timeline);
+                    // Embedded codecs (including AAC) need preceding packets to decode the
+                    // attack at a cut. Clip against the original video timestamps below.
+                    long start = range?.Start ?? 0;
+                    long seekStart = source switch
+                    {
+                        AudioFileFormat.Mp3 => 0,
+                        null => Math.Max(0, start - TimeSpan.TicksPerSecond / 10),
+                        _ => start
+                    };
+                    ReadSamples(reader, format, sink, token, progress, range, timeline, seekStart);
                     token.ThrowIfCancellationRequested();
                     sink?.Complete(token);
                 }
@@ -161,9 +170,8 @@ internal static unsafe class WindowsPcmReader
     }
 
     private static void ReadSamples(IMFSourceReader* reader, PcmFormat format, IPcmSink? sink,
-        CancellationToken token, IProgress<int>? progress, PcmRange? range, PcmTimeline? timeline)
+        CancellationToken token, IProgress<int>? progress, PcmRange? range, PcmTimeline? timeline, long start)
     {
-        long start = timeline == null ? range?.Start ?? 0 : 0;
         long duration = progress == null ? 0 : (range?.End ?? GetDuration(reader)) - start;
         if (start > 0)
         {
