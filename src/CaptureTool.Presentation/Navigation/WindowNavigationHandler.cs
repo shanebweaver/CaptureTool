@@ -173,6 +173,7 @@ internal class WindowNavigationHandler(
                 case Host.Main:
                     mainWindow.ExcludeWindowFromCapture(false);
                     mainWindow.Show();
+                    mainWindow.ResumeMediaPlayback();
                     break;
                 case Host.Selection:
                     _selectionFocusVersion++;
