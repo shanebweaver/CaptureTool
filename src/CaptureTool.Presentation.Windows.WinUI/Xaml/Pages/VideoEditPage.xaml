@@ -139,7 +139,7 @@
                 <Grid
                     x:Name="TrimPreviewLoadingOverlay"
                     Background="{ThemeResource AcrylicBackgroundFillColorBaseBrush}"
-                    Visibility="Collapsed">
+                    Visibility="{x:Bind utils:VisibilityUtility.BoolToVisibility(TrimPreview.IsRendering), Mode=OneWay}">
                     <StackPanel
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"

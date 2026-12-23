@@ -38,6 +38,32 @@ public sealed class LocalRecentCaptureCatalogTests
     }
 
     [TestMethod]
+    public void UpdateAutoSavePath_DoesNotUndoHistoryRemovalOrReorderNewerCaptures()
+    {
+        string folder = CreateTestFolder();
+        string first = Path.Combine(folder, "first.wav");
+        string second = Path.Combine(folder, "second.mp3");
+        string saved = Path.Combine(folder, "saved.wav");
+        DateTime started = new(2026, 7, 31, 12, 0, 0, DateTimeKind.Utc);
+        DateTime now = started;
+        var catalog = CreateCatalog(folder, () => now);
+        catalog.RecordCaptured(first, CaptureFileType.Audio);
+        now = started.AddSeconds(10);
+        catalog.RecordCaptured(second, CaptureFileType.Audio);
+        now = started.AddSeconds(20);
+        catalog.UpdateAutoSavePath(first, saved);
+
+        var entries = CreateCatalog(folder).GetEntries();
+        Assert.AreEqual(second, entries[0].FilePath);
+        Assert.AreEqual(saved, entries[1].FilePath);
+        Assert.AreEqual(started, entries[1].LastActivityUtc);
+
+        catalog.Clear();
+        catalog.UpdateAutoSavePath(second, Path.Combine(folder, "saved.mp3"));
+        Assert.IsEmpty(CreateCatalog(folder).GetEntries());
+    }
+
+    [TestMethod]
     public void ReplacePath_ShouldTrackAutoSavedFileInsteadOfTemporaryFile()
     {
         string dataFolder = CreateTestFolder();

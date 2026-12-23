@@ -20,12 +20,35 @@ internal sealed class WindowsVideoFrameReader : IVideoFrameReader
         var timestamp = TimeSpan.FromTicks(Math.Min(position.Ticks, clip.OriginalDuration.Ticks - 1));
         var composition = new MediaComposition();
         composition.Clips.Add(clip);
-        using var image = await composition.GetThumbnailAsync(timestamp, checked((int)video.Width),
-            checked((int)video.Height), VideoFramePrecision.NearestFrame).AsTask(cancellationToken).ConfigureAwait(false);
+        using var image = await ReadThumbnailAsync().ConfigureAwait(false);
         var decoder = await BitmapDecoder.CreateAsync(image).AsTask(cancellationToken).ConfigureAwait(false);
         var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore)
             .AsTask(cancellationToken).ConfigureAwait(false);
         return new Frame(bitmap);
+
+        async Task<IRandomAccessStream> ReadThumbnailAsync()
+        {
+            var rate = video.FrameRate;
+            var frameTime = rate.Numerator > 0 && rate.Denominator > 0
+                ? TimeSpan.FromSeconds((double)rate.Denominator / rate.Numerator)
+                : TimeSpan.FromSeconds(1d / 30);
+            var lastFrame = TimeSpan.FromTicks(Math.Max(0, clip.OriginalDuration.Ticks - frameTime.Ticks));
+            try
+            {
+                return await ThumbnailAtAsync(timestamp).ConfigureAwait(false);
+            }
+            catch (ArgumentException) when (timestamp > lastFrame)
+            {
+                // A rendered trim can end between frames. MediaComposition can reject
+                // the final tick even though the player reports this duration.
+                cancellationToken.ThrowIfCancellationRequested();
+                return await ThumbnailAtAsync(lastFrame).ConfigureAwait(false);
+            }
+        }
+
+        async Task<IRandomAccessStream> ThumbnailAtAsync(TimeSpan time) =>
+            await composition.GetThumbnailAsync(time, checked((int)video.Width), checked((int)video.Height),
+                VideoFramePrecision.NearestFrame).AsTask(cancellationToken).ConfigureAwait(false);
     }
 
     private sealed class Frame(SoftwareBitmap bitmap) : IVideoFrame

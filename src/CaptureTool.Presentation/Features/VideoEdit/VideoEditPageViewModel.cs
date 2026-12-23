@@ -24,7 +24,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CaptureTool.Presentation.Features.VideoEdit;
 
-public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<VideoFile>, IEditableSession
+public sealed partial class VideoEditPageViewModel : AsyncLoadableViewModelBase<VideoFile>, IEditableSession
 {
     public string? DetailsSourcePath { get; private set => Set(ref field, value); }
     private VideoFile? _loadedFile;
@@ -92,6 +92,8 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         get;
         private set => Set(ref field, value);
     }
+
+    public int EditRevision { get; private set; }
 
     public bool IsVideoReady
     {
@@ -162,7 +164,10 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
     public bool IsVideoSuperResolutionActive
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            if (Set(ref field, value)) EditRevision++;
+        }
     }
 
     public bool IsVideoSuperResolutionGenerating
@@ -200,13 +205,19 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
     public double TrimStartSeconds
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            if (Set(ref field, value)) EditRevision++;
+        }
     }
 
     public double TrimEndSeconds
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            if (Set(ref field, value)) EditRevision++;
+        }
     }
 
     public double PlayheadSeconds
@@ -239,6 +250,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
     private VideoEditSnapshot? _savedEditSnapshot;
     private CancellationTokenSource? _enhancementCancellation;
     private int _activeExports;
+    private bool _isSaving;
     private bool _isDisposed;
 
     public string EditSessionName => "video edit session";
@@ -309,10 +321,16 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         VideoSuperResolutionStatusMessage = string.Empty;
     }
 
-    public override void Load(VideoFile video)
+    public override async Task LoadAsync(VideoFile video, CancellationToken cancellationToken)
     {
         ThrowIfNotReadyToLoad();
-        MediaWorkingCopy.RestoreIfMissing(video, video.PersistentFilePath, _fileSystem, _scratchArtifactStore);
+        await MediaWorkingCopy.RestoreIfMissingAsync(video, video.PersistentFilePath, _fileSystem, _scratchArtifactStore, cancellationToken);
+        Load(video);
+    }
+
+    internal void Load(VideoFile video)
+    {
+        ThrowIfNotReadyToLoad();
         _loadedFile = video;
         StartLoading();
 
@@ -345,7 +363,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         }
 
         UpdateVideoSuperResolutionAvailability();
-        base.Load(video);
+        LoadingComplete();
         TrackEditorOpened();
     }
 
@@ -366,6 +384,14 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
             IsFinalizingVideo = false;
             ReportMediaFailed(global::CaptureTool.Presentation.Features.Media.MediaFailureCategory.Finalization);
             UpdateVideoSuperResolutionAvailability();
+        }
+    }
+
+    public void ReloadMedia()
+    {
+        if (IsVideoReady && IsMediaReady)
+        {
+            BeginMediaLoading();
         }
     }
 
@@ -476,16 +502,32 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
 
     public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrEmpty(VideoPath))
+        // The leave prompt can call SaveAsync directly while the toolbar is rendering.
+        if (_isSaving || string.IsNullOrEmpty(VideoPath))
         {
             return false;
         }
 
-        var response = await _saveAction.ExecuteAsync(
-            new SaveVideoFileRequest(VideoPath, GetTrimStartForRequest(), GetTrimEndForRequest(), DetailsSourcePath),
-            cancellationToken);
+        var snapshot = CaptureEditSnapshot();
+        var request = new SaveVideoFileRequest(VideoPath,
+            snapshot.TrimStartSeconds is double start ? TimeSpan.FromSeconds(start) : null,
+            snapshot.TrimEndSeconds is double end ? TimeSpan.FromSeconds(end) : null,
+            DetailsSourcePath);
+        _isSaving = true;
+        _activeExports++;
+        UseCaseResponse<SaveVideoFileResponse> response;
+        try
+        {
+            response = await _saveAction.ExecuteAsync(request, cancellationToken);
+        }
+        finally
+        {
+            _isSaving = false;
+            EndExport();
+        }
         bool saved = response?.Value?.Saved == true;
         TrackOutput("save", response?.Result ?? UseCaseResult.Failed, saved);
+        if (_isDisposed) return saved;
         if (!saved && response?.Result != UseCaseResult.Cancelled)
         {
             _notificationService.ShowError(OutputFailureNotifier.GetMessage(_localizationService, OutputOperation.Save));
@@ -494,12 +536,12 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         }
         if (saved)
         {
-            if (IsTrimmed)
+            if (snapshot.TrimStartSeconds.HasValue)
             {
                 TrackEditTool("trim", TelemetryOutcomes.Succeeded);
             }
 
-            _savedEditSnapshot = CaptureEditSnapshot();
+            _savedEditSnapshot = snapshot;
             UpdateHasUnsavedChanges();
             return true;
         }
@@ -588,9 +630,20 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
             return;
         }
 
-        var response = await _copyAction.ExecuteAsync(
-            new CopyVideoFileRequest(VideoPath, GetTrimStartForRequest(), GetTrimEndForRequest()),
-            CancellationToken.None);
+        // Copy may still be reading the working file when the editor closes.
+        _activeExports++;
+        UseCaseResponse<CopyVideoFileResponse> response;
+        try
+        {
+            response = await _copyAction.ExecuteAsync(
+                new CopyVideoFileRequest(VideoPath, GetTrimStartForRequest(), GetTrimEndForRequest()),
+                CancellationToken.None);
+        }
+        finally
+        {
+            EndExport();
+        }
+        if (_isDisposed) return;
         TrackOutput(
             "copy",
             response?.Result ?? UseCaseResult.Failed,

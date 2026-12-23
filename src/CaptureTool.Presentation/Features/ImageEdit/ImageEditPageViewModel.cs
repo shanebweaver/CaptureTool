@@ -27,6 +27,7 @@ using CaptureTool.Domain.Edit;
 using CaptureTool.Domain.Edit.Drawable;
 using CaptureTool.Domain.Edit.Operations;
 using CaptureTool.Domain.FileSystem;
+using CaptureTool.Presentation.Features.Media;
 using CaptureTool.Presentation.Notifications;
 using CaptureTool.Presentation.ViewModels;
 using CommunityToolkit.Mvvm.Input;
@@ -114,6 +115,7 @@ public sealed partial class ImageEditPageViewModel : AsyncLoadableViewModelBase<
     private bool _hasUnsavedChangesBeforeSuperResolution;
     private bool _hasUserEditsSinceSuperResolutionActivated;
     private int _editRevision;
+    int IEditableSession.EditRevision => _editRevision;
     private int? _textExtractionProcessedRevision;
 
     public event EventHandler? InvalidateCanvasRequested;
@@ -914,7 +916,7 @@ public sealed partial class ImageEditPageViewModel : AsyncLoadableViewModelBase<
         StartLoading();
         ClearImageDescriptionResults();
 
-        imageFile = RestoreMissingWorkingCopy(imageFile);
+        await MediaWorkingCopy.RestoreIfMissingAsync(imageFile, imageFile.PersistentFilePath, _fileSystem, _scratchArtifactStore, cancellationToken);
 
         var cts = _cancellationService.GetLinkedCancellationTokenSource(cancellationToken);
         try
@@ -959,32 +961,6 @@ public sealed partial class ImageEditPageViewModel : AsyncLoadableViewModelBase<
         UpdateObjectExtractionAvailability();
         UpdateCanToggleObjectExtraction();
         TrackEditorOpened();
-    }
-
-    private ImageFile RestoreMissingWorkingCopy(ImageFile imageFile)
-    {
-        if (_fileSystem is null ||
-            _scratchArtifactStore is null ||
-            _fileSystem.FileExists(imageFile.FilePath) ||
-            string.IsNullOrWhiteSpace(imageFile.PersistentFilePath) ||
-            !_fileSystem.FileExists(imageFile.PersistentFilePath))
-        {
-            return imageFile;
-        }
-
-        string restoredPath = _scratchArtifactStore.CreateLeasedArtifactPath(
-            "recent-capture-working-copy",
-            Path.GetExtension(imageFile.PersistentFilePath));
-        try
-        {
-            _fileSystem.CopyFile(imageFile.PersistentFilePath, restoredPath, true);
-            return new ImageFile(restoredPath, imageFile.PersistentFilePath);
-        }
-        catch
-        {
-            _scratchArtifactStore.DeleteArtifact(restoredPath);
-            throw;
-        }
     }
 
     public Task StopOperationsAsync()

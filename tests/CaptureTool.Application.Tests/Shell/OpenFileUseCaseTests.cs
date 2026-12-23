@@ -27,8 +27,7 @@ public class OpenFileUseCaseTests
             TestNavigationCoordinator.Create(
                 navigationService.Object,
                 editSessionGuard.Object),
-            Mock.Of<IScratchArtifactStore>(),
-            TestFileSystem.Instance,
+            new(TestFileSystem.Instance, Mock.Of<IScratchArtifactStore>(), Mock.Of<IActiveEditSessionService>(), editSessionGuard.Object),
             Mock.Of<IRecentCaptureCatalog>(),
             TestUseCaseExecutor.Instance);
 
@@ -74,8 +73,7 @@ public class OpenFileUseCaseTests
         OpenFileUseCase useCase = new(
             filePickerService.Object,
             TestNavigationCoordinator.Create(navigationService.Object),
-            scratchArtifactStore.Object,
-            TestFileSystem.Instance,
+            new(TestFileSystem.Instance, scratchArtifactStore.Object, Mock.Of<IActiveEditSessionService>(), Mock.Of<IEditSessionGuard>()),
             recentCaptureCatalog.Object,
             TestUseCaseExecutor.Instance);
 
@@ -125,8 +123,7 @@ public class OpenFileUseCaseTests
         OpenFileUseCase useCase = new(
             filePickerService.Object,
             TestNavigationCoordinator.Create(navigationService.Object),
-            scratchArtifactStore.Object,
-            TestFileSystem.Instance,
+            new(TestFileSystem.Instance, scratchArtifactStore.Object, Mock.Of<IActiveEditSessionService>(), Mock.Of<IEditSessionGuard>()),
             recentCaptureCatalog.Object,
             TestUseCaseExecutor.Instance);
 
@@ -171,8 +168,7 @@ public class OpenFileUseCaseTests
         OpenFileUseCase useCase = new(
             filePickerService.Object,
             TestNavigationCoordinator.Create(navigationService.Object),
-            scratchArtifactStore.Object,
-            TestFileSystem.Instance,
+            new(TestFileSystem.Instance, scratchArtifactStore.Object, Mock.Of<IActiveEditSessionService>(), Mock.Of<IEditSessionGuard>()),
             recentCaptureCatalog.Object,
             TestUseCaseExecutor.Instance);
 
@@ -216,8 +212,7 @@ public class OpenFileUseCaseTests
         OpenFileUseCase useCase = new(
             filePickerService.Object,
             TestNavigationCoordinator.Create(navigationService.Object),
-            scratchArtifactStore.Object,
-            TestFileSystem.Instance,
+            new(TestFileSystem.Instance, scratchArtifactStore.Object, Mock.Of<IActiveEditSessionService>(), Mock.Of<IEditSessionGuard>()),
             recentCaptureCatalog.Object,
             TestUseCaseExecutor.Instance);
 

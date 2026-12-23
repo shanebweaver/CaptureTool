@@ -107,6 +107,29 @@ public class VideoEditPageViewModelTrimTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CopyCommand_KeepsWorkingFileUntilPublicationFinishes(bool trimmed)
+    {
+        var pending = new TaskCompletionSource<UseCaseResponse<CopyVideoFileResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var copy = new Mock<ICopyVideoFileUseCase>();
+        copy.Setup(c => c.ExecuteAsync(It.IsAny<CopyVideoFileRequest>(), It.IsAny<CancellationToken>())).Returns(pending.Task);
+        var scratch = new Mock<IScratchArtifactStore>();
+        var editor = CreateViewModel(copyAction: copy.Object, scratch: scratch.Object);
+        editor.Load(new VideoFile("working.mp4"));
+        editor.SetVideoDuration(TimeSpan.FromSeconds(10));
+        if (trimmed) editor.UpdateTrimStart(2);
+
+        var publishing = editor.CopyCommand.ExecuteAsync(null);
+        editor.Dispose();
+        scratch.Verify(s => s.DeleteArtifact("working.mp4"), Times.Never);
+
+        pending.SetResult(UseCaseResponse<CopyVideoFileResponse>.Success(new()));
+        await publishing;
+        scratch.Verify(s => s.DeleteArtifact("working.mp4"), Times.Once);
+    }
+
+    [TestMethod]
     public async Task CopyCommand_ShouldIncludeTrimRange_WhenVideoIsTrimmed()
     {
         var trimmer = new Mock<IVideoFileTrimmer>();
@@ -194,6 +217,21 @@ public class VideoEditPageViewModelTrimTests
     }
 
     [TestMethod]
+    public void EditRevisionChangesForNewCutsEvenWhenAlreadyDirtyButIgnoresPlayback()
+    {
+        using var editor = CreateViewModel();
+        editor.Load(new VideoFile("working.mp4"));
+        editor.SetVideoDuration(TimeSpan.FromSeconds(10));
+        editor.UpdateTrimStart(1);
+        int revision = editor.EditRevision;
+        editor.UpdatePlayhead(4);
+        editor.UpdateTrimStart(1);
+        editor.EditRevision.Should().Be(revision);
+        editor.UpdateTrimEnd(7);
+        editor.EditRevision.Should().BeGreaterThan(revision);
+    }
+
+    [TestMethod]
     public void UpdateTrimRange_ShouldMarkSessionDirty()
     {
         var viewModel = CreateViewModel();
@@ -203,6 +241,32 @@ public class VideoEditPageViewModelTrimTests
         viewModel.UpdateTrimStart(2);
 
         Assert.IsTrue(viewModel.HasUnsavedChanges);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ReloadMedia_PreservesPlayheadAndEditState(bool trimmed)
+    {
+        var viewModel = CreateViewModel();
+        viewModel.Load(new VideoFile("test.mp4"));
+        viewModel.SetVideoDuration(TimeSpan.FromSeconds(10));
+        viewModel.ReportMediaOpened();
+        if (trimmed)
+        {
+            viewModel.UpdateTrimStart(2);
+            viewModel.UpdateTrimEnd(8);
+        }
+        viewModel.UpdatePlayhead(5);
+
+        viewModel.ReloadMedia();
+        Assert.IsTrue(viewModel.IsMediaLoading);
+        viewModel.ReportMediaOpened();
+
+        Assert.AreEqual(5, viewModel.PlayheadSeconds);
+        Assert.AreEqual(trimmed ? 2 : 0, viewModel.TrimStartSeconds);
+        Assert.AreEqual(trimmed ? 8 : 10, viewModel.TrimEndSeconds);
+        Assert.AreEqual(trimmed, viewModel.HasUnsavedChanges);
     }
 
     [TestMethod]
@@ -268,6 +332,28 @@ public class VideoEditPageViewModelTrimTests
         viewModel.UpdateTrimEnd(8.005);
 
         Assert.IsFalse(viewModel.HasUnsavedChanges);
+    }
+
+    [TestMethod]
+    public async Task SaveCompletingAfterAnotherEditKeepsTheSubmittedSnapshot()
+    {
+        var pending = new TaskCompletionSource<UseCaseResponse<SaveVideoFileResponse>>();
+        var save = new Mock<ISaveVideoFileUseCase>();
+        save.Setup(s => s.ExecuteAsync(It.Is<SaveVideoFileRequest>(r =>
+                r.TrimStart == TimeSpan.FromSeconds(3) && r.TrimEnd == TimeSpan.FromSeconds(8)),
+                It.IsAny<CancellationToken>())).Returns(pending.Task);
+        using var editor = CreateViewModel(save.Object);
+        editor.Load(new VideoFile("video.mp4"));
+        editor.SetVideoDuration(TimeSpan.FromSeconds(10));
+        editor.UpdateTrimStart(3);
+        editor.UpdateTrimEnd(8);
+        var saving = editor.SaveAsync(TestContext.CancellationToken);
+        editor.UpdateTrimEnd(6);
+        pending.SetResult(UseCaseResponse<SaveVideoFileResponse>.Success(new()));
+        (await saving).Should().BeTrue();
+        editor.HasUnsavedChanges.Should().BeTrue();
+        editor.UpdateTrimEnd(8);
+        editor.HasUnsavedChanges.Should().BeFalse();
     }
 
     [TestMethod]
@@ -440,7 +526,8 @@ public class VideoEditPageViewModelTrimTests
         ILogService? logService = null,
         IAppNotificationService? notifications = null,
         IExportVideoAudioUseCase? exportAudio = null,
-        ISaveVideoFrameUseCase? saveFrame = null)
+        ISaveVideoFrameUseCase? saveFrame = null,
+        IScratchArtifactStore? scratch = null)
     {
         return new(
             saveAction ?? CreateSaveUseCase(),
@@ -450,7 +537,8 @@ public class VideoEditPageViewModelTrimTests
             openExternalEditorAction ?? Mock.Of<IOpenExternalEditorUseCase>(),
             openVideosFolderAction ?? Mock.Of<IOpenVideosFolderUseCase>(),
             logService ?? Mock.Of<ILogService>(),
-            notificationService: notifications);
+            notificationService: notifications,
+            scratchArtifactStore: scratch);
     }
 
     private static ISaveVideoFileUseCase CreateSaveUseCase(

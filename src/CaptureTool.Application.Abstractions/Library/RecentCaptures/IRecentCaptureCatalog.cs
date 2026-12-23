@@ -12,6 +12,9 @@ public interface IRecentCaptureCatalog
 
     void ReplacePath(string oldFilePath, string newFilePath);
 
+    /// <summary>Retargets a retained capture without restoring removed history or making it more recent.</summary>
+    void UpdateAutoSavePath(string retainedPath, string savedPath);
+
     void Touch(string filePath);
 
     bool Remove(string filePath);

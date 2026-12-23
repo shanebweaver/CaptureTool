@@ -17,7 +17,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CaptureTool.Presentation.Features.AudioEdit;
 
-public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<AudioFile>, IEditableSession
+public sealed partial class AudioEditPageViewModel : AsyncLoadableViewModelBase<AudioFile>, IEditableSession
 {
     public string? DetailsSourcePath { get; private set => Set(ref field, value); }
     private AudioFile? _loadedFile;
@@ -43,7 +43,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     public IRelayCommand CancelSaveCommand { get; }
     private CancellationTokenSource? _saveCancellation;
     public bool IsSaving => _saveCancellation != null;
-    public bool CanSave => IsMediaReady && !IsSaving && AudioPath != null;
+    public bool CanSave => IsMediaReady && !IsSaving && AudioPath != null && !_needsTrimReset;
     public double SaveProgress { get; private set => Set(ref field, value); }
     public IAsyncRelayCommand CopyCommand { get; }
     public IAsyncRelayCommand OpenInClipchampCommand { get; }
@@ -55,6 +55,8 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         get;
         private set => Set(ref field, value);
     }
+
+    public int EditRevision { get; private set; }
 
     public bool IsAudioReady
     {
@@ -132,8 +134,9 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         _fileSystem = fileSystem;
         _outputFailures = outputFailures;
 
-        ToggleTrimModeCommand = new RelayCommand(() => IsInTrimMode = !IsInTrimMode, () => CanTrim);
-        ResetTrimCommand = new RelayCommand(() => SetTrim(null), () => CanTrim && Trim != null);
+        ToggleTrimModeCommand = new RelayCommand(() => IsInTrimMode = !IsInTrimMode, () => CanToggleTrimMode);
+        ResetTrimCommand = new RelayCommand(ResetTrim,
+            () => IsMediaReady && !IsSaving && (_needsTrimReset || Trim != null));
         SaveCommand = new AsyncRelayCommand(() => SaveAsync(), () => CanSave, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         CancelSaveCommand = new RelayCommand(CancelSave, () => _saveCancellation is { IsCancellationRequested: false });
         CopyCommand = new AsyncRelayCommand(() => RunOutputAsync(OutputOperation.Copy, default), () => CanSave,
@@ -162,10 +165,16 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         base.Dispose();
     }
 
-    public override void Load(AudioFile audio)
+    public override async Task LoadAsync(AudioFile audio, CancellationToken cancellationToken)
     {
         ThrowIfNotReadyToLoad();
-        MediaWorkingCopy.RestoreIfMissing(audio, audio.PersistentFilePath, _fileSystem, _scratchArtifactStore);
+        await MediaWorkingCopy.RestoreIfMissingAsync(audio, audio.PersistentFilePath, _fileSystem, _scratchArtifactStore, cancellationToken);
+        Load(audio);
+    }
+
+    internal void Load(AudioFile audio)
+    {
+        ThrowIfNotReadyToLoad();
         _loadedFile = audio;
         StartLoading();
 
@@ -175,14 +184,16 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         IsAudioReady = true;
         BeginMediaLoading();
 
-        base.Load(audio);
+        LoadingComplete();
         TrackEditorOpened();
     }
 
     public void ReportMediaOpened(TimeSpan? duration = null, TimeSpan? position = null, bool isPlaying = false)
     {
-        duration = GetPlayableDuration(duration);
-        SetDuration(duration ?? TimeSpan.Zero);
+        // A retry can finish decoding while the original player is still reopening.
+        var reportedDuration = duration;
+        duration = GetPlayableDuration(reportedDuration);
+        SetDuration(duration ?? TimeSpan.Zero, correctingPadding: duration < reportedDuration);
         Waveform.ReportMedia(Waveform.State.SourceId, duration, position ?? TimeSpan.Zero,
             isPlaying ? AudioWaveformMediaState.Playing : AudioWaveformMediaState.Ready);
         MediaFailureCategory = null;
@@ -299,6 +310,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         RaisePropertyChanged(nameof(IsSaving));
         RaisePropertyChanged(nameof(CanSave));
         RaisePropertyChanged(nameof(CanTrim));
+        RaisePropertyChanged(nameof(CanToggleTrimMode));
         ToggleTrimModeCommand.NotifyCanExecuteChanged();
         ResetTrimCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();

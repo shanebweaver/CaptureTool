@@ -5,8 +5,8 @@ using CaptureTool.Application.Abstractions.Files;
 using CaptureTool.Application.Abstractions.Library.RecentCaptures;
 using CaptureTool.Application.Abstractions.Library.RecentCaptures.OpenRecentCapture;
 using CaptureTool.Application.Abstractions.Navigation;
-using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
+using CaptureTool.Application.Storage;
 using CaptureTool.Application.UseCases;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
@@ -19,7 +19,7 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
 
     private readonly IUseCaseExecutor _useCaseExecutor;
     private readonly IFileSystem _fileSystem;
-    private readonly IScratchArtifactStore _scratchArtifactStore;
+    private readonly EditorWorkingCopy _workingCopy;
     private readonly IRecentCaptureCatalog _recentCaptureCatalog;
     private readonly IOpenAudioEditPageUseCase _goToAudioEdit;
     private readonly IOpenImageEditPageUseCase _goToImageEdit;
@@ -28,7 +28,7 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
 
     public OpenRecentCaptureUseCase(
         IFileSystem fileSystem,
-        IScratchArtifactStore scratchArtifactStore,
+        EditorWorkingCopy workingCopy,
         IRecentCaptureCatalog recentCaptureCatalog,
         IOpenAudioEditPageUseCase goToAudioEdit,
         IOpenImageEditPageUseCase goToImageEdit,
@@ -38,7 +38,7 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
     {
         _useCaseExecutor = useCaseExecutor;
         _fileSystem = fileSystem;
-        _scratchArtifactStore = scratchArtifactStore;
+        _workingCopy = workingCopy;
         _recentCaptureCatalog = recentCaptureCatalog;
         _goToAudioEdit = goToAudioEdit;
         _goToImageEdit = goToImageEdit;
@@ -71,11 +71,8 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
                 bool opened = await _navigationCoordinator.ExecuteTransitionAsync(
                     async token =>
                     {
-                        string workingFilePath = PrepareWorkingFile(request.FilePath);
-                        bool navigated;
-                        try
-                        {
-                            navigated = fileType switch
+                        bool navigated = await _workingCopy.OpenAsync(request.FilePath, "recent-capture-working-copy",
+                            async workingFilePath => fileType switch
                             {
                                 CaptureFileType.Audio => (await _goToAudioEdit.ExecuteAsync(
                                     new OpenAudioEditPageRequest(new AudioFile(workingFilePath, request.FilePath)),
@@ -87,18 +84,7 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
                                     new OpenVideoEditPageRequest(new VideoFile(workingFilePath, request.FilePath)),
                                     token)).Value?.Succeeded == true,
                                 _ => false
-                            };
-                        }
-                        catch
-                        {
-                            _scratchArtifactStore.DeleteArtifact(workingFilePath);
-                            throw;
-                        }
-
-                        if (!navigated)
-                        {
-                            _scratchArtifactStore.DeleteArtifact(workingFilePath);
-                        }
+                            }, token);
 
                         if (navigated)
                         {
@@ -112,20 +98,5 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
                 return new OpenRecentCaptureResponse(opened);
             },
             cancellationToken: cancellationToken);
-    }
-
-    private string PrepareWorkingFile(string sourcePath)
-    {
-        string workingFilePath = _scratchArtifactStore.CreateLeasedArtifactPath("recent-capture-working-copy", Path.GetExtension(sourcePath));
-        try
-        {
-            _fileSystem.CopyFile(sourcePath, workingFilePath, true);
-            return workingFilePath;
-        }
-        catch
-        {
-            _scratchArtifactStore.DeleteArtifact(workingFilePath);
-            throw;
-        }
     }
 }
