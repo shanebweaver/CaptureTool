@@ -20,6 +20,22 @@ namespace CaptureTool.Presentation.Tests.Features;
 public class VideoEditPageViewModelTrimTests
 {
     [TestMethod]
+    public void MovingHandlesPastEachOtherKeepsANonemptyTrim()
+    {
+        using var editor = CreateViewModel();
+        editor.SetVideoDuration(TimeSpan.FromSeconds(10));
+        editor.UpdateTrimStart(3);
+        editor.UpdateTrimEnd(1);
+        editor.TrimEndSeconds.Should().BeApproximately(3.01, .000001);
+        editor.UpdateTrimEnd(5);
+        editor.UpdateTrimStart(8);
+        editor.TrimStartSeconds.Should().BeApproximately(4.99, .000001);
+        editor.SetVideoDuration(TimeSpan.FromMilliseconds(5));
+        editor.UpdateTrimEnd(0);
+        editor.TrimEndSeconds.Should().Be(.005);
+    }
+
+    [TestMethod]
     public void UpdateTrimEnd_ShouldMovePlayhead_WhenRangeShrinksBeforePlayhead()
     {
         var viewModel = CreateViewModel();
