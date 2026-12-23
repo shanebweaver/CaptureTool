@@ -1,8 +1,14 @@
 using CaptureTool.Application.Abstractions.Edit.Video.SaveVideoFrame;
+using CaptureTool.Application.Abstractions.Storage;
+using CaptureTool.Infrastructure.Windows.Media;
+using CaptureTool.Infrastructure.Windows.Storage;
 using CaptureTool.Infrastructure.Edit.Windows.DependencyInjection;
 using CaptureTool.Tests.Fixtures;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using Windows.Media.Editing;
+using Windows.Storage;
 using System.Drawing;
 using System.Drawing.Imaging;
 
@@ -13,6 +19,36 @@ namespace CaptureTool.Infrastructure.Edit.Windows.Tests;
 public sealed class WindowsVideoFrameReaderTests
 {
     public TestContext TestContext { get; set; } = null!;
+
+    [TestMethod]
+    public async Task ReopenedTrimCanSaveTheLastFrameAtItsReportedDuration()
+    {
+        var token = TestContext.CancellationToken;
+        var folder = Directory.CreateTempSubdirectory("TrimEnd-");
+        try
+        {
+            string source = Path.Combine(folder.FullName, "source.mp4");
+            string trimmed = Path.Combine(folder.FullName, "trimmed.mp4");
+            await VideoAudioFixture.CreateAsync(source, token, withAudio: false);
+            var scratch = new Mock<IScratchArtifactStore>();
+            scratch.Setup(s => s.CreateLeasedArtifactPath("video-export", ".mp4"))
+                .Returns(Path.Combine(folder.FullName, "stage.mp4"));
+            var trimmer = new WindowsVideoFileTrimmer(scratch.Object, new WindowsOutputFileWriter());
+            await trimmer.TrimAsync(source, trimmed, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(7), token);
+            var file = await StorageFile.GetFileFromPathAsync(trimmed).AsTask(token);
+            var clip = await MediaClip.CreateFromFileAsync(file).AsTask(token);
+            using var frame = await new WindowsVideoFrameReader().ReadAsync(trimmed, clip.OriginalDuration, token);
+            using var image = await frame.EncodeAsync(VideoFrameImageFormat.Png, token);
+            using var bitmap = new Bitmap(image);
+            var pixel = bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2);
+            ((int)pixel.R).Should().BeInRange(160, 200);
+            ((int)pixel.G).Should().BeInRange(30, 70);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
 
     [TestMethod]
     public async Task ReadsFullSizeFramesAtStartMiddleAndEnd()
