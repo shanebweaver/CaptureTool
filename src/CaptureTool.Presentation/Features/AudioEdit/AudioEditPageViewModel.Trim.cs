@@ -10,12 +10,15 @@ public sealed partial class AudioEditPageViewModel
 {
     private static readonly TimeSpan MinimumSelection = TimeSpan.FromMilliseconds(10);
     private AudioTrimRange? _savedTrim;
+    private bool _needsTrimReset;
 
     public string EditSessionName => "audio edit session";
-    public bool HasUnsavedChanges => Trim != _savedTrim;
+    public bool HasUnsavedChanges => _needsTrimReset || Trim != _savedTrim;
     public IRelayCommand ToggleTrimModeCommand { get; }
     public IRelayCommand ResetTrimCommand { get; }
     public bool CanTrim => CanSave && AudioDuration > MinimumSelection;
+    // Details can close the toolbar while an unrepresentable selection still needs Reset.
+    public bool CanToggleTrimMode => CanTrim || (_needsTrimReset && IsMediaReady && !IsSaving);
     public bool IsInTrimMode { get; private set => Set(ref field, value); }
     public TimeSpan AudioDuration { get; private set; }
     public AudioTrimRange? Trim { get; private set; }
@@ -50,25 +53,46 @@ public sealed partial class AudioEditPageViewModel
         if (e.PropertyName != nameof(AudioWaveformSessionViewModel.DecodedDuration) || !IsMediaReady ||
             GetPlayableDuration(AudioDuration) is not { } duration || duration == AudioDuration) return;
 
-        SetDuration(duration);
+        SetDuration(duration, correctingPadding: true);
         var state = Waveform.State;
         Waveform.ReportMedia(state.SourceId, duration, state.Position, state.MediaState);
     }
 
-    private void SetDuration(TimeSpan duration)
+    private void SetDuration(TimeSpan duration, bool correctingPadding = false)
     {
+        var previousEnd = AudioDuration;
         AudioDuration = duration;
         // A rename or resume opens a fresh waveform for the same recording.
         if (Trim is { } trim && trim.End > duration)
-            SetTrim(duration - trim.Start >= MinimumSelection ? new(trim.Start, duration) : null);
-        if (duration <= MinimumSelection) IsInTrimMode = false;
+        {
+            var length = trim.End - trim.Start;
+            if (correctingPadding && trim.End == previousEnd && length < duration)
+                SetTrim(new(duration - length, duration));
+            else if (duration - trim.Start >= MinimumSelection && trim.Start > TimeSpan.Zero)
+                SetTrim(new(trim.Start, duration));
+            else
+            {
+                // Never turn an unrepresentable edit into permission to copy the entire MP3.
+                _needsTrimReset = correctingPadding;
+                SetTrim(null);
+                if (_needsTrimReset) IsInTrimMode = true;
+            }
+        }
+        if (duration <= MinimumSelection && !_needsTrimReset) IsInTrimMode = false;
         Waveform.SetTrim(Trim);
         RaisePropertyChanged(nameof(AudioDuration));
         RaisePropertyChanged(nameof(TrimEnd));
         RaisePropertyChanged(nameof(TrimEndSeconds));
-        RaisePropertyChanged(nameof(CanTrim));
-        ToggleTrimModeCommand.NotifyCanExecuteChanged();
-        ResetTrimCommand.NotifyCanExecuteChanged();
+        UpdateSaveCommands();
+    }
+
+    private void ResetTrim()
+    {
+        _needsTrimReset = false;
+        SetTrim(null);
+        if (AudioDuration <= MinimumSelection) IsInTrimMode = false;
+        RaisePropertyChanged(nameof(HasUnsavedChanges));
+        UpdateSaveCommands();
     }
 
     private void SetTrim(AudioTrimRange? range)
