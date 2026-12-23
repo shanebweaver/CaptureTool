@@ -84,9 +84,11 @@ public sealed class AudioEditPageViewModelWaveformTests
     }
 
     [TestMethod]
-    [DataRow(10019)]
-    [DataRow(5)]
-    public async Task LateMp3DurationKeepsTailOrRequiresExplicitReset(int decodedMs)
+    [DataRow(10019, false)]
+    [DataRow(10019, true)]
+    [DataRow(5, false)]
+    [DataRow(5, true)]
+    public async Task LateMp3DurationKeepsTailOrRequiresExplicitReset(int decodedMs, bool reopening)
     {
         var pending = new TaskCompletionSource<AudioWaveformEnvelope>();
         var source = new Mock<IAudioWaveformSource>();
@@ -99,12 +101,21 @@ public sealed class AudioEditPageViewModelWaveformTests
         editor.Load(new AudioFile("tail.mp3"));
         editor.ReportMediaOpened(TimeSpan.FromMilliseconds(10031));
         editor.UpdateTrimStart(editor.AudioDuration);
+        if (reopening) editor.ReloadMedia();
         var end = TimeSpan.FromMilliseconds(decodedMs);
         pending.SetResult(new(end, [new(TimeSpan.Zero, end, .5)]));
         await editor.WaveformPreparation;
+        if (reopening) editor.ReportMediaOpened(TimeSpan.FromMilliseconds(10031));
         editor.HasUnsavedChanges.Should().BeTrue();
         if (decodedMs < 10)
         {
+            editor.IsInTrimMode.Should().BeTrue();
+            editor.ToggleTrimModeCommand.Execute(null);
+            editor.IsInTrimMode.Should().BeFalse();
+            editor.ToggleTrimModeCommand.CanExecute(null).Should().BeTrue();
+            editor.ToggleTrimModeCommand.Execute(null);
+            editor.IsInTrimMode.Should().BeTrue();
+            editor.CanTrim.Should().BeFalse();
             editor.CopyCommand.CanExecute(null).Should().BeFalse();
             editor.SaveCommand.CanExecute(null).Should().BeFalse();
             editor.ResetTrimCommand.CanExecute(null).Should().BeTrue();

@@ -17,6 +17,8 @@ public sealed partial class AudioEditPageViewModel
     public IRelayCommand ToggleTrimModeCommand { get; }
     public IRelayCommand ResetTrimCommand { get; }
     public bool CanTrim => CanSave && AudioDuration > MinimumSelection;
+    // Details can close the toolbar while an unrepresentable selection still needs Reset.
+    public bool CanToggleTrimMode => CanTrim || (_needsTrimReset && IsMediaReady && !IsSaving);
     public bool IsInTrimMode { get; private set => Set(ref field, value); }
     public TimeSpan AudioDuration { get; private set; }
     public AudioTrimRange? Trim { get; private set; }

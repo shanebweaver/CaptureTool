@@ -37,7 +37,7 @@
                 Command="{x:Bind ViewModel.ToggleTrimModeCommand}"
                 Icon="Trim"
                 IsChecked="{x:Bind ViewModel.IsInTrimMode, Mode=OneWay}"
-                IsEnabled="{x:Bind ViewModel.CanTrim, Mode=OneWay}" />
+                IsEnabled="{x:Bind ViewModel.CanToggleTrimMode, Mode=OneWay}" />
             <!--  Open in Clipchamp  -->
             <AppBarButton
                 x:Uid="AudioEdit_OpenInClipchampButton"
