@@ -1,9 +1,9 @@
-using CaptureTool.Application.Abstractions.Files;
 using CaptureTool.Application.Abstractions.Library.RecentCaptures;
 using CaptureTool.Application.Abstractions.Navigation;
 using CaptureTool.Application.Abstractions.Shell.AppMenu.OpenFile;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
+using CaptureTool.Application.Storage;
 using CaptureTool.Application.UseCases;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
@@ -17,23 +17,20 @@ internal sealed class OpenFileUseCase : IOpenFileUseCase
     private readonly IUseCaseExecutor _useCaseExecutor;
     private readonly IFilePickerService _filePickerService;
     private readonly INavigationCoordinator _navigationCoordinator;
-    private readonly IScratchArtifactStore _scratchArtifactStore;
-    private readonly IFileSystem _fileSystem;
+    private readonly EditorWorkingCopy _workingCopy;
     private readonly IRecentCaptureCatalog _recentCaptureCatalog;
 
     public OpenFileUseCase(
         IFilePickerService filePickerService,
         INavigationCoordinator navigationCoordinator,
-        IScratchArtifactStore scratchArtifactStore,
-        IFileSystem fileSystem,
+        EditorWorkingCopy workingCopy,
         IRecentCaptureCatalog recentCaptureCatalog,
         IUseCaseExecutor useCaseExecutor)
     {
         _useCaseExecutor = useCaseExecutor;
         _filePickerService = filePickerService;
         _navigationCoordinator = navigationCoordinator;
-        _scratchArtifactStore = scratchArtifactStore;
-        _fileSystem = fileSystem;
+        _workingCopy = workingCopy;
         _recentCaptureCatalog = recentCaptureCatalog;
     }
 
@@ -60,11 +57,8 @@ internal sealed class OpenFileUseCase : IOpenFileUseCase
                             return false;
                         }
 
-                        string workingFilePath = CopyFileToScratch(file.FilePath);
-                        bool navigated;
-                        try
-                        {
-                            navigated = fileType switch
+                        bool navigated = await _workingCopy.OpenAsync(file.FilePath, "imported-working-copy",
+                            async workingFilePath => fileType switch
                             {
                                 CaptureFileType.Audio => await _navigationCoordinator.NavigateAsync(
                                     NavigationRoute.AudioEdit,
@@ -79,18 +73,7 @@ internal sealed class OpenFileUseCase : IOpenFileUseCase
                                     new VideoFile(workingFilePath, file.FilePath),
                                     cancellationToken: token),
                                 _ => false
-                            };
-                        }
-                        catch
-                        {
-                            _scratchArtifactStore.DeleteArtifact(workingFilePath);
-                            throw;
-                        }
-
-                        if (!navigated)
-                        {
-                            _scratchArtifactStore.DeleteArtifact(workingFilePath);
-                        }
+                            }, token);
 
                         if (navigated)
                         {
@@ -104,20 +87,5 @@ internal sealed class OpenFileUseCase : IOpenFileUseCase
                 return new OpenFileResponse(opened);
             },
             cancellationToken: cancellationToken);
-    }
-
-    private string CopyFileToScratch(string sourcePath)
-    {
-        string artifactPath = _scratchArtifactStore.CreateLeasedArtifactPath("imported-working-copy", Path.GetExtension(sourcePath));
-        try
-        {
-            _fileSystem.CopyFile(sourcePath, artifactPath, true);
-            return artifactPath;
-        }
-        catch
-        {
-            _scratchArtifactStore.DeleteArtifact(artifactPath);
-            throw;
-        }
     }
 }

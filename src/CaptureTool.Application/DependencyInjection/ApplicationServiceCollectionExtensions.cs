@@ -67,6 +67,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<INavigationCoordinator, NavigationCoordinator>();
         services.AddSingleton<CaptureFileAllocator>();
         services.AddSingleton<IScratchArtifactStore, ScratchArtifactStore>();
+        services.AddTransient<EditorWorkingCopy>();
 
         return services;
     }

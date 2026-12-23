@@ -17,7 +17,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CaptureTool.Presentation.Features.AudioEdit;
 
-public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<AudioFile>, IEditableSession
+public sealed partial class AudioEditPageViewModel : AsyncLoadableViewModelBase<AudioFile>, IEditableSession
 {
     public string? DetailsSourcePath { get; private set => Set(ref field, value); }
     private AudioFile? _loadedFile;
@@ -55,6 +55,8 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         get;
         private set => Set(ref field, value);
     }
+
+    public int EditRevision { get; private set; }
 
     public bool IsAudioReady
     {
@@ -163,10 +165,16 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         base.Dispose();
     }
 
-    public override void Load(AudioFile audio)
+    public override async Task LoadAsync(AudioFile audio, CancellationToken cancellationToken)
     {
         ThrowIfNotReadyToLoad();
-        MediaWorkingCopy.RestoreIfMissing(audio, audio.PersistentFilePath, _fileSystem, _scratchArtifactStore);
+        await MediaWorkingCopy.RestoreIfMissingAsync(audio, audio.PersistentFilePath, _fileSystem, _scratchArtifactStore, cancellationToken);
+        Load(audio);
+    }
+
+    internal void Load(AudioFile audio)
+    {
+        ThrowIfNotReadyToLoad();
         _loadedFile = audio;
         StartLoading();
 
@@ -176,7 +184,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         IsAudioReady = true;
         BeginMediaLoading();
 
-        base.Load(audio);
+        LoadingComplete();
         TrackEditorOpened();
     }
 

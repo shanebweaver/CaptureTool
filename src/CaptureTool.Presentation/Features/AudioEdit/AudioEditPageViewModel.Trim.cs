@@ -100,6 +100,7 @@ public sealed partial class AudioEditPageViewModel
         // The original full range uses the lossless, byte-for-byte copy path.
         if (range?.Start == TimeSpan.Zero && range.End == AudioDuration) range = null;
         if (range == Trim) return;
+        EditRevision++;
         Trim = range;
         Waveform.SetTrim(range);
         RaisePropertyChanged(nameof(Trim));

@@ -37,6 +37,13 @@ internal sealed class TestFileSystem : IFileSystem
     public void CopyFile(string sourcePath, string destinationPath, bool overwrite) =>
         File.Copy(sourcePath, destinationPath, overwrite);
 
+    public async Task CopyFileAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken)
+    {
+        await using var source = File.OpenRead(sourcePath);
+        await using var destination = File.Create(destinationPath);
+        await source.CopyToAsync(destination, cancellationToken);
+    }
+
     public void DeleteFile(string filePath) => File.Delete(filePath);
 
     public void DeleteDirectory(string folderPath, bool recursive) =>

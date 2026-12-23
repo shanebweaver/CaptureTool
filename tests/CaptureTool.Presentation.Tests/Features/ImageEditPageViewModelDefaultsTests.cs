@@ -43,7 +43,7 @@ public sealed class ImageEditPageViewModelDefaultsTests
         fileSystem.Setup(service => service.FileExists(missingWorkingPath)).Returns(false);
         fileSystem.Setup(service => service.FileExists(persistentPath)).Returns(true);
         scratchArtifacts
-            .Setup(service => service.CreateLeasedArtifactPath("recent-capture-working-copy", ".png"))
+            .Setup(service => service.CreateLeasedArtifactPath("restored-media-working-copy", ".png"))
             .Returns(restoredWorkingPath);
         imageMetadata
             .Setup(service => service.GetImageFileSize(It.Is<ImageFile>(file => file.FilePath == restoredWorkingPath)))
@@ -64,7 +64,7 @@ public sealed class ImageEditPageViewModelDefaultsTests
         viewModel.ImageFile!.FilePath.Should().Be(restoredWorkingPath);
         viewModel.ImageFile.PersistentFilePath.Should().Be(persistentPath);
         fileSystem.Verify(
-            service => service.CopyFile(persistentPath, restoredWorkingPath, true),
+            service => service.CopyFileAsync(persistentPath, restoredWorkingPath, CancellationToken.None),
             Times.Once);
 
         viewModel.Dispose();

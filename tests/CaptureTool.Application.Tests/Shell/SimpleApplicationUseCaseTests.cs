@@ -392,7 +392,7 @@ public sealed class SimpleApplicationUseCaseTests
         INavigationCoordinator coordinator = TestNavigationCoordinator.Create(Mock.Of<INavigationService>());
         var useCase = new OpenRecentCaptureUseCase(
             TestFileSystem.Instance,
-            CreateRecentCaptureScratchStore(),
+            new(TestFileSystem.Instance, CreateRecentCaptureScratchStore(), Mock.Of<IActiveEditSessionService>(), Mock.Of<IEditSessionGuard>()),
             catalog.Object,
             audioEdit.Object,
             imageEdit.Object,
@@ -434,7 +434,7 @@ public sealed class SimpleApplicationUseCaseTests
         INavigationCoordinator coordinator = TestNavigationCoordinator.Create(Mock.Of<INavigationService>());
         var useCase = new OpenRecentCaptureUseCase(
             TestFileSystem.Instance,
-            CreateRecentCaptureScratchStore(),
+            new(TestFileSystem.Instance, CreateRecentCaptureScratchStore(), Mock.Of<IActiveEditSessionService>(), Mock.Of<IEditSessionGuard>()),
             Mock.Of<IRecentCaptureCatalog>(),
             Mock.Of<IOpenAudioEditPageUseCase>(),
             Mock.Of<IOpenImageEditPageUseCase>(),

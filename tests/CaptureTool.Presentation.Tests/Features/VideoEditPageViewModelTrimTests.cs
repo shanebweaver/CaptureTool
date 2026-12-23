@@ -217,6 +217,21 @@ public class VideoEditPageViewModelTrimTests
     }
 
     [TestMethod]
+    public void EditRevisionChangesForNewCutsEvenWhenAlreadyDirtyButIgnoresPlayback()
+    {
+        using var editor = CreateViewModel();
+        editor.Load(new VideoFile("working.mp4"));
+        editor.SetVideoDuration(TimeSpan.FromSeconds(10));
+        editor.UpdateTrimStart(1);
+        int revision = editor.EditRevision;
+        editor.UpdatePlayhead(4);
+        editor.UpdateTrimStart(1);
+        editor.EditRevision.Should().Be(revision);
+        editor.UpdateTrimEnd(7);
+        editor.EditRevision.Should().BeGreaterThan(revision);
+    }
+
+    [TestMethod]
     public void UpdateTrimRange_ShouldMarkSessionDirty()
     {
         var viewModel = CreateViewModel();
