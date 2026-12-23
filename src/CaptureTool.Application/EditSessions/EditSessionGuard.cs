@@ -38,7 +38,8 @@ internal sealed class EditSessionGuard : IEditSessionGuard
         {
             EditSessionLeaveDecision.SaveToSource when session is ISourceSaveableSession sourceSaveableSession
                 => await sourceSaveableSession.SaveToSourceAsync(cancellationToken),
-            EditSessionLeaveDecision.SaveAs => await session.SaveAsync(cancellationToken),
+            // An edit made during a long render still needs a leave decision.
+            EditSessionLeaveDecision.SaveAs => await session.SaveAsync(cancellationToken) && !session.HasUnsavedChanges,
             EditSessionLeaveDecision.Discard => true,
             _ => false,
         };

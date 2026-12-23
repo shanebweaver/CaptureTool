@@ -480,8 +480,12 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
             return false;
         }
 
+        var snapshot = CaptureEditSnapshot();
         var response = await _saveAction.ExecuteAsync(
-            new SaveVideoFileRequest(VideoPath, GetTrimStartForRequest(), GetTrimEndForRequest(), DetailsSourcePath),
+            new SaveVideoFileRequest(VideoPath,
+                snapshot.TrimStartSeconds is double start ? TimeSpan.FromSeconds(start) : null,
+                snapshot.TrimEndSeconds is double end ? TimeSpan.FromSeconds(end) : null,
+                DetailsSourcePath),
             cancellationToken);
         bool saved = response?.Value?.Saved == true;
         TrackOutput("save", response?.Result ?? UseCaseResult.Failed, saved);
@@ -493,12 +497,12 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         }
         if (saved)
         {
-            if (IsTrimmed)
+            if (snapshot.TrimStartSeconds.HasValue)
             {
                 TrackEditTool("trim", TelemetryOutcomes.Succeeded);
             }
 
-            _savedEditSnapshot = CaptureEditSnapshot();
+            _savedEditSnapshot = snapshot;
             UpdateHasUnsavedChanges();
             return true;
         }
