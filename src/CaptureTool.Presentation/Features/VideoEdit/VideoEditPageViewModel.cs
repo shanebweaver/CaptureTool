@@ -587,9 +587,20 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
             return;
         }
 
-        var response = await _copyAction.ExecuteAsync(
-            new CopyVideoFileRequest(VideoPath, GetTrimStartForRequest(), GetTrimEndForRequest()),
-            CancellationToken.None);
+        // Copy may still be reading the working file when the editor closes.
+        _activeExports++;
+        UseCaseResponse<CopyVideoFileResponse> response;
+        try
+        {
+            response = await _copyAction.ExecuteAsync(
+                new CopyVideoFileRequest(VideoPath, GetTrimStartForRequest(), GetTrimEndForRequest()),
+                CancellationToken.None);
+        }
+        finally
+        {
+            EndExport();
+        }
+        if (_isDisposed) return;
         TrackOutput(
             "copy",
             response?.Result ?? UseCaseResult.Failed,
