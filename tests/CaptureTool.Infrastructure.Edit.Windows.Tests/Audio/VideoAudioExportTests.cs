@@ -58,6 +58,45 @@ public sealed class VideoAudioExportTests
     }
 
     [TestMethod]
+    [DataRow(AudioFileFormat.Wav)]
+    [DataRow(AudioFileFormat.Mp3)]
+    public async Task ShortCutRetainsTheFirstTenMillisecondsOfTone(AudioFileFormat format)
+    {
+        var token = TestContext.CancellationToken;
+        string video = Path.Combine(_folder.FullName, "tone.mp4");
+        await VideoAudioFixture.CreateAsync(video, token);
+        var exporter = new WindowsAudioExportService();
+        string output = Path.Combine(_folder.FullName, "attack" + format.GetExtension());
+        await exporter.ExportAsync(new ExportVideoAudioRequest(video, TimeSpan.FromMilliseconds(4900),
+            TimeSpan.FromMilliseconds(4910)), new(output, format), token);
+        var audio = new DecodedAudio();
+        WindowsPcmReader.Read(output, format, audio, token);
+        // The source is a continuous 880 Hz sine with a peak of 12,000.
+        // MP3 can add padding, so count strong samples across the short clip.
+        audio.StrongSampleDuration.Should().BeGreaterThan(.004);
+        if (format == AudioFileFormat.Wav) audio.Duration.Should().BeApproximately(.010, .0001);
+    }
+
+    [TestMethod]
+    [DataRow(AudioFileFormat.Wav)]
+    [DataRow(AudioFileFormat.Mp3)]
+    public async Task CutPreservesTheOffsetOfADelayedSoundtrack(AudioFileFormat format)
+    {
+        var token = TestContext.CancellationToken;
+        string video = Path.Combine(_folder.FullName, "delayed.mp4");
+        await VideoAudioFixture.CreateAsync(video, token, audioDelay: TimeSpan.FromSeconds(1));
+        string output = Path.Combine(_folder.FullName, "selection" + format.GetExtension());
+        await new WindowsAudioExportService().ExportAsync(new ExportVideoAudioRequest(video,
+            TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2)), new(output, format), token);
+        var audio = new DecodedAudio();
+        WindowsPcmReader.Read(output, format, audio, token);
+
+        audio.Duration.Should().BeApproximately(1.5, .12);
+        audio.FirstStrongSampleSeconds.Should().BeApproximately(.5, .06);
+        audio.FrequencyAt(.75).Should().BeApproximately(440, 5);
+    }
+
+    [TestMethod]
     public async Task CancelingMidExportPreservesTheConfirmedDestination()
     {
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
@@ -139,6 +178,8 @@ public sealed class VideoAudioExportTests
         private readonly List<short> _samples = [];
         private PcmFormat _format;
         public double Duration => _samples.Count / (double)_format.Rate;
+        public double StrongSampleDuration => _samples.Count(x => Math.Abs((int)x) > 4000) / (double)_format.Rate;
+        public double FirstStrongSampleSeconds => _samples.FindIndex(x => Math.Abs((int)x) > 4000) / (double)_format.Rate;
         public void Begin(PcmFormat format) => _format = format;
         public void Write(ReadOnlySpan<short> samples, long timestamp, CancellationToken token)
         {

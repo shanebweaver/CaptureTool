@@ -132,6 +132,26 @@ internal sealed class ScratchArtifactStore : IScratchArtifactStore
         }
     }
 
+    public async Task<string?> CreateClipboardCopyAsync(string sourcePath, CancellationToken cancellationToken)
+    {
+        if (TryGetOwnerDirectory(sourcePath) == null) return null;
+
+        // Windows puts a path on the clipboard. The editor can close before the paste.
+        cancellationToken.ThrowIfCancellationRequested();
+        var copy = CreateLeasedArtifactPath("clipboard-media", Path.GetExtension(sourcePath));
+        try
+        {
+            await Task.Run(() => _fileSystem.CopyFile(sourcePath, copy, false), cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return copy;
+        }
+        catch
+        {
+            DeleteArtifact(copy);
+            throw;
+        }
+    }
+
     public void ClearUnleasedArtifacts()
     {
         string rootPath = GetNormalizedRootPath();

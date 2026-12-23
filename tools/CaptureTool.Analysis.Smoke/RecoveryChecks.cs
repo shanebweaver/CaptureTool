@@ -312,6 +312,7 @@ internal static class RecoveryChecks
         public void RecordCaptured(string path, CaptureFileType type) => throw new NotSupportedException();
         public void RecordOpened(string path, CaptureFileType type) => throw new NotSupportedException();
         public void ReplacePath(string oldPath, string newPath) => throw new NotSupportedException();
+        public void UpdateAutoSavePath(string retainedPath, string savedPath) => throw new NotSupportedException();
         public void Touch(string path) => throw new NotSupportedException();
         public bool Remove(string path) => throw new NotSupportedException();
         public int RemoveRange(IEnumerable<string> paths) => throw new NotSupportedException();

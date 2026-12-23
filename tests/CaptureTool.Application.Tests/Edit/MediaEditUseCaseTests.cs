@@ -60,6 +60,32 @@ public sealed class MediaEditUseCaseTests
     }
 
     [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    public async Task WholeWorkingCopyUsesIndependentClipboardLease(bool audio, bool succeeds)
+    {
+        var token = TestContext.CancellationToken;
+        var source = await CreateTempFileAsync(audio ? "working.wav" : "working.mp4", "media");
+        string copy = "clipboard" + Path.GetExtension(source);
+        var clipboard = new Mock<IClipboardService>();
+        var scratch = new Mock<IScratchArtifactStore>();
+        scratch.Setup(s => s.CreateClipboardCopyAsync(source, token)).ReturnsAsync(copy);
+        clipboard.Setup(c => c.CopyFileAsync(It.IsAny<ClipboardFile>()))
+            .Returns(succeeds ? Task.CompletedTask : Task.FromException(new IOException()));
+        Task Publish() => audio
+            ? CreateAudioCopy(clipboard.Object, scratch: scratch.Object).ExecuteAsync(new(source), token)
+            : new CopyVideoFileUseCase(clipboard.Object, scratch.Object, Mock.Of<IVideoFileTrimmer>(),
+                TestFileSystem.Instance, TestUseCaseExecutor.Instance).ExecuteAsync(new(source), token);
+        if (succeeds) await Publish();
+        else await Assert.ThrowsAsync<IOException>(Publish);
+        clipboard.Verify(c => c.CopyFileAsync(It.Is<ClipboardFile>(f => f.FilePath == copy)), Times.Once);
+        scratch.Verify(s => s.RelinquishArtifact(copy), succeeds ? Times.Once : Times.Never);
+        scratch.Verify(s => s.DeleteArtifact(copy), succeeds ? Times.Never : Times.Once);
+    }
+
+    [TestMethod]
     public async Task CopyAudioFileUseCase_WithExistingFile_CopiesToClipboard()
     {
         string audioPath = await CreateTempFileAsync("audio.wav", "audio");
@@ -315,6 +341,26 @@ public sealed class MediaEditUseCaseTests
 
         Assert.IsTrue(response.Saved);
         trimmer.Verify(service => service.TrimAsync(videoPath, destinationPath, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), TestContext.CancellationToken), Times.Once);
+    }
+
+    [TestMethod]
+    [DataRow(".wmv")]
+    [DataRow(".avi")]
+    [DataRow(".MOV")]
+    public async Task SavingAnotherContainerAsMp4RendersTheEntireVideo(string extension)
+    {
+        string source = await CreateTempFileAsync("source" + extension, "video");
+        string destination = Path.Combine(CreateTestFolder(), "saved.mp4");
+        var picker = new Mock<IFilePickerService>();
+        picker.Setup(p => p.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos))
+            .ReturnsAsync(new FileReference(destination));
+        var renderer = new Mock<IVideoFileTrimmer>();
+        var writer = new Mock<IOutputFileWriter>();
+        var useCase = new SaveVideoFileUseCase(picker.Object, renderer.Object, TestFileSystem.Instance,
+            TestUseCaseExecutor.Instance, writer.Object);
+        await useCase.ExecuteAsync(new(source), TestContext.CancellationToken);
+        renderer.Verify(r => r.RenderMp4Async(source, destination, TestContext.CancellationToken), Times.Once);
+        writer.VerifyNoOtherCalls();
     }
 
     [TestMethod]

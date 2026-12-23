@@ -119,7 +119,7 @@ public sealed class SimpleApplicationUseCaseTests
     public async Task ShutdownUseCases_RespectShutdownStateAndInvokeHandler()
     {
         var shutdown = new Mock<IShutdownHandler>();
-        shutdown.Setup(handler => handler.TryRestart()).Returns(true);
+        shutdown.Setup(handler => handler.TryRestartAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
         INavigationCoordinator coordinator = TestNavigationCoordinator.Create(Mock.Of<INavigationService>());
         var exit = new ExitApplicationUseCase(shutdown.Object, coordinator, TestUseCaseExecutor.Instance);
         var restart = new RestartApplicationUseCase(shutdown.Object, TestUseCaseExecutor.Instance);
@@ -133,7 +133,7 @@ public sealed class SimpleApplicationUseCaseTests
         Assert.IsTrue(exitResponse.Succeeded);
         Assert.IsTrue(restartResponse.Succeeded);
         shutdown.Verify(handler => handler.Shutdown(), Times.Once);
-        shutdown.Verify(handler => handler.TryRestart(), Times.Once);
+        shutdown.Verify(handler => handler.TryRestartAsync(It.IsAny<CancellationToken>()), Times.Once);
 
         shutdown.Setup(handler => handler.IsShuttingDown).Returns(true);
         Assert.IsFalse(exit.CanExecute(new ExitApplicationRequest()));
@@ -144,7 +144,7 @@ public sealed class SimpleApplicationUseCaseTests
     public async Task RestartApplicationUseCase_WhenRestartFails_ReturnsFailure()
     {
         var shutdown = new Mock<IShutdownHandler>();
-        shutdown.Setup(handler => handler.TryRestart()).Returns(false);
+        shutdown.Setup(handler => handler.TryRestartAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
         var restart = new RestartApplicationUseCase(shutdown.Object, TestUseCaseExecutor.Instance);
 
         RestartApplicationResponse response = (await restart.ExecuteAsync(
@@ -392,7 +392,7 @@ public sealed class SimpleApplicationUseCaseTests
         INavigationCoordinator coordinator = TestNavigationCoordinator.Create(Mock.Of<INavigationService>());
         var useCase = new OpenRecentCaptureUseCase(
             TestFileSystem.Instance,
-            CreateRecentCaptureScratchStore(),
+            new(TestFileSystem.Instance, CreateRecentCaptureScratchStore(), Mock.Of<IActiveEditSessionService>(), Mock.Of<IEditSessionGuard>()),
             catalog.Object,
             audioEdit.Object,
             imageEdit.Object,
@@ -434,7 +434,7 @@ public sealed class SimpleApplicationUseCaseTests
         INavigationCoordinator coordinator = TestNavigationCoordinator.Create(Mock.Of<INavigationService>());
         var useCase = new OpenRecentCaptureUseCase(
             TestFileSystem.Instance,
-            CreateRecentCaptureScratchStore(),
+            new(TestFileSystem.Instance, CreateRecentCaptureScratchStore(), Mock.Of<IActiveEditSessionService>(), Mock.Of<IEditSessionGuard>()),
             Mock.Of<IRecentCaptureCatalog>(),
             Mock.Of<IOpenAudioEditPageUseCase>(),
             Mock.Of<IOpenImageEditPageUseCase>(),

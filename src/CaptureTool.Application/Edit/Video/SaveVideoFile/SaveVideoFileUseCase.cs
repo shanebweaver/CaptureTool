@@ -57,6 +57,8 @@ internal sealed class SaveVideoFileUseCase : ISaveVideoFileUseCase
                     FileReference? file = await _filePickerService.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos, name?.SuggestedFileName());
                     if (file is null) throw new OperationCanceledException("The save picker was dismissed.");
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (!string.Equals(Path.GetExtension(file.FilePath), ".mp4", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Video output requires an MP4 destination.");
 
                     if (trim is { } range)
                     {
@@ -65,9 +67,17 @@ internal sealed class SaveVideoFileUseCase : ISaveVideoFileUseCase
                     }
                     else if (!string.Equals(Path.GetFullPath(request.VideoPath), Path.GetFullPath(file.FilePath), StringComparison.OrdinalIgnoreCase))
                     {
-                        stage = TelemetryFailureStages.Write;
-                        using Stream contents = _fileSystem.OpenRead(request.VideoPath);
-                        await _fileWriter.WriteAsync(file.FilePath, contents, cancellationToken);
+                        if (string.Equals(Path.GetExtension(request.VideoPath), ".mp4", StringComparison.OrdinalIgnoreCase))
+                        {
+                            stage = TelemetryFailureStages.Write;
+                            using Stream contents = _fileSystem.OpenRead(request.VideoPath);
+                            await _fileWriter.WriteAsync(file.FilePath, contents, cancellationToken);
+                        }
+                        else
+                        {
+                            stage = TelemetryFailureStages.Render;
+                            await _videoFileTrimmer.RenderMp4Async(request.VideoPath, file.FilePath, cancellationToken);
+                        }
                     }
                     return new SaveVideoFileResponse();
                 }

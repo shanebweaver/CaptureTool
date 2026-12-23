@@ -8,6 +8,7 @@ internal interface IMainWindowHost : INavigationHandler
     nint Handle { get; }
     void Show();
     void Hide();
+    void ResumeMediaPlayback();
     void ExcludeWindowFromCapture(bool exclude);
     Task PrepareForShutdownAsync();
 }

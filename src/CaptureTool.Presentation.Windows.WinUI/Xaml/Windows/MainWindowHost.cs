@@ -54,6 +54,8 @@ internal sealed partial class MainWindowHost : IMainWindowHost, IDisposable
         _mainWindow.NotifyShown();
     }
 
+    public void ResumeMediaPlayback() => _mainWindow?.ResumeMediaPlayback();
+
     public void Hide()
     {
         if (_mainWindow == null) return;

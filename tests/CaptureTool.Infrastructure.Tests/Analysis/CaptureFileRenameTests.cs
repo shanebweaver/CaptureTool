@@ -108,6 +108,7 @@ public sealed class CaptureFileRenameTests
         private RecentCaptureCatalogEntry _entry = new(path, type, RecentCaptureOrigin.Captured, DateTime.UtcNow);
         public bool Fail;
         public IReadOnlyList<RecentCaptureCatalogEntry> GetEntries() => [_entry];
+        public void UpdateAutoSavePath(string retainedPath, string savedPath) => throw new NotSupportedException();
         public void ReplacePath(string oldPath, string newPath)
         {
             if (Fail) throw new IOException("History unavailable.");

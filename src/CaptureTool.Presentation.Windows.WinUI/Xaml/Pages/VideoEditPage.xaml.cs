@@ -25,11 +25,12 @@ public sealed partial class VideoEditPage : VideoEditPageBase
     private double? _renderedTrimPreviewStartSeconds;
     private double? _renderedTrimPreviewEndSeconds;
     private bool _hasLoadedOriginalDuration;
+    private int _sourceVersion;
     private bool _isRenderedTrimPlayerActive;
     private bool _isUpdatingPlayheadFromMedia;
     private bool _isSyncingMediaPosition;
     private bool _isMediaPlaybackSuspended;
-    private int _renderedTrimPreviewVersion;
+    public VideoTrimPreview TrimPreview { get; } = new();
 
     public VideoEditPage()
     {
@@ -91,7 +92,9 @@ public sealed partial class VideoEditPage : VideoEditPageBase
 
     public void SuspendMediaPlayback()
     {
+        if (_isMediaPlaybackSuspended) return;
         _isMediaPlaybackSuspended = true;
+        _sourceVersion++;
         StopAndClearMediaPlayers();
     }
 
@@ -102,12 +105,15 @@ public sealed partial class VideoEditPage : VideoEditPageBase
             return;
         }
 
+        // Reload raises MediaLoadState synchronously. Keep initialization gated until it returns.
+        ViewModel.ReloadMedia();
         _isMediaPlaybackSuspended = false;
         TryInitializeVideo();
     }
 
     private void VideoPlayer_Unloaded(object sender, RoutedEventArgs e)
     {
+        _sourceVersion++;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         OriginalVideoPlayer.SetMediaPlayer(null);
         RenderedTrimVideoPlayer.SetMediaPlayer(null);
@@ -127,6 +133,7 @@ public sealed partial class VideoEditPage : VideoEditPageBase
 
     private void StopAndClearMediaPlayers()
     {
+        TrimPreview.Cancel();
         PauseMediaPlayers();
         PauseAndClearMediaPlayer(_originalMediaPlayer);
         PauseAndClearMediaPlayer(_renderedTrimMediaPlayer);
@@ -178,13 +185,15 @@ public sealed partial class VideoEditPage : VideoEditPageBase
         if (e.PropertyName == nameof(VideoEditPageViewModel.IsInTrimMode))
         {
             if (ViewModel.IsInTrimMode) DetailsHost.IsPaneOpen = false;
+            else if (ViewModel.IsTrimmed && !IsRenderedTrimPreviewCurrent())
+                ViewModel.UpdatePlayhead(ViewModel.TrimStartSeconds);
             _ = UpdateRenderedTrimPreviewAsync();
         }
 
         if (e.PropertyName == nameof(VideoEditPageViewModel.TrimStartSeconds) ||
             e.PropertyName == nameof(VideoEditPageViewModel.TrimEndSeconds))
         {
-            _renderedTrimPreviewVersion++;
+            TrimPreview.Cancel();
             DeleteRenderedTrimPreview();
             if (ViewModel.IsInTrimMode)
             {
@@ -207,7 +216,7 @@ public sealed partial class VideoEditPage : VideoEditPageBase
 
     private bool TryInitializeVideo()
     {
-        if (!string.IsNullOrEmpty(ViewModel.VideoPath) &&
+        if (!_isMediaPlaybackSuspended && !string.IsNullOrEmpty(ViewModel.VideoPath) &&
             ViewModel.IsVideoReady &&
             ViewModel.MediaLoadState == MediaLoadState.Loading)
         {
@@ -220,13 +229,37 @@ public sealed partial class VideoEditPage : VideoEditPageBase
 
     private async Task InitializeVideoAsync(string filePath)
     {
+        int version = ++_sourceVersion;
         try
         {
+            if (filePath == _originalVideoPath && _isRenderedTrimPlayerActive &&
+                !ViewModel.IsInTrimMode && IsRenderedTrimPreviewCurrent() &&
+                _renderedTrimPreviewPath is { } previewPath)
+            {
+                // Suspension clears the players but leaves the completed preview leased.
+                // Reattach both sources so entering trim mode can switch back immediately.
+                try
+                {
+                    var preview = await StorageFile.GetFileFromPathAsync(previewPath);
+                    if (version != _sourceVersion) return;
+                    if (previewPath == _renderedTrimPreviewPath && _renderedTrimMediaPlayer != null)
+                    {
+                        _renderedTrimMediaPlayer.Source = MediaSource.CreateFromStorageFile(preview);
+                        await AttachOriginalSourceAsync(filePath, version);
+                        return;
+                    }
+                }
+                catch (FileNotFoundException) when (version == _sourceVersion && !File.Exists(previewPath))
+                {
+                    // Fall through to rendering if the cached preview disappeared.
+                }
+            }
+
             _originalVideoPath = filePath;
             _hasLoadedOriginalDuration = ViewModel.VideoDurationSeconds > 0;
-            _renderedTrimPreviewVersion++;
+            TrimPreview.Cancel();
             DeleteRenderedTrimPreview();
-            await LoadMediaSourceAsync(_originalMediaPlayer, filePath);
+            if (!await AttachOriginalSourceAsync(filePath, version)) return;
             if (!ViewModel.IsInTrimMode && ViewModel.IsTrimmed)
             {
                 await UpdateRenderedTrimPreviewAsync();
@@ -238,15 +271,29 @@ public sealed partial class VideoEditPage : VideoEditPageBase
         }
         catch (Exception exception)
         {
+            if (version != _sourceVersion) return;
             _logService.LogException(exception, "Failed to initialize video playback.");
             ViewModel.ReportMediaFailed(MediaFailureCategory.FileUnavailable);
         }
     }
 
+    private async Task<bool> AttachOriginalSourceAsync(string filePath, int version)
+    {
+        StorageFile file = await StorageFile.GetFileFromPathAsync(filePath);
+        if (version != _sourceVersion || _originalMediaPlayer is null) return false;
+        _originalMediaPlayer.Source = MediaSource.CreateFromStorageFile(file);
+        return true;
+    }
+
+    private bool IsCurrentPlayer(MediaPlayer player) =>
+        !_isMediaPlaybackSuspended && (player == _originalMediaPlayer || player == _renderedTrimMediaPlayer)
+            && player.Source != null;
+
     private void MediaPlayer_MediaOpened(MediaPlayer sender, object args)
     {
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (!IsCurrentPlayer(sender)) return;
             if (sender == _originalMediaPlayer && !_hasLoadedOriginalDuration)
             {
                 ViewModel.SetVideoDuration(sender.PlaybackSession.NaturalDuration);
@@ -255,6 +302,11 @@ public sealed partial class VideoEditPage : VideoEditPageBase
             if (sender == _originalMediaPlayer)
             {
                 ViewModel.ReportMediaOpened();
+                if (_isRenderedTrimPlayerActive && _renderedTrimMediaPlayer?.Source != null)
+                {
+                    ShowRenderedTrimPlayer();
+                    return;
+                }
             }
             SyncMediaPositionToPlayhead();
         });
@@ -264,6 +316,7 @@ public sealed partial class VideoEditPage : VideoEditPageBase
     {
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (!IsCurrentPlayer(sender)) return;
             _logService.LogWarning($"Video playback failed ({args.Error}): {args.ErrorMessage}");
             if (sender == _renderedTrimMediaPlayer)
             {
@@ -281,13 +334,17 @@ public sealed partial class VideoEditPage : VideoEditPageBase
 
     private void MediaPlayer_MediaEnded(MediaPlayer sender, object args)
     {
-        DispatcherQueue.TryEnqueue(StopPlaybackAtTrimEnd);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (sender == ActiveMediaPlayer && IsCurrentPlayer(sender)) StopPlaybackAtTrimEnd();
+        });
     }
 
     private void PlaybackSession_PlaybackStateChanged(MediaPlaybackSession sender, object args)
     {
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (_isMediaPlaybackSuspended || sender != ActivePlaybackSession) return;
             if (sender.PlaybackState == MediaPlaybackState.Playing)
             {
                 PauseInactivePlayer();
@@ -312,7 +369,8 @@ public sealed partial class VideoEditPage : VideoEditPageBase
 
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (ActiveMediaPlayer is null || _isSyncingMediaPosition)
+            if (_isMediaPlaybackSuspended || !ViewModel.IsMediaReady || sender != ActivePlaybackSession ||
+                ActiveMediaPlayer?.Source is null || _isSyncingMediaPosition)
             {
                 return;
             }
@@ -511,6 +569,7 @@ public sealed partial class VideoEditPage : VideoEditPageBase
 
     private async Task UpdateRenderedTrimPreviewAsync()
     {
+        TrimPreview.Cancel();
         if (ViewModel.IsInTrimMode)
         {
             ShowOriginalPlayer();
@@ -529,38 +588,39 @@ public sealed partial class VideoEditPage : VideoEditPageBase
             return;
         }
 
-        int renderVersion = ++_renderedTrimPreviewVersion;
-        string? renderedTrimPreviewPath = null;
         try
         {
-            PauseTrimPreview();
-            SetTrimPreviewLoading(true);
-
-            renderedTrimPreviewPath = GetRenderedTrimPreviewPath();
-            await _videoFileTrimmer.TrimAsync(
-                _originalVideoPath,
-                renderedTrimPreviewPath,
-                TimeSpan.FromSeconds(ViewModel.TrimStartSeconds),
-                TimeSpan.FromSeconds(ViewModel.TrimEndSeconds));
-
-            if (renderVersion != _renderedTrimPreviewVersion || ViewModel.IsInTrimMode)
-            {
-                return;
-            }
-
-            await LoadMediaSourceAsync(_renderedTrimMediaPlayer, renderedTrimPreviewPath);
-            DeleteRenderedTrimPreview();
-            _renderedTrimPreviewPath = renderedTrimPreviewPath;
-            renderedTrimPreviewPath = null;
-            _renderedTrimPreviewStartSeconds = ViewModel.TrimStartSeconds;
-            _renderedTrimPreviewEndSeconds = ViewModel.TrimEndSeconds;
-            ViewModel.UpdatePlayhead(ViewModel.TrimStartSeconds);
-            ShowRenderedTrimPlayer();
+            await TrimPreview.RunAsync(RenderTrimPreviewAsync);
         }
         catch (Exception ex)
         {
             _logService.LogException(ex, "Failed to render trimmed video preview.");
             ShowOriginalPlayer();
+        }
+    }
+
+    private async Task RenderTrimPreviewAsync(CancellationToken token)
+    {
+        string? renderedTrimPreviewPath = null;
+        try
+        {
+            PauseTrimPreview();
+
+            renderedTrimPreviewPath = GetRenderedTrimPreviewPath();
+            await _videoFileTrimmer.TrimAsync(
+                _originalVideoPath!,
+                renderedTrimPreviewPath,
+                TimeSpan.FromSeconds(ViewModel.TrimStartSeconds),
+                TimeSpan.FromSeconds(ViewModel.TrimEndSeconds), token);
+            token.ThrowIfCancellationRequested();
+            await LoadMediaSourceAsync(_renderedTrimMediaPlayer, renderedTrimPreviewPath, token);
+            token.ThrowIfCancellationRequested();
+            DeleteRenderedTrimPreview();
+            _renderedTrimPreviewPath = renderedTrimPreviewPath;
+            renderedTrimPreviewPath = null;
+            _renderedTrimPreviewStartSeconds = ViewModel.TrimStartSeconds;
+            _renderedTrimPreviewEndSeconds = ViewModel.TrimEndSeconds;
+            ShowRenderedTrimPlayer();
         }
         finally
         {
@@ -568,22 +628,18 @@ public sealed partial class VideoEditPage : VideoEditPageBase
             {
                 _scratchArtifactStore.DeleteArtifact(renderedTrimPreviewPath);
             }
-
-            if (renderVersion == _renderedTrimPreviewVersion)
-            {
-                SetTrimPreviewLoading(false);
-            }
         }
     }
 
-    private static async Task LoadMediaSourceAsync(MediaPlayer? mediaPlayer, string filePath)
+    private static async Task LoadMediaSourceAsync(MediaPlayer? mediaPlayer, string filePath, CancellationToken token = default)
     {
         if (mediaPlayer is null)
         {
             return;
         }
 
-        StorageFile file = await StorageFile.GetFileFromPathAsync(filePath);
+        StorageFile file = await StorageFile.GetFileFromPathAsync(filePath).AsTask(token);
+        token.ThrowIfCancellationRequested();
         mediaPlayer.Source = MediaSource.CreateFromStorageFile(file);
     }
 
@@ -603,11 +659,6 @@ public sealed partial class VideoEditPage : VideoEditPageBase
         OriginalVideoPlayer.Visibility = Visibility.Collapsed;
         RenderedTrimVideoPlayer.Visibility = ViewModel.IsMediaReady ? Visibility.Visible : Visibility.Collapsed;
         SyncMediaPositionToPlayhead();
-    }
-
-    private void SetTrimPreviewLoading(bool isLoading)
-    {
-        TrimPreviewLoadingOverlay.Visibility = isLoading ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private string GetRenderedTrimPreviewPath()

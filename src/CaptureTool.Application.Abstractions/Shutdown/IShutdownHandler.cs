@@ -4,5 +4,5 @@ public partial interface IShutdownHandler
 {
     bool IsShuttingDown { get; }
     void Shutdown();
-    bool TryRestart();
+    Task<bool> TryRestartAsync(CancellationToken cancellationToken);
 }

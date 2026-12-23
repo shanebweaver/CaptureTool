@@ -295,6 +295,7 @@ public sealed class AudioCaptureWorkflowTests
 
         workflow.StartCapture();
         workflow.StopCapture();
+        await workflow.PendingAutoSaves;
 
         fileSystem.Verify(
             service => service.CopyFile(
@@ -307,7 +308,7 @@ public sealed class AudioCaptureWorkflowTests
             catalog => catalog.RecordCaptured(audioFile.FilePath, CaptureFileType.Audio),
             Times.Once);
         recentCaptureCatalog.Verify(
-            catalog => catalog.ReplacePath(
+            catalog => catalog.UpdateAutoSavePath(
                 audioFile.FilePath,
                 It.Is<string>(path => path.StartsWith(@"C:\Audio", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".wav"))),
             Times.Once);
@@ -509,7 +510,7 @@ public sealed class AudioCaptureWorkflowTests
     [DataRow(".wav", AudioFileFormat.Wav, false)]
     [DataRow("invalid", AudioFileFormat.Wav, true)]
     [DataRow(null, AudioFileFormat.Wav, false)]
-    public void Recording_UsesStartFormatThroughFinalizationAndAllOutputs(
+    public async Task Recording_UsesStartFormatThroughFinalizationAndAllOutputs(
         string? stored, AudioFileFormat expected, bool autoSave)
     {
         var recorder = new Mock<IAudioRecorder>();
@@ -552,6 +553,7 @@ public sealed class AudioCaptureWorkflowTests
         workflow.ToggleLocalAudio();
         workflow.PauseCapture();
         workflow.StopCapture().FilePath.Should().Be(retained);
+        await workflow.PendingAutoSaves;
 
         order.Should().Equal("finalized", "published", "analysis", "recent");
         settings.Verify(s => s.Get(CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat), Times.Once);
@@ -567,13 +569,13 @@ public sealed class AudioCaptureWorkflowTests
             var saved = (string)copy.Arguments[1]!;
             saved.Should().StartWith(@"C:\Music\").And.EndWith(expected.GetExtension());
             fileSystem.Verify(f => f.CopyFile(retained, saved, false), Times.Once);
-            catalog.Verify(c => c.ReplacePath(retained, saved), Times.Once);
+            catalog.Verify(c => c.UpdateAutoSavePath(retained, saved), Times.Once);
             memory.Verify(m => m.SetPreferredPathAsync(retained, saved, It.IsAny<CancellationToken>()), Times.Once);
         }
         else
         {
             fileSystem.Verify(f => f.CopyFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
-            catalog.Verify(c => c.ReplacePath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            catalog.Verify(c => c.UpdateAutoSavePath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
         workflow.StartCapture();
