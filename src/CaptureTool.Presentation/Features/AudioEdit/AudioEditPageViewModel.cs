@@ -43,7 +43,7 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
     public IRelayCommand CancelSaveCommand { get; }
     private CancellationTokenSource? _saveCancellation;
     public bool IsSaving => _saveCancellation != null;
-    public bool CanSave => IsMediaReady && !IsSaving && AudioPath != null;
+    public bool CanSave => IsMediaReady && !IsSaving && AudioPath != null && !_needsTrimReset;
     public double SaveProgress { get; private set => Set(ref field, value); }
     public IAsyncRelayCommand CopyCommand { get; }
     public IAsyncRelayCommand OpenInClipchampCommand { get; }
@@ -133,7 +133,8 @@ public sealed partial class AudioEditPageViewModel : LoadableViewModelBase<Audio
         _outputFailures = outputFailures;
 
         ToggleTrimModeCommand = new RelayCommand(() => IsInTrimMode = !IsInTrimMode, () => CanTrim);
-        ResetTrimCommand = new RelayCommand(() => SetTrim(null), () => CanTrim && Trim != null);
+        ResetTrimCommand = new RelayCommand(ResetTrim,
+            () => IsMediaReady && !IsSaving && (_needsTrimReset || Trim != null));
         SaveCommand = new AsyncRelayCommand(() => SaveAsync(), () => CanSave, AsyncRelayCommandOptions.FlowExceptionsToTaskScheduler);
         CancelSaveCommand = new RelayCommand(CancelSave, () => _saveCancellation is { IsCancellationRequested: false });
         CopyCommand = new AsyncRelayCommand(() => RunOutputAsync(OutputOperation.Copy, default), () => CanSave,

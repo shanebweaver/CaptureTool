@@ -84,6 +84,43 @@ public sealed class AudioEditPageViewModelWaveformTests
     }
 
     [TestMethod]
+    [DataRow(10019)]
+    [DataRow(5)]
+    public async Task LateMp3DurationKeepsTailOrRequiresExplicitReset(int decodedMs)
+    {
+        var pending = new TaskCompletionSource<AudioWaveformEnvelope>();
+        var source = new Mock<IAudioWaveformSource>();
+        source.Setup(s => s.PrepareAsync("tail.mp3", It.IsAny<CancellationToken>())).Returns(pending.Task);
+        var tasks = new Mock<ITaskEnvironment>();
+        tasks.Setup(t => t.TryExecute(It.IsAny<Action>())).Callback<Action>(a => a()).Returns(true);
+        var copy = new Mock<ICopyAudioFileUseCase>();
+        var save = new Mock<ISaveAudioFileUseCase>();
+        using var editor = CreateViewModel(waveform: new(source.Object, tasks.Object), copy: copy.Object, save: save.Object);
+        editor.Load(new AudioFile("tail.mp3"));
+        editor.ReportMediaOpened(TimeSpan.FromMilliseconds(10031));
+        editor.UpdateTrimStart(editor.AudioDuration);
+        var end = TimeSpan.FromMilliseconds(decodedMs);
+        pending.SetResult(new(end, [new(TimeSpan.Zero, end, .5)]));
+        await editor.WaveformPreparation;
+        editor.HasUnsavedChanges.Should().BeTrue();
+        if (decodedMs < 10)
+        {
+            editor.CopyCommand.CanExecute(null).Should().BeFalse();
+            editor.SaveCommand.CanExecute(null).Should().BeFalse();
+            editor.ResetTrimCommand.CanExecute(null).Should().BeTrue();
+            editor.ResetTrimCommand.Execute(null);
+            editor.CanSave.Should().BeTrue();
+            return;
+        }
+        var expected = new AudioTrimRange(end - TimeSpan.FromMilliseconds(10), end);
+        editor.Trim.Should().Be(expected);
+        await editor.CopyCommand.ExecuteAsync(null);
+        await editor.SaveAsync();
+        copy.Verify(c => c.ExecuteAsync(It.Is<CopyAudioFileRequest>(r => r.Trim == expected), It.IsAny<CancellationToken>()), Times.Once);
+        save.Verify(c => c.ExecuteAsync(It.Is<SaveAudioFileRequest>(r => r.Trim == expected), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
     public async Task WaveformOnlyFailure_DoesNotFailMediaOrDisableTimeline()
     {
         var source = new Mock<IAudioWaveformSource>();
