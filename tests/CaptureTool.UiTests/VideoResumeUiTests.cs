@@ -32,6 +32,9 @@ public sealed partial class ImageEditTextExtractionUiTests
         AutomationElement Element(string id) => WaitForElement(window, automation, id, InteractionTimeout);
         Element("ImageEdit_CommandBar");
         OpenVideoFromFileMenu(app, window, automation, video);
+        string? previewPath = null;
+        string PreviewFile() => Directory.EnumerateDirectories(Path.Combine(folder, "temp", "Scratch"), "video-trim-preview-*")
+            .SelectMany(directory => Directory.EnumerateFiles(directory, "*.mp4")).Single();
         if (trimmed)
         {
             var toggle = Element("VideoEdit_TrimButton").Patterns.Toggle.Pattern;
@@ -43,6 +46,7 @@ public sealed partial class ImageEditTextExtractionUiTests
             WaitFor(() => Element("TimeElapsedElement").Name.EndsWith("0:00:00", StringComparison.Ordinal)
                 && Element("TimeRemainingElement").Name.EndsWith("0:00:08", StringComparison.Ordinal)
                 ? window : null, InteractionTimeout, "eight-second rendered preview");
+            previewPath = PreviewFile();
 
             // A dirty editor is retired when starting a new capture. Keep the saved edit open.
             var save = WaitForElementByName(window, automation, "Save as", InteractionTimeout);
@@ -82,6 +86,8 @@ public sealed partial class ImageEditTextExtractionUiTests
             var current = Element("ProgressSlider").Patterns.RangeValue.Pattern;
             return Math.Abs(current.Value.Value / maximum - .4) < .03 ? window : null;
         }, InteractionTimeout, "restored video position");
+        if (trimmed) Assert.AreEqual(previewPath, PreviewFile(), "Resume must reuse the completed preview.");
+        Assert.AreEqual("Play", Element("PlayPauseButton").Name);
         Element("PlayPauseButton").Patterns.Invoke.Pattern.Invoke();
         WaitFor(() => Element("ProgressSlider").Patterns.RangeValue.Pattern.Value.Value > maximum * .5 ? window : null,
             InteractionTimeout, "media clock advancing after returning from selection");

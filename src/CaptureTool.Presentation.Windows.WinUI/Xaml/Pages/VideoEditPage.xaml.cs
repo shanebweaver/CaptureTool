@@ -231,13 +231,34 @@ public sealed partial class VideoEditPage : VideoEditPageBase
         int version = ++_sourceVersion;
         try
         {
+            if (filePath == _originalVideoPath && _isRenderedTrimPlayerActive &&
+                !ViewModel.IsInTrimMode && IsRenderedTrimPreviewCurrent() &&
+                _renderedTrimPreviewPath is { } previewPath)
+            {
+                // Suspension clears the players but leaves the completed preview leased.
+                // Reattach both sources so entering trim mode can switch back immediately.
+                try
+                {
+                    var preview = await StorageFile.GetFileFromPathAsync(previewPath);
+                    if (version != _sourceVersion) return;
+                    if (previewPath == _renderedTrimPreviewPath && _renderedTrimMediaPlayer != null)
+                    {
+                        _renderedTrimMediaPlayer.Source = MediaSource.CreateFromStorageFile(preview);
+                        await AttachOriginalSourceAsync(filePath, version);
+                        return;
+                    }
+                }
+                catch (FileNotFoundException) when (version == _sourceVersion && !File.Exists(previewPath))
+                {
+                    // Fall through to rendering if the cached preview disappeared.
+                }
+            }
+
             _originalVideoPath = filePath;
             _hasLoadedOriginalDuration = ViewModel.VideoDurationSeconds > 0;
             _renderedTrimPreviewVersion++;
             DeleteRenderedTrimPreview();
-            StorageFile file = await StorageFile.GetFileFromPathAsync(filePath);
-            if (version != _sourceVersion || _originalMediaPlayer is null) return;
-            _originalMediaPlayer.Source = MediaSource.CreateFromStorageFile(file);
+            if (!await AttachOriginalSourceAsync(filePath, version)) return;
             if (!ViewModel.IsInTrimMode && ViewModel.IsTrimmed)
             {
                 await UpdateRenderedTrimPreviewAsync();
@@ -253,6 +274,14 @@ public sealed partial class VideoEditPage : VideoEditPageBase
             _logService.LogException(exception, "Failed to initialize video playback.");
             ViewModel.ReportMediaFailed(MediaFailureCategory.FileUnavailable);
         }
+    }
+
+    private async Task<bool> AttachOriginalSourceAsync(string filePath, int version)
+    {
+        StorageFile file = await StorageFile.GetFileFromPathAsync(filePath);
+        if (version != _sourceVersion || _originalMediaPlayer is null) return false;
+        _originalMediaPlayer.Source = MediaSource.CreateFromStorageFile(file);
+        return true;
     }
 
     private bool IsCurrentPlayer(MediaPlayer player) =>
@@ -272,6 +301,11 @@ public sealed partial class VideoEditPage : VideoEditPageBase
             if (sender == _originalMediaPlayer)
             {
                 ViewModel.ReportMediaOpened();
+                if (_isRenderedTrimPlayerActive && _renderedTrimMediaPlayer?.Source != null)
+                {
+                    ShowRenderedTrimPlayer();
+                    return;
+                }
             }
             SyncMediaPositionToPlayhead();
         });
