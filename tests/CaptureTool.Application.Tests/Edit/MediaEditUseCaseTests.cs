@@ -233,6 +233,31 @@ public sealed class MediaEditUseCaseTests
     }
 
     [TestMethod]
+    [DataRow(3, 3)]
+    [DataRow(3, 1)]
+    [DataRow(-1, 3)]
+    [DataRow(1, null)]
+    [DataRow(null, 3)]
+    public async Task InvalidVideoRangeCannotPublishTheWholeSource(int? from, int? to)
+    {
+        string path = await CreateTempFileAsync("source.mp4", "video");
+        var clipboard = new Mock<IClipboardService>();
+        var picker = new Mock<IFilePickerService>();
+        var trimmer = Mock.Of<IVideoFileTrimmer>();
+        var copy = new CopyVideoFileUseCase(clipboard.Object, Mock.Of<IScratchArtifactStore>(), trimmer,
+            TestFileSystem.Instance, TestUseCaseExecutor.Instance);
+        var save = new SaveVideoFileUseCase(picker.Object, trimmer, TestFileSystem.Instance,
+            TestUseCaseExecutor.Instance, CreateFileWriter());
+        TimeSpan? start = from.HasValue ? TimeSpan.FromSeconds(from.Value) : null;
+        TimeSpan? end = to.HasValue ? TimeSpan.FromSeconds(to.Value) : null;
+        var token = TestContext.CancellationToken;
+        await Assert.ThrowsAsync<InvalidDataException>(() => copy.ExecuteAsync(new(path, start, end), token));
+        await Assert.ThrowsAsync<OutputOperationException>(() => save.ExecuteAsync(new(path, start, end), token));
+        picker.VerifyNoOtherCalls();
+        clipboard.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
     public async Task CopyVideoFileUseCase_WithoutTrim_CopiesOriginalVideoToClipboard()
     {
         string videoPath = await CreateTempFileAsync("source.mp4", "video");

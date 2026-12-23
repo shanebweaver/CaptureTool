@@ -54,7 +54,7 @@ internal sealed class CopyVideoFileUseCase : ICopyVideoFileUseCase
                 }
 
                 string clipboardVideoPath = request.VideoPath;
-                if (TryGetTrim(request, out TimeSpan trimStart, out TimeSpan trimEnd))
+                if (VideoTrimRange.FromBounds(request.TrimStart, request.TrimEnd) is { } range)
                 {
                     clipboardVideoPath = _scratchArtifactStore.CreateLeasedArtifactPath("clipboard-video-trim", ".mp4");
 
@@ -63,8 +63,8 @@ internal sealed class CopyVideoFileUseCase : ICopyVideoFileUseCase
                         await _videoFileTrimmer.TrimAsync(
                             request.VideoPath,
                             clipboardVideoPath,
-                            trimStart,
-                            trimEnd,
+                            range.Start,
+                            range.End,
                             cancellationToken);
                     }
                     catch
@@ -115,14 +115,5 @@ internal sealed class CopyVideoFileUseCase : ICopyVideoFileUseCase
         {
             _logService?.LogException(exception, "Failed to update the clipboard video scratch lease.");
         }
-    }
-
-    private static bool TryGetTrim(CopyVideoFileRequest request, out TimeSpan trimStart, out TimeSpan trimEnd)
-    {
-        trimStart = request.TrimStart.GetValueOrDefault();
-        trimEnd = request.TrimEnd.GetValueOrDefault();
-        return request.TrimStart.HasValue &&
-            request.TrimEnd.HasValue &&
-            trimEnd > trimStart;
     }
 }
