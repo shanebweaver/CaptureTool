@@ -8,7 +8,8 @@ namespace CaptureTool.Tests.Fixtures;
 internal static class VideoAudioFixture
 {
     // Distinct colors let frame tests distinguish the 2–7 second selection from either end.
-    public static async Task CreateAsync(string videoPath, CancellationToken token, bool withAudio = true)
+    public static async Task CreateAsync(string videoPath, CancellationToken token, bool withAudio = true,
+        TimeSpan audioDelay = default)
     {
         var composition = new MediaComposition();
         composition.Clips.Add(MediaClip.CreateFromColor(global::Windows.UI.Color.FromArgb(255, 42, 82, 120),
@@ -23,7 +24,9 @@ internal static class VideoAudioFixture
             string audio = Path.ChangeExtension(videoPath, ".tones.wav");
             WriteTones(audio);
             var source = await StorageFile.GetFileFromPathAsync(audio).AsTask(token);
-            composition.BackgroundAudioTracks.Add(await BackgroundAudioTrack.CreateFromFileAsync(source).AsTask(token));
+            var track = await BackgroundAudioTrack.CreateFromFileAsync(source).AsTask(token);
+            track.Delay = audioDelay;
+            composition.BackgroundAudioTracks.Add(track);
         }
         else profile.Audio = null;
 

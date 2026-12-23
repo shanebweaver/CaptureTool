@@ -78,6 +78,25 @@ public sealed class VideoAudioExportTests
     }
 
     [TestMethod]
+    [DataRow(AudioFileFormat.Wav)]
+    [DataRow(AudioFileFormat.Mp3)]
+    public async Task CutPreservesTheOffsetOfADelayedSoundtrack(AudioFileFormat format)
+    {
+        var token = TestContext.CancellationToken;
+        string video = Path.Combine(_folder.FullName, "delayed.mp4");
+        await VideoAudioFixture.CreateAsync(video, token, audioDelay: TimeSpan.FromSeconds(1));
+        string output = Path.Combine(_folder.FullName, "selection" + format.GetExtension());
+        await new WindowsAudioExportService().ExportAsync(new ExportVideoAudioRequest(video,
+            TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2)), new(output, format), token);
+        var audio = new DecodedAudio();
+        WindowsPcmReader.Read(output, format, audio, token);
+
+        audio.Duration.Should().BeApproximately(1.5, .12);
+        audio.FirstStrongSampleSeconds.Should().BeApproximately(.5, .06);
+        audio.FrequencyAt(.75).Should().BeApproximately(440, 5);
+    }
+
+    [TestMethod]
     public async Task CancelingMidExportPreservesTheConfirmedDestination()
     {
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
@@ -160,6 +179,7 @@ public sealed class VideoAudioExportTests
         private PcmFormat _format;
         public double Duration => _samples.Count / (double)_format.Rate;
         public double StrongSampleDuration => _samples.Count(x => Math.Abs((int)x) > 4000) / (double)_format.Rate;
+        public double FirstStrongSampleSeconds => _samples.FindIndex(x => Math.Abs((int)x) > 4000) / (double)_format.Rate;
         public void Begin(PcmFormat format) => _format = format;
         public void Write(ReadOnlySpan<short> samples, long timestamp, CancellationToken token)
         {
