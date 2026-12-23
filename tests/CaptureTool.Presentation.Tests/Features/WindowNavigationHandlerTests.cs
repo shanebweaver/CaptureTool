@@ -150,6 +150,7 @@ public sealed class WindowNavigationHandlerTests
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(f.OpenSelection);
         Assert.IsTrue(f.MainVisible);
         Assert.IsFalse(f.MainExcluded);
+        f.Main.Verify(x => x.ResumeMediaPlayback(), Times.Once);
         Assert.AreEqual(NavigationRoute.Home, f.Service.CurrentRequest?.Route);
         f.Factory.Setup(x => x.CreateSelection(It.IsAny<CaptureOptions>())).Returns(f.Selection.Object);
         Assert.AreEqual(NavigationResult.Accepted, await f.OpenSelection());
@@ -180,6 +181,7 @@ public sealed class WindowNavigationHandlerTests
             f.Service.NavigateAsync(NavigationRoute.SelectionOverlay, CaptureOptions.VideoDefault, cancellationToken: cancellation.Token));
         Assert.IsTrue(f.MainVisible);
         Assert.IsFalse(f.MainExcluded);
+        f.Main.Verify(x => x.ResumeMediaPlayback(), Times.Once);
         f.Factory.Verify(x => x.CreateSelection(It.IsAny<CaptureOptions>()), Times.Never);
         f.Telemetry.Verify(x => x.TrackEvent(OverlayTelemetry.Failed, It.IsAny<IReadOnlyDictionary<string, object?>?>()), Times.Never);
     }
