@@ -65,6 +65,31 @@ public sealed class LocalFileSystemTests
     }
 
     [TestMethod]
+    public async Task CopyFileAsync_PreservesSourceAndHonorsCancellation()
+    {
+        var files = new LocalFileSystem();
+        string root = Directory.CreateTempSubdirectory().FullName;
+        string source = Path.Combine(root, "source.mp4");
+        string destination = Path.Combine(root, "working.mp4");
+        try
+        {
+            byte[] content = new byte[256 * 1024];
+            Random.Shared.NextBytes(content);
+            await File.WriteAllBytesAsync(source, content, TestContext.CancellationToken);
+            await Assert.ThrowsAsync<OperationCanceledException>(() =>
+                files.CopyFileAsync(source, destination, new CancellationToken(true)));
+            Assert.IsFalse(File.Exists(destination));
+            await files.CopyFileAsync(source, destination, TestContext.CancellationToken);
+            CollectionAssert.AreEqual(content, await File.ReadAllBytesAsync(destination, TestContext.CancellationToken));
+            CollectionAssert.AreEqual(content, await File.ReadAllBytesAsync(source, TestContext.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public async Task FileAndDirectoryOperations_RoundTrip()
     {
         var fileSystem = new LocalFileSystem();

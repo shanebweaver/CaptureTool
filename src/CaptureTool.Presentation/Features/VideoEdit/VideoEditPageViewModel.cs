@@ -24,7 +24,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CaptureTool.Presentation.Features.VideoEdit;
 
-public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<VideoFile>, IEditableSession
+public sealed partial class VideoEditPageViewModel : AsyncLoadableViewModelBase<VideoFile>, IEditableSession
 {
     public string? DetailsSourcePath { get; private set => Set(ref field, value); }
     private VideoFile? _loadedFile;
@@ -309,10 +309,16 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         VideoSuperResolutionStatusMessage = string.Empty;
     }
 
-    public override void Load(VideoFile video)
+    public override async Task LoadAsync(VideoFile video, CancellationToken cancellationToken)
     {
         ThrowIfNotReadyToLoad();
-        MediaWorkingCopy.RestoreIfMissing(video, video.PersistentFilePath, _fileSystem, _scratchArtifactStore);
+        await MediaWorkingCopy.RestoreIfMissingAsync(video, video.PersistentFilePath, _fileSystem, _scratchArtifactStore, cancellationToken);
+        Load(video);
+    }
+
+    internal void Load(VideoFile video)
+    {
+        ThrowIfNotReadyToLoad();
         _loadedFile = video;
         StartLoading();
 
@@ -345,7 +351,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         }
 
         UpdateVideoSuperResolutionAvailability();
-        base.Load(video);
+        LoadingComplete();
         TrackEditorOpened();
     }
 

@@ -7,6 +7,7 @@ using CaptureTool.Application.Abstractions.Library.RecentCaptures.OpenRecentCapt
 using CaptureTool.Application.Abstractions.Navigation;
 using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
+using CaptureTool.Application.Storage;
 using CaptureTool.Application.UseCases;
 using CaptureTool.Domain.Capture;
 using CaptureTool.Domain.FileSystem;
@@ -71,11 +72,9 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
                 bool opened = await _navigationCoordinator.ExecuteTransitionAsync(
                     async token =>
                     {
-                        string workingFilePath = PrepareWorkingFile(request.FilePath);
-                        bool navigated;
-                        try
-                        {
-                            navigated = fileType switch
+                        bool navigated = await EditorWorkingCopy.OpenAsync(
+                            _fileSystem, _scratchArtifactStore, request.FilePath, "recent-capture-working-copy",
+                            async workingFilePath => fileType switch
                             {
                                 CaptureFileType.Audio => (await _goToAudioEdit.ExecuteAsync(
                                     new OpenAudioEditPageRequest(new AudioFile(workingFilePath, request.FilePath)),
@@ -87,18 +86,7 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
                                     new OpenVideoEditPageRequest(new VideoFile(workingFilePath, request.FilePath)),
                                     token)).Value?.Succeeded == true,
                                 _ => false
-                            };
-                        }
-                        catch
-                        {
-                            _scratchArtifactStore.DeleteArtifact(workingFilePath);
-                            throw;
-                        }
-
-                        if (!navigated)
-                        {
-                            _scratchArtifactStore.DeleteArtifact(workingFilePath);
-                        }
+                            }, token);
 
                         if (navigated)
                         {
@@ -112,20 +100,5 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
                 return new OpenRecentCaptureResponse(opened);
             },
             cancellationToken: cancellationToken);
-    }
-
-    private string PrepareWorkingFile(string sourcePath)
-    {
-        string workingFilePath = _scratchArtifactStore.CreateLeasedArtifactPath("recent-capture-working-copy", Path.GetExtension(sourcePath));
-        try
-        {
-            _fileSystem.CopyFile(sourcePath, workingFilePath, true);
-            return workingFilePath;
-        }
-        catch
-        {
-            _scratchArtifactStore.DeleteArtifact(workingFilePath);
-            throw;
-        }
     }
 }

@@ -154,7 +154,7 @@ public sealed class AudioEditPageViewModelWaveformTests
     [TestMethod]
     [DataRow(".wav")]
     [DataRow(".MP3")]
-    public void Load_AfterPreviousEditorDisposed_ShouldRecreateWorkingCopy(string extension)
+    public async Task LoadAsync_AfterPreviousEditorDisposed_ShouldRecreateWorkingCopy(string extension)
     {
         var existingFiles = new HashSet<string> { "scratch\\working" + extension, "recordings\\source" + extension };
         var files = new Mock<IFileSystem>();
@@ -167,17 +167,17 @@ public sealed class AudioEditPageViewModelWaveformTests
             .Returns("scratch\\restored" + extension);
         var navigationFile = new AudioFile("scratch\\working" + extension, "recordings\\source" + extension);
         var previous = CreateViewModel(scratchArtifactStore: scratchArtifactStore.Object, fileSystem: files.Object);
-        previous.Load(navigationFile);
-        files.Verify(service => service.CopyFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
+        await previous.LoadAsync(navigationFile, CancellationToken.None);
+        files.Verify(service => service.CopyFileAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         previous.Dispose();
 
         var reopened = CreateViewModel(scratchArtifactStore: scratchArtifactStore.Object, fileSystem: files.Object);
-        reopened.Load(navigationFile);
+        await reopened.LoadAsync(navigationFile, CancellationToken.None);
 
         reopened.AudioPath.Should().Be("scratch\\restored" + extension);
         reopened.DetailsSourcePath.Should().Be("recordings\\source" + extension);
         navigationFile.FilePath.Should().Be("scratch\\restored" + extension);
-        files.Verify(service => service.CopyFile("recordings\\source" + extension, "scratch\\restored" + extension, true), Times.Once);
+        files.Verify(service => service.CopyFileAsync("recordings\\source" + extension, "scratch\\restored" + extension, It.IsAny<CancellationToken>()), Times.Once);
         reopened.Dispose();
         scratchArtifactStore.Verify(store => store.DeleteArtifact("scratch\\working" + extension), Times.Once);
         scratchArtifactStore.Verify(store => store.DeleteArtifact("scratch\\restored" + extension), Times.Once);
@@ -185,11 +185,11 @@ public sealed class AudioEditPageViewModelWaveformTests
     }
 
     [TestMethod]
-    public void Load_WhenRestoringWorkingCopyFails_ShouldReleaseIncompleteCopy()
+    public async Task LoadAsync_WhenRestoringWorkingCopyFails_ShouldReleaseIncompleteCopy()
     {
         var files = new Mock<IFileSystem>();
         files.Setup(service => service.FileExists("recordings\\source.wav")).Returns(true);
-        files.Setup(service => service.CopyFile("recordings\\source.wav", "scratch\\restored.wav", true))
+        files.Setup(service => service.CopyFileAsync("recordings\\source.wav", "scratch\\restored.wav", It.IsAny<CancellationToken>()))
             .Throws(new IOException("Copy failed."));
         var scratchArtifactStore = new Mock<IScratchArtifactStore>();
         scratchArtifactStore.Setup(store => store.CreateLeasedArtifactPath(It.IsAny<string>(), ".wav"))
@@ -197,11 +197,35 @@ public sealed class AudioEditPageViewModelWaveformTests
         var navigationFile = new AudioFile("scratch\\working.wav", "recordings\\source.wav");
         using var viewModel = CreateViewModel(scratchArtifactStore: scratchArtifactStore.Object, fileSystem: files.Object);
 
-        Action load = () => viewModel.Load(navigationFile);
+        Func<Task> load = () => viewModel.LoadAsync(navigationFile, CancellationToken.None);
 
-        load.Should().Throw<IOException>().WithMessage("Copy failed.");
+        await load.Should().ThrowAsync<IOException>().WithMessage("Copy failed.");
         navigationFile.FilePath.Should().Be("scratch\\working.wav");
         scratchArtifactStore.Verify(store => store.DeleteArtifact("scratch\\restored.wav"), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_NavigatingAwayDuringRestore_ReleasesLateCopyWithoutChangingHistory()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var copied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var files = new Mock<IFileSystem>();
+        files.Setup(service => service.FileExists("recording.wav")).Returns(true);
+        files.Setup(service => service.CopyFileAsync("recording.wav", "new.wav", cancellation.Token))
+            .Returns(copied.Task);
+        var scratch = new Mock<IScratchArtifactStore>();
+        scratch.Setup(store => store.CreateLeasedArtifactPath(It.IsAny<string>(), ".wav")).Returns("new.wav");
+        var entry = new AudioFile("missing.wav", "recording.wav");
+        using var editor = CreateViewModel(scratchArtifactStore: scratch.Object, fileSystem: files.Object);
+
+        Task loading = editor.LoadAsync(entry, cancellation.Token);
+        loading.IsCompleted.Should().BeFalse();
+        cancellation.Cancel();
+        copied.SetResult();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => loading);
+        entry.FilePath.Should().Be("missing.wav");
+        scratch.Verify(store => store.DeleteArtifact("new.wav"), Times.Once);
     }
 
     [TestMethod]

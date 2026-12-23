@@ -31,6 +31,18 @@ public sealed class LocalFileSystem : IFileSystem
     public void CopyFile(string sourcePath, string destinationPath, bool overwrite) =>
         File.Copy(sourcePath, destinationPath, overwrite);
 
+    public Task CopyFileAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken) =>
+        // Opening either stream can block on slow storage even when using async handles.
+        Task.Run(async () =>
+        {
+            await using FileStream source = new(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            cancellationToken.ThrowIfCancellationRequested();
+            await using FileStream destination = new(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None,
+                4096, FileOptions.Asynchronous);
+            await source.CopyToAsync(destination, cancellationToken);
+        }, cancellationToken);
+
     public void DeleteFile(string filePath) => File.Delete(filePath);
 
     public void DeleteDirectory(string folderPath, bool recursive) =>
