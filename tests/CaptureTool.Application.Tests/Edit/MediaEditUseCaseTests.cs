@@ -293,6 +293,26 @@ public sealed class MediaEditUseCaseTests
     }
 
     [TestMethod]
+    [DataRow(".wmv")]
+    [DataRow(".avi")]
+    [DataRow(".MOV")]
+    public async Task SavingAnotherContainerAsMp4RendersTheEntireVideo(string extension)
+    {
+        string source = await CreateTempFileAsync("source" + extension, "video");
+        string destination = Path.Combine(CreateTestFolder(), "saved.mp4");
+        var picker = new Mock<IFilePickerService>();
+        picker.Setup(p => p.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos))
+            .ReturnsAsync(new FileReference(destination));
+        var renderer = new Mock<IVideoFileTrimmer>();
+        var writer = new Mock<IOutputFileWriter>();
+        var useCase = new SaveVideoFileUseCase(picker.Object, renderer.Object, TestFileSystem.Instance,
+            TestUseCaseExecutor.Instance, writer.Object);
+        await useCase.ExecuteAsync(new(source), TestContext.CancellationToken);
+        renderer.Verify(r => r.RenderMp4Async(source, destination, TestContext.CancellationToken), Times.Once);
+        writer.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
     public async Task SaveVideoFileUseCase_WithoutTrim_CopiesFile()
     {
         string videoPath = await CreateTempFileAsync("source.mp4", "video");

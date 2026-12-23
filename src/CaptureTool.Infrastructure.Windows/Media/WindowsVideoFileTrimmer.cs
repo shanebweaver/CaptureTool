@@ -10,17 +10,24 @@ namespace CaptureTool.Infrastructure.Windows.Media;
 
 public sealed class WindowsVideoFileTrimmer(IScratchArtifactStore scratch, IOutputFileWriter writer) : IVideoFileTrimmer
 {
-    public async Task TrimAsync(
+    public Task RenderMp4Async(string sourcePath, string destinationPath, CancellationToken cancellationToken = default)
+        => RenderAsync(sourcePath, destinationPath, TimeSpan.Zero, null, cancellationToken);
+
+    public Task TrimAsync(
         string sourcePath,
         string destinationPath,
         TimeSpan trimStart,
         TimeSpan trimEnd,
         CancellationToken cancellationToken = default)
+        => RenderAsync(sourcePath, destinationPath, trimStart, trimEnd, cancellationToken);
+
+    private async Task RenderAsync(string sourcePath, string destinationPath, TimeSpan trimStart,
+        TimeSpan? trimEnd, CancellationToken cancellationToken)
     {
-        StorageFile sourceFile = await StorageFile.GetFileFromPathAsync(sourcePath);
-        MediaClip clip = await MediaClip.CreateFromFileAsync(sourceFile);
+        StorageFile sourceFile = await StorageFile.GetFileFromPathAsync(sourcePath).AsTask(cancellationToken);
+        MediaClip clip = await MediaClip.CreateFromFileAsync(sourceFile).AsTask(cancellationToken);
         TimeSpan normalizedTrimStart = Max(TimeSpan.Zero, trimStart);
-        TimeSpan normalizedTrimEnd = Min(clip.OriginalDuration, trimEnd);
+        TimeSpan normalizedTrimEnd = Min(clip.OriginalDuration, trimEnd ?? clip.OriginalDuration);
 
         if (normalizedTrimEnd <= normalizedTrimStart)
         {
