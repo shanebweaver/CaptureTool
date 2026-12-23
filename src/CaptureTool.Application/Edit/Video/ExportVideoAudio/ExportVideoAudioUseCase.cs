@@ -24,9 +24,7 @@ internal sealed class ExportVideoAudioUseCase(
             {
                 if (string.IsNullOrWhiteSpace(request.VideoPath) || !files.FileExists(request.VideoPath))
                     throw new FileNotFoundException("The source video is unavailable.");
-                if (request.TrimStart.HasValue != request.TrimEnd.HasValue ||
-                    request.TrimStart < TimeSpan.Zero || request.TrimEnd <= request.TrimStart)
-                    throw new InvalidDataException("The selected range is empty or invalid.");
+                VideoTrimRange.FromBounds(request.TrimStart, request.TrimEnd);
 
                 bool hasAudio = await exporter.HasAudioAsync(request.VideoPath, token);
                 token.ThrowIfCancellationRequested();

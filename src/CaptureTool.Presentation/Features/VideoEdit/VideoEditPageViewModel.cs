@@ -44,6 +44,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
 
 
     private const double TrimComparisonToleranceSeconds = 0.01;
+    private const double MinimumSelectionSeconds = 0.01;
 
     private enum VideoVariant
     {
@@ -215,8 +216,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
     }
 
     public bool IsTrimmed => VideoDurationSeconds > 0 &&
-        (TrimStartSeconds > TrimComparisonToleranceSeconds ||
-            TrimEndSeconds < VideoDurationSeconds - TrimComparisonToleranceSeconds);
+        (TrimStartSeconds > 0 || TrimEndSeconds < VideoDurationSeconds);
 
     private readonly ISaveVideoFileUseCase _saveAction;
     private readonly ISaveVideoFrameUseCase _saveFrame;
@@ -428,7 +428,7 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
 
     public void UpdateTrimStart(double seconds)
     {
-        TrimStartSeconds = Math.Clamp(seconds, 0, TrimEndSeconds);
+        TrimStartSeconds = Math.Clamp(seconds, 0, Math.Max(0, TrimEndSeconds - MinimumSelectionSeconds));
         KeepPlayheadInTrimRange();
         RaisePropertyChanged(nameof(IsTrimmed));
         OnTrimChanged();
@@ -436,7 +436,8 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
 
     public void UpdateTrimEnd(double seconds)
     {
-        TrimEndSeconds = Math.Clamp(seconds, TrimStartSeconds, VideoDurationSeconds);
+        double minimumEnd = Math.Min(VideoDurationSeconds, TrimStartSeconds + MinimumSelectionSeconds);
+        TrimEndSeconds = Math.Clamp(seconds, minimumEnd, VideoDurationSeconds);
         KeepPlayheadInTrimRange();
         RaisePropertyChanged(nameof(IsTrimmed));
         OnTrimChanged();

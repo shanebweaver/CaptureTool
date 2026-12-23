@@ -51,16 +51,17 @@ internal sealed class SaveVideoFileUseCase : ISaveVideoFileUseCase
                 {
                     if (string.IsNullOrEmpty(request.VideoPath) || !_fileSystem.FileExists(request.VideoPath))
                         throw new FileNotFoundException("The source video is unavailable.");
+                    var trim = VideoTrimRange.FromBounds(request.TrimStart, request.TrimEnd);
                     var name = _names == null ? null : await _names.GetNameAsync(request.SourcePath ?? request.VideoPath, cancellationToken);
                     stage = TelemetryFailureStages.PickDestination;
                     FileReference? file = await _filePickerService.PickSaveFileAsync(FilePickerType.Video, UserFolder.Videos, name?.SuggestedFileName());
                     if (file is null) throw new OperationCanceledException("The save picker was dismissed.");
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    if (TryGetTrim(request, out TimeSpan trimStart, out TimeSpan trimEnd))
+                    if (trim is { } range)
                     {
                         stage = TelemetryFailureStages.Render;
-                        await _videoFileTrimmer.TrimAsync(request.VideoPath, file.FilePath, trimStart, trimEnd, cancellationToken);
+                        await _videoFileTrimmer.TrimAsync(request.VideoPath, file.FilePath, range.Start, range.End, cancellationToken);
                     }
                     else if (!string.Equals(Path.GetFullPath(request.VideoPath), Path.GetFullPath(file.FilePath), StringComparison.OrdinalIgnoreCase))
                     {
@@ -76,14 +77,5 @@ internal sealed class SaveVideoFileUseCase : ISaveVideoFileUseCase
                 }
             },
             cancellationToken: cancellationToken);
-    }
-
-    private static bool TryGetTrim(SaveVideoFileRequest request, out TimeSpan trimStart, out TimeSpan trimEnd)
-    {
-        trimStart = request.TrimStart.GetValueOrDefault();
-        trimEnd = request.TrimEnd.GetValueOrDefault();
-        return request.TrimStart.HasValue &&
-            request.TrimEnd.HasValue &&
-            trimEnd > trimStart;
     }
 }
