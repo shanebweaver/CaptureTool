@@ -21,7 +21,10 @@ public sealed class WindowsVideoFrameReaderTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public async Task ReopenedTrimCanSaveTheLastFrameAtItsReportedDuration()
+    [DataRow(2000, 7000, 180, 50)]
+    [DataRow(1250, 8580, 20, 170)]
+    public async Task ReopenedTrimCanSaveTheLastFrameAtItsReportedDuration(
+        int startMs, int endMs, int red, int green)
     {
         var token = TestContext.CancellationToken;
         var folder = Directory.CreateTempSubdirectory("TrimEnd-");
@@ -34,15 +37,15 @@ public sealed class WindowsVideoFrameReaderTests
             scratch.Setup(s => s.CreateLeasedArtifactPath("video-export", ".mp4"))
                 .Returns(Path.Combine(folder.FullName, "stage.mp4"));
             var trimmer = new WindowsVideoFileTrimmer(scratch.Object, new WindowsOutputFileWriter());
-            await trimmer.TrimAsync(source, trimmed, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(7), token);
+            await trimmer.TrimAsync(source, trimmed, TimeSpan.FromMilliseconds(startMs), TimeSpan.FromMilliseconds(endMs), token);
             var file = await StorageFile.GetFileFromPathAsync(trimmed).AsTask(token);
             var clip = await MediaClip.CreateFromFileAsync(file).AsTask(token);
             using var frame = await new WindowsVideoFrameReader().ReadAsync(trimmed, clip.OriginalDuration, token);
             using var image = await frame.EncodeAsync(VideoFrameImageFormat.Png, token);
             using var bitmap = new Bitmap(image);
             var pixel = bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2);
-            ((int)pixel.R).Should().BeInRange(160, 200);
-            ((int)pixel.G).Should().BeInRange(30, 70);
+            ((int)pixel.R).Should().BeInRange(red - 20, red + 20);
+            ((int)pixel.G).Should().BeInRange(green - 20, green + 20);
         }
         finally
         {
