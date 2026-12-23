@@ -202,6 +202,7 @@ public sealed class AudioCapturePageViewModelWaveformTests
 
     private sealed class TestAudioCaptureState : IAudioCaptureState
     {
+        public Task PendingAutoSaves => Task.CompletedTask;
         public event EventHandler<AudioCaptureStateChange>? CaptureStateChanged;
         public event EventHandler<bool>? MutedStateChanged
         {

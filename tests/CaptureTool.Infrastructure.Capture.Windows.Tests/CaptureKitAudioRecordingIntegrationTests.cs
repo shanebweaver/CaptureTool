@@ -144,6 +144,7 @@ public sealed class CaptureKitAudioRecordingIntegrationTests
             workflow.PauseCapture();
             await WaitFor(() => received.Count >= paused + 10);
             string path = workflow.StopCapture().FilePath;
+            await workflow.PendingAutoSaves;
 
             Path.GetDirectoryName(path).Should().Be(retained);
             path.Should().EndWith(format.GetExtension());

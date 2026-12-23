@@ -24,6 +24,13 @@ internal sealed class AudioCapturePostProcessor
     private readonly ITelemetryService? _telemetryService;
     private readonly CaptureAnalysisIntake? _analysis;
     private readonly IOutputFailureNotifier? _outputFailures;
+    private readonly Lock _saveLock = new();
+    private Task _pendingAutoSaves = Task.CompletedTask;
+
+    public Task PendingAutoSaves
+    {
+        get { lock (_saveLock) return _pendingAutoSaves; }
+    }
 
     public AudioCapturePostProcessor(
         IClipboardService clipboardService,
@@ -55,7 +62,12 @@ internal sealed class AudioCapturePostProcessor
     {
         Task registration = _analysis?.RegisterAsync(audioFile.FilePath, CaptureFileType.Audio) ?? Task.CompletedTask;
         _recentCaptureCatalog.RecordCaptured(audioFile.FilePath, CaptureFileType.Audio);
-        _ = AutoSaveAudioAsync(audioFile, registration);
+        Task saving = AutoSaveAudioAsync(audioFile.FilePath, registration);
+        lock (_saveLock)
+        {
+            // A second recording can finish while an earlier copy is still in progress.
+            _pendingAutoSaves = _pendingAutoSaves.IsCompleted ? saving : Task.WhenAll(_pendingAutoSaves, saving);
+        }
         AutoCopyAudio(audioFile);
     }
 
@@ -89,7 +101,7 @@ internal sealed class AudioCapturePostProcessor
         });
     }
 
-    private async Task AutoSaveAudioAsync(AudioFile audioFile, Task registration)
+    private async Task AutoSaveAudioAsync(string sourcePath, Task registration)
     {
         try
         {
@@ -105,21 +117,21 @@ internal sealed class AudioCapturePostProcessor
                 audioFolder = _storageService.GetSystemDefaultMusicFolderPath();
             }
 
-            var format = AudioFileFormats.FromExtension(Path.GetExtension(audioFile.FilePath))
+            var format = AudioFileFormats.FromExtension(Path.GetExtension(sourcePath))
                 ?? throw new InvalidDataException("The completed recording has an unknown audio format.");
-            string newFilePath = _fileAllocator.CopyToUniqueFile(
-                audioFile.FilePath,
-                audioFolder,
-                () => _fileNameGenerator.GetNewCaptureFileName(format));
+            string fileName = _fileNameGenerator.GetNewCaptureFileName(format);
+            int attempt = 0;
+            string NextName() => attempt++ == 0 ? fileName : _fileNameGenerator.GetNewCaptureFileName(format);
+            string newFilePath = await Task.Run(() => _fileAllocator.CopyToUniqueFile(sourcePath, audioFolder, NextName));
             TrackOutput("auto_save", TelemetryOutcomes.Succeeded);
             try
             {
                 if (_analysis != null)
                 {
-                    await _analysis.SavedAsync(registration, audioFile.FilePath, newFilePath).ConfigureAwait(false);
+                    await _analysis.SavedAsync(registration, sourcePath, newFilePath);
                 }
 
-                _recentCaptureCatalog.ReplacePath(audioFile.FilePath, newFilePath);
+                _recentCaptureCatalog.ReplacePath(sourcePath, newFilePath);
             }
             catch (Exception exception)
             {

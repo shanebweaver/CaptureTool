@@ -20,4 +20,5 @@ public interface IAudioCaptureState
     bool IsDesktopAudioEnabled { get; }
     string? SelectedAudioInputSourceId { get; }
     AudioCaptureState CaptureState { get; }
+    Task PendingAutoSaves { get; }
 }

@@ -69,6 +69,25 @@ public sealed class WindowsShutdownHandlerTests
     }
 
     [TestMethod]
+    public async Task Shutdown_WaitsForAudioSavesBeforeStoppingCaptureMemory()
+    {
+        var save = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var memory = new Mock<ICaptureMemoryService>();
+        bool exited = false;
+        var handler = new WindowsShutdownHandler(Mock.Of<ILogService>(), Mock.Of<ICancellationService>(),
+            captureMemory: memory.Object, exitApplication: () => exited = true, finishAudioSaves: () => save.Task);
+
+        handler.Shutdown();
+        memory.Verify(m => m.StopAsync(), Times.Never);
+        exited.Should().BeFalse();
+
+        save.SetResult();
+        await handler.ShutdownCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+        memory.Verify(m => m.StopAsync(), Times.Once);
+        exited.Should().BeTrue();
+    }
+
+    [TestMethod]
     public async Task Shutdown_WhenUiCleanupFails_StillDrainsBackgroundWork()
     {
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

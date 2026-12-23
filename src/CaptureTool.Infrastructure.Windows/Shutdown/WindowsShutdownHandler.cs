@@ -15,6 +15,7 @@ public sealed partial class WindowsShutdownHandler : IShutdownHandler
     private readonly ICaptureMemoryService? _captureMemory;
     private readonly Action _exitApplication;
     private readonly Func<Task>? _prepareForShutdown;
+    private readonly Func<Task>? _finishAudioSaves;
 
     public bool IsShuttingDown { get; private set; }
     internal Task ShutdownCompletion { get; private set; } = Task.CompletedTask;
@@ -25,12 +26,13 @@ public sealed partial class WindowsShutdownHandler : IShutdownHandler
         ITelemetryService? telemetryService = null,
         ICaptureMemoryService? captureMemory = null,
         Action? exitApplication = null,
-        Func<Task>? prepareForShutdown = null)
+        Func<Task>? prepareForShutdown = null,
+        Func<Task>? finishAudioSaves = null)
         : this(
             logService,
             cancellationService,
             new WindowsAppRestartService(),
-            telemetryService, captureMemory, exitApplication, prepareForShutdown)
+            telemetryService, captureMemory, exitApplication, prepareForShutdown, finishAudioSaves)
     {
     }
 
@@ -41,7 +43,8 @@ public sealed partial class WindowsShutdownHandler : IShutdownHandler
         ITelemetryService? telemetryService = null,
         ICaptureMemoryService? captureMemory = null,
         Action? exitApplication = null,
-        Func<Task>? prepareForShutdown = null)
+        Func<Task>? prepareForShutdown = null,
+        Func<Task>? finishAudioSaves = null)
     {
         _logService = logService;
         _cancellationService = cancellationService;
@@ -50,6 +53,7 @@ public sealed partial class WindowsShutdownHandler : IShutdownHandler
         _captureMemory = captureMemory;
         _exitApplication = exitApplication ?? (() => Microsoft.UI.Xaml.Application.Current.Exit());
         _prepareForShutdown = prepareForShutdown;
+        _finishAudioSaves = finishAudioSaves;
     }
 
     public bool TryRestart()
@@ -106,6 +110,8 @@ public sealed partial class WindowsShutdownHandler : IShutdownHandler
                 return Task.CompletedTask;
             });
             await RunCleanupAsync(_cancellationService.CancelAllAsync);
+            // Auto-save still needs the retained recording and capture memory to publish its saved path.
+            await RunCleanupAsync(() => _finishAudioSaves?.Invoke() ?? Task.CompletedTask);
             // Both operations may need the UI dispatcher to finish cancellation.
             // Never synchronously block it with GetAwaiter().GetResult().
             await Task.WhenAll(

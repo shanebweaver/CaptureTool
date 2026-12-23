@@ -295,6 +295,7 @@ public sealed class AudioCaptureWorkflowTests
 
         workflow.StartCapture();
         workflow.StopCapture();
+        await workflow.PendingAutoSaves;
 
         fileSystem.Verify(
             service => service.CopyFile(
@@ -509,7 +510,7 @@ public sealed class AudioCaptureWorkflowTests
     [DataRow(".wav", AudioFileFormat.Wav, false)]
     [DataRow("invalid", AudioFileFormat.Wav, true)]
     [DataRow(null, AudioFileFormat.Wav, false)]
-    public void Recording_UsesStartFormatThroughFinalizationAndAllOutputs(
+    public async Task Recording_UsesStartFormatThroughFinalizationAndAllOutputs(
         string? stored, AudioFileFormat expected, bool autoSave)
     {
         var recorder = new Mock<IAudioRecorder>();
@@ -552,6 +553,7 @@ public sealed class AudioCaptureWorkflowTests
         workflow.ToggleLocalAudio();
         workflow.PauseCapture();
         workflow.StopCapture().FilePath.Should().Be(retained);
+        await workflow.PendingAutoSaves;
 
         order.Should().Equal("finalized", "published", "analysis", "recent");
         settings.Verify(s => s.Get(CaptureToolSettings.Settings_AudioCapture_DefaultSaveFormat), Times.Once);
