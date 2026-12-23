@@ -60,6 +60,32 @@ public sealed class MediaEditUseCaseTests
     }
 
     [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    public async Task WholeWorkingCopyUsesIndependentClipboardLease(bool audio, bool succeeds)
+    {
+        var token = TestContext.CancellationToken;
+        var source = await CreateTempFileAsync(audio ? "working.wav" : "working.mp4", "media");
+        string copy = "clipboard" + Path.GetExtension(source);
+        var clipboard = new Mock<IClipboardService>();
+        var scratch = new Mock<IScratchArtifactStore>();
+        scratch.Setup(s => s.CreateClipboardCopyAsync(source, token)).ReturnsAsync(copy);
+        clipboard.Setup(c => c.CopyFileAsync(It.IsAny<ClipboardFile>()))
+            .Returns(succeeds ? Task.CompletedTask : Task.FromException(new IOException()));
+        Task Publish() => audio
+            ? CreateAudioCopy(clipboard.Object, scratch: scratch.Object).ExecuteAsync(new(source), token)
+            : new CopyVideoFileUseCase(clipboard.Object, scratch.Object, Mock.Of<IVideoFileTrimmer>(),
+                TestFileSystem.Instance, TestUseCaseExecutor.Instance).ExecuteAsync(new(source), token);
+        if (succeeds) await Publish();
+        else await Assert.ThrowsAsync<IOException>(Publish);
+        clipboard.Verify(c => c.CopyFileAsync(It.Is<ClipboardFile>(f => f.FilePath == copy)), Times.Once);
+        scratch.Verify(s => s.RelinquishArtifact(copy), succeeds ? Times.Once : Times.Never);
+        scratch.Verify(s => s.DeleteArtifact(copy), succeeds ? Times.Never : Times.Once);
+    }
+
+    [TestMethod]
     public async Task CopyAudioFileUseCase_WithExistingFile_CopiesToClipboard()
     {
         string audioPath = await CreateTempFileAsync("audio.wav", "audio");
