@@ -36,10 +36,12 @@ public sealed class EditSessionGuardTests
     }
 
     [TestMethod]
-    public async Task CanLeaveCurrentSessionAsync_SavesAsBeforeLeaving_WhenUserChoosesSaveAs()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CanLeaveCurrentSessionAsync_OnlyLeavesWhenSaveAsCoversCurrentEdits(bool newerEdits)
     {
         var session = new Mock<IEditableSession>();
-        session.SetupGet(s => s.HasUnsavedChanges).Returns(true);
+        session.SetupSequence(s => s.HasUnsavedChanges).Returns(true).Returns(newerEdits);
         session
             .Setup(s => s.SaveAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -53,7 +55,7 @@ public sealed class EditSessionGuardTests
         active.SetCurrentSession(session.Object);
         var guard = CreateGuard(active, confirmation.Object);
 
-        Assert.IsTrue(await guard.CanLeaveCurrentSessionAsync(TestContext.CancellationToken));
+        Assert.AreEqual(!newerEdits, await guard.CanLeaveCurrentSessionAsync(TestContext.CancellationToken));
         session.Verify(s => s.SaveAsync(TestContext.CancellationToken), Times.Once);
     }
 

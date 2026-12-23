@@ -335,6 +335,28 @@ public class VideoEditPageViewModelTrimTests
     }
 
     [TestMethod]
+    public async Task SaveCompletingAfterAnotherEditKeepsTheSubmittedSnapshot()
+    {
+        var pending = new TaskCompletionSource<UseCaseResponse<SaveVideoFileResponse>>();
+        var save = new Mock<ISaveVideoFileUseCase>();
+        save.Setup(s => s.ExecuteAsync(It.Is<SaveVideoFileRequest>(r =>
+                r.TrimStart == TimeSpan.FromSeconds(3) && r.TrimEnd == TimeSpan.FromSeconds(8)),
+                It.IsAny<CancellationToken>())).Returns(pending.Task);
+        using var editor = CreateViewModel(save.Object);
+        editor.Load(new VideoFile("video.mp4"));
+        editor.SetVideoDuration(TimeSpan.FromSeconds(10));
+        editor.UpdateTrimStart(3);
+        editor.UpdateTrimEnd(8);
+        var saving = editor.SaveAsync(TestContext.CancellationToken);
+        editor.UpdateTrimEnd(6);
+        pending.SetResult(UseCaseResponse<SaveVideoFileResponse>.Success(new()));
+        (await saving).Should().BeTrue();
+        editor.HasUnsavedChanges.Should().BeTrue();
+        editor.UpdateTrimEnd(8);
+        editor.HasUnsavedChanges.Should().BeFalse();
+    }
+
+    [TestMethod]
     public async Task FailedSave_ShouldRetainLoadedBaseline()
     {
         var saveAction = new Mock<ISaveVideoFileUseCase>();

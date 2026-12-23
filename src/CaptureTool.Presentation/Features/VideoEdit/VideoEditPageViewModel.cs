@@ -250,6 +250,7 @@ public sealed partial class VideoEditPageViewModel : AsyncLoadableViewModelBase<
     private VideoEditSnapshot? _savedEditSnapshot;
     private CancellationTokenSource? _enhancementCancellation;
     private int _activeExports;
+    private bool _isSaving;
     private bool _isDisposed;
 
     public string EditSessionName => "video edit session";
@@ -501,16 +502,32 @@ public sealed partial class VideoEditPageViewModel : AsyncLoadableViewModelBase<
 
     public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrEmpty(VideoPath))
+        // The leave prompt can call SaveAsync directly while the toolbar is rendering.
+        if (_isSaving || string.IsNullOrEmpty(VideoPath))
         {
             return false;
         }
 
-        var response = await _saveAction.ExecuteAsync(
-            new SaveVideoFileRequest(VideoPath, GetTrimStartForRequest(), GetTrimEndForRequest(), DetailsSourcePath),
-            cancellationToken);
+        var snapshot = CaptureEditSnapshot();
+        var request = new SaveVideoFileRequest(VideoPath,
+            snapshot.TrimStartSeconds is double start ? TimeSpan.FromSeconds(start) : null,
+            snapshot.TrimEndSeconds is double end ? TimeSpan.FromSeconds(end) : null,
+            DetailsSourcePath);
+        _isSaving = true;
+        _activeExports++;
+        UseCaseResponse<SaveVideoFileResponse> response;
+        try
+        {
+            response = await _saveAction.ExecuteAsync(request, cancellationToken);
+        }
+        finally
+        {
+            _isSaving = false;
+            EndExport();
+        }
         bool saved = response?.Value?.Saved == true;
         TrackOutput("save", response?.Result ?? UseCaseResult.Failed, saved);
+        if (_isDisposed) return saved;
         if (!saved && response?.Result != UseCaseResult.Cancelled)
         {
             _notificationService.ShowError(OutputFailureNotifier.GetMessage(_localizationService, OutputOperation.Save));
@@ -519,12 +536,12 @@ public sealed partial class VideoEditPageViewModel : AsyncLoadableViewModelBase<
         }
         if (saved)
         {
-            if (IsTrimmed)
+            if (snapshot.TrimStartSeconds.HasValue)
             {
                 TrackEditTool("trim", TelemetryOutcomes.Succeeded);
             }
 
-            _savedEditSnapshot = CaptureEditSnapshot();
+            _savedEditSnapshot = snapshot;
             UpdateHasUnsavedChanges();
             return true;
         }

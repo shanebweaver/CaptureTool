@@ -259,6 +259,7 @@ public sealed class ActivationHandlerTests
         session.SetupGet(value => value.HasUnsavedChanges).Returns(true);
         session
             .Setup(value => value.SaveAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => session.SetupGet(value => value.HasUnsavedChanges).Returns(false))
             .ReturnsAsync(true);
 
         Mock<INavigationService> navigation = await HandleProtocolWithDirtySessionAsync(
