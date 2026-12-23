@@ -115,6 +115,7 @@ public sealed partial class ImageEditPageViewModel : AsyncLoadableViewModelBase<
     private bool _hasUnsavedChangesBeforeSuperResolution;
     private bool _hasUserEditsSinceSuperResolutionActivated;
     private int _editRevision;
+    int IEditableSession.EditRevision => _editRevision;
     private int? _textExtractionProcessedRevision;
 
     public event EventHandler? InvalidateCanvasRequested;

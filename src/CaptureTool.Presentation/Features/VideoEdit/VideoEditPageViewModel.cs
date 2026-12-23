@@ -92,6 +92,8 @@ public sealed partial class VideoEditPageViewModel : AsyncLoadableViewModelBase<
         private set => Set(ref field, value);
     }
 
+    public int EditRevision { get; private set; }
+
     public bool IsVideoReady
     {
         get;
@@ -161,7 +163,10 @@ public sealed partial class VideoEditPageViewModel : AsyncLoadableViewModelBase<
     public bool IsVideoSuperResolutionActive
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            if (Set(ref field, value)) EditRevision++;
+        }
     }
 
     public bool IsVideoSuperResolutionGenerating
@@ -199,13 +204,19 @@ public sealed partial class VideoEditPageViewModel : AsyncLoadableViewModelBase<
     public double TrimStartSeconds
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            if (Set(ref field, value)) EditRevision++;
+        }
     }
 
     public double TrimEndSeconds
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            if (Set(ref field, value)) EditRevision++;
+        }
     }
 
     public double PlayheadSeconds

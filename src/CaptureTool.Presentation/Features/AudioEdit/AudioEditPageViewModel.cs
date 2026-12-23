@@ -56,6 +56,8 @@ public sealed partial class AudioEditPageViewModel : AsyncLoadableViewModelBase<
         private set => Set(ref field, value);
     }
 
+    public int EditRevision { get; private set; }
+
     public bool IsAudioReady
     {
         get;

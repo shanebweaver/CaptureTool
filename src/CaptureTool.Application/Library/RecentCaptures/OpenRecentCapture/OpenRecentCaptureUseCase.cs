@@ -5,7 +5,6 @@ using CaptureTool.Application.Abstractions.Files;
 using CaptureTool.Application.Abstractions.Library.RecentCaptures;
 using CaptureTool.Application.Abstractions.Library.RecentCaptures.OpenRecentCapture;
 using CaptureTool.Application.Abstractions.Navigation;
-using CaptureTool.Application.Abstractions.Storage;
 using CaptureTool.Application.Abstractions.UseCases;
 using CaptureTool.Application.Storage;
 using CaptureTool.Application.UseCases;
@@ -20,7 +19,7 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
 
     private readonly IUseCaseExecutor _useCaseExecutor;
     private readonly IFileSystem _fileSystem;
-    private readonly IScratchArtifactStore _scratchArtifactStore;
+    private readonly EditorWorkingCopy _workingCopy;
     private readonly IRecentCaptureCatalog _recentCaptureCatalog;
     private readonly IOpenAudioEditPageUseCase _goToAudioEdit;
     private readonly IOpenImageEditPageUseCase _goToImageEdit;
@@ -29,7 +28,7 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
 
     public OpenRecentCaptureUseCase(
         IFileSystem fileSystem,
-        IScratchArtifactStore scratchArtifactStore,
+        EditorWorkingCopy workingCopy,
         IRecentCaptureCatalog recentCaptureCatalog,
         IOpenAudioEditPageUseCase goToAudioEdit,
         IOpenImageEditPageUseCase goToImageEdit,
@@ -39,7 +38,7 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
     {
         _useCaseExecutor = useCaseExecutor;
         _fileSystem = fileSystem;
-        _scratchArtifactStore = scratchArtifactStore;
+        _workingCopy = workingCopy;
         _recentCaptureCatalog = recentCaptureCatalog;
         _goToAudioEdit = goToAudioEdit;
         _goToImageEdit = goToImageEdit;
@@ -72,8 +71,7 @@ internal sealed class OpenRecentCaptureUseCase : IOpenRecentCaptureUseCase
                 bool opened = await _navigationCoordinator.ExecuteTransitionAsync(
                     async token =>
                     {
-                        bool navigated = await EditorWorkingCopy.OpenAsync(
-                            _fileSystem, _scratchArtifactStore, request.FilePath, "recent-capture-working-copy",
+                        bool navigated = await _workingCopy.OpenAsync(request.FilePath, "recent-capture-working-copy",
                             async workingFilePath => fileType switch
                             {
                                 CaptureFileType.Audio => (await _goToAudioEdit.ExecuteAsync(

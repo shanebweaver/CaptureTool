@@ -1,4 +1,3 @@
-using CaptureTool.Application.Abstractions.Files;
 using CaptureTool.Application.Abstractions.Library.RecentCaptures;
 using CaptureTool.Application.Abstractions.Navigation;
 using CaptureTool.Application.Abstractions.Shell.AppMenu.OpenFile;
@@ -18,23 +17,20 @@ internal sealed class OpenFileUseCase : IOpenFileUseCase
     private readonly IUseCaseExecutor _useCaseExecutor;
     private readonly IFilePickerService _filePickerService;
     private readonly INavigationCoordinator _navigationCoordinator;
-    private readonly IScratchArtifactStore _scratchArtifactStore;
-    private readonly IFileSystem _fileSystem;
+    private readonly EditorWorkingCopy _workingCopy;
     private readonly IRecentCaptureCatalog _recentCaptureCatalog;
 
     public OpenFileUseCase(
         IFilePickerService filePickerService,
         INavigationCoordinator navigationCoordinator,
-        IScratchArtifactStore scratchArtifactStore,
-        IFileSystem fileSystem,
+        EditorWorkingCopy workingCopy,
         IRecentCaptureCatalog recentCaptureCatalog,
         IUseCaseExecutor useCaseExecutor)
     {
         _useCaseExecutor = useCaseExecutor;
         _filePickerService = filePickerService;
         _navigationCoordinator = navigationCoordinator;
-        _scratchArtifactStore = scratchArtifactStore;
-        _fileSystem = fileSystem;
+        _workingCopy = workingCopy;
         _recentCaptureCatalog = recentCaptureCatalog;
     }
 
@@ -61,8 +57,7 @@ internal sealed class OpenFileUseCase : IOpenFileUseCase
                             return false;
                         }
 
-                        bool navigated = await EditorWorkingCopy.OpenAsync(
-                            _fileSystem, _scratchArtifactStore, file.FilePath, "imported-working-copy",
+                        bool navigated = await _workingCopy.OpenAsync(file.FilePath, "imported-working-copy",
                             async workingFilePath => fileType switch
                             {
                                 CaptureFileType.Audio => await _navigationCoordinator.NavigateAsync(
