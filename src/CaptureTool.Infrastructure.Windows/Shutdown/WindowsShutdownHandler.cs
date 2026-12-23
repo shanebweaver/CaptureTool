@@ -56,13 +56,15 @@ public sealed partial class WindowsShutdownHandler : IShutdownHandler
         _finishAudioSaves = finishAudioSaves;
     }
 
-    public bool TryRestart()
+    public async Task<bool> TryRestartAsync(CancellationToken cancellationToken)
     {
-        if (IsShuttingDown)
+        // Windows ends this process on a successful restart without going through ShutdownCoreAsync.
+        while (!IsShuttingDown && _finishAudioSaves?.Invoke() is { IsCompleted: false } pending)
         {
-            // Can't restart, shutdown in progress.
-            return false;
+            await pending.WaitAsync(cancellationToken);
         }
+        if (IsShuttingDown) return false;
+        cancellationToken.ThrowIfCancellationRequested();
 
         TrackShutdownRequested("restart");
         global::Windows.ApplicationModel.Core.AppRestartFailureReason restartError =

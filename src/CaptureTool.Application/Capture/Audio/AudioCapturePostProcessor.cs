@@ -131,7 +131,7 @@ internal sealed class AudioCapturePostProcessor
                     await _analysis.SavedAsync(registration, sourcePath, newFilePath);
                 }
 
-                _recentCaptureCatalog.ReplacePath(sourcePath, newFilePath);
+                _recentCaptureCatalog.UpdateAutoSavePath(sourcePath, newFilePath);
             }
             catch (Exception exception)
             {

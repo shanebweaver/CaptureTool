@@ -13,7 +13,7 @@ namespace CaptureTool.Infrastructure.Windows.Tests.Shutdown;
 public sealed class WindowsShutdownHandlerTests
 {
     [TestMethod]
-    public void Shutdown_StopsWorkBeforeRequestingApplicationExit_AndRunsOnce()
+    public async Task Shutdown_StopsWorkBeforeRequestingApplicationExit_AndRunsOnce()
     {
         var calls = new List<string>();
         var cancellationService = new Mock<ICancellationService>();
@@ -34,7 +34,7 @@ public sealed class WindowsShutdownHandlerTests
 
         handler.IsShuttingDown.Should().BeTrue();
         calls.Should().Equal("cancel", "stop", "exit");
-        handler.TryRestart().Should().BeFalse();
+        (await handler.TryRestartAsync(CancellationToken.None)).Should().BeFalse();
     }
 
     [TestMethod]
@@ -146,11 +146,30 @@ public sealed class WindowsShutdownHandlerTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task RestartWaitsForPendingAudioAndRespectsShutdown(bool closeWhileWaiting)
+    {
+        var save = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var restart = new TestWindowsAppRestartService(AppRestartFailureReason.Other);
+        var handler = new WindowsShutdownHandler(Mock.Of<ILogService>(), Mock.Of<ICancellationService>(), restart,
+            exitApplication: () => { }, finishAudioSaves: () => save.Task);
+
+        var restarting = handler.TryRestartAsync(CancellationToken.None);
+        restart.CallCount.Should().Be(0);
+        if (closeWhileWaiting) handler.Shutdown();
+        save.SetResult();
+        await restarting.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.ShutdownCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+        restart.CallCount.Should().Be(closeWhileWaiting ? 0 : 1);
+    }
+
+    [TestMethod]
     [DataRow(AppRestartFailureReason.RestartPending)]
     [DataRow(AppRestartFailureReason.NotInForeground)]
     [DataRow(AppRestartFailureReason.InvalidUser)]
     [DataRow(AppRestartFailureReason.Other)]
-    public void TryRestart_WhenWindowsRejectsRequest_PreservesRunningProcess(
+    public async Task TryRestart_WhenWindowsRejectsRequest_PreservesRunningProcess(
         AppRestartFailureReason failureReason)
     {
         var logService = new Mock<ILogService>();
@@ -161,7 +180,7 @@ public sealed class WindowsShutdownHandlerTests
             cancellationService.Object,
             restartService);
 
-        bool restarted = handler.TryRestart();
+        bool restarted = await handler.TryRestartAsync(CancellationToken.None);
 
         restarted.Should().BeFalse();
         handler.IsShuttingDown.Should().BeFalse();

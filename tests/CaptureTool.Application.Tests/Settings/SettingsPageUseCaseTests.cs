@@ -193,14 +193,14 @@ public sealed class SettingsPageUseCaseTests
     public async Task RestartSettingsApplicationUseCase_RespectsShutdownStateAndRestarts()
     {
         var shutdown = new Mock<IShutdownHandler>();
-        shutdown.Setup(handler => handler.TryRestart()).Returns(true);
+        shutdown.Setup(handler => handler.TryRestartAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var useCase = new RestartSettingsApplicationUseCase(shutdown.Object, TestUseCaseExecutor.Instance);
 
         Assert.IsTrue(useCase.CanExecute(new RestartSettingsApplicationRequest()));
         RestartSettingsApplicationResponse response = (await useCase.ExecuteAsync(new RestartSettingsApplicationRequest(), TestContext.CancellationToken)).Value!;
 
         Assert.IsTrue(response.Succeeded);
-        shutdown.Verify(handler => handler.TryRestart(), Times.Once);
+        shutdown.Verify(handler => handler.TryRestartAsync(It.IsAny<CancellationToken>()), Times.Once);
 
         shutdown.Setup(handler => handler.IsShuttingDown).Returns(true);
         Assert.IsFalse(useCase.CanExecute(new RestartSettingsApplicationRequest()));
@@ -210,7 +210,7 @@ public sealed class SettingsPageUseCaseTests
     public async Task RestartSettingsApplicationUseCase_WhenRestartFails_ReturnsFailure()
     {
         var shutdown = new Mock<IShutdownHandler>();
-        shutdown.Setup(handler => handler.TryRestart()).Returns(false);
+        shutdown.Setup(handler => handler.TryRestartAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
         var useCase = new RestartSettingsApplicationUseCase(
             shutdown.Object,
             TestUseCaseExecutor.Instance);

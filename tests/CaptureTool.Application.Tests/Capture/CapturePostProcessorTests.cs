@@ -156,7 +156,7 @@ public sealed class CapturePostProcessorTests
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             catalog.Verify(c => c.RecordCaptured(source, CaptureFileType.Audio), Times.Once);
             clipboard.Verify(c => c.CopyFileAsync(It.Is<ClipboardFile>(file => file.FilePath == source)), Times.Once);
-            catalog.Verify(c => c.ReplacePath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            catalog.Verify(c => c.UpdateAutoSavePath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
             memory.Verify(m => m.SetPreferredPathAsync(It.IsAny<string>(), It.IsAny<string>(), default), Times.Never);
             recording.FilePath = "changed.mp3";
             // Finishing a later recording cannot hide the first pending save from shutdown.
@@ -170,7 +170,7 @@ public sealed class CapturePostProcessorTests
 
         await processor.PendingAutoSaves.WaitAsync(TimeSpan.FromSeconds(5));
         files.Verify(f => f.DeleteFile(source), Times.Never);
-        catalog.Verify(c => c.ReplacePath(source, It.IsAny<string>()), fail ? Times.Never() : Times.Once());
+        catalog.Verify(c => c.UpdateAutoSavePath(source, It.IsAny<string>()), fail ? Times.Never() : Times.Once());
         memory.Verify(m => m.SetPreferredPathAsync(source, It.IsAny<string>(), default), fail ? Times.Never() : Times.Once());
         notifications.Verify(n => n.Notify(OutputOperation.AutoSave), fail ? Times.Once() : Times.Never());
     }

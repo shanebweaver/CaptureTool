@@ -308,7 +308,7 @@ public sealed class AudioCaptureWorkflowTests
             catalog => catalog.RecordCaptured(audioFile.FilePath, CaptureFileType.Audio),
             Times.Once);
         recentCaptureCatalog.Verify(
-            catalog => catalog.ReplacePath(
+            catalog => catalog.UpdateAutoSavePath(
                 audioFile.FilePath,
                 It.Is<string>(path => path.StartsWith(@"C:\Audio", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".wav"))),
             Times.Once);
@@ -569,13 +569,13 @@ public sealed class AudioCaptureWorkflowTests
             var saved = (string)copy.Arguments[1]!;
             saved.Should().StartWith(@"C:\Music\").And.EndWith(expected.GetExtension());
             fileSystem.Verify(f => f.CopyFile(retained, saved, false), Times.Once);
-            catalog.Verify(c => c.ReplacePath(retained, saved), Times.Once);
+            catalog.Verify(c => c.UpdateAutoSavePath(retained, saved), Times.Once);
             memory.Verify(m => m.SetPreferredPathAsync(retained, saved, It.IsAny<CancellationToken>()), Times.Once);
         }
         else
         {
             fileSystem.Verify(f => f.CopyFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
-            catalog.Verify(c => c.ReplacePath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            catalog.Verify(c => c.UpdateAutoSavePath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
         workflow.StartCapture();
