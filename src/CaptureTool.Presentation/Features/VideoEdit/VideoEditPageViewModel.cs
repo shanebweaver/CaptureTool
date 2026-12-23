@@ -369,6 +369,14 @@ public sealed partial class VideoEditPageViewModel : LoadableViewModelBase<Video
         }
     }
 
+    public void ReloadMedia()
+    {
+        if (IsVideoReady && IsMediaReady)
+        {
+            BeginMediaLoading();
+        }
+    }
+
     public void ReportMediaOpened()
     {
         MediaFailureCategory = null;

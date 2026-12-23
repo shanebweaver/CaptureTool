@@ -190,6 +190,32 @@ public class VideoEditPageViewModelTrimTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ReloadMedia_PreservesPlayheadAndEditState(bool trimmed)
+    {
+        var viewModel = CreateViewModel();
+        viewModel.Load(new VideoFile("test.mp4"));
+        viewModel.SetVideoDuration(TimeSpan.FromSeconds(10));
+        viewModel.ReportMediaOpened();
+        if (trimmed)
+        {
+            viewModel.UpdateTrimStart(2);
+            viewModel.UpdateTrimEnd(8);
+        }
+        viewModel.UpdatePlayhead(5);
+
+        viewModel.ReloadMedia();
+        Assert.IsTrue(viewModel.IsMediaLoading);
+        viewModel.ReportMediaOpened();
+
+        Assert.AreEqual(5, viewModel.PlayheadSeconds);
+        Assert.AreEqual(trimmed ? 2 : 0, viewModel.TrimStartSeconds);
+        Assert.AreEqual(trimmed ? 8 : 10, viewModel.TrimEndSeconds);
+        Assert.AreEqual(trimmed, viewModel.HasUnsavedChanges);
+    }
+
+    [TestMethod]
     public void SetVideoDuration_AfterLoad_ShouldKeepFullRangeSessionClean()
     {
         var viewModel = CreateViewModel();
