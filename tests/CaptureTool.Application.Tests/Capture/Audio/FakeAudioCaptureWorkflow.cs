@@ -26,6 +26,7 @@ internal sealed class FakeAudioCaptureWorkflow : IAudioCaptureWorkflow
     public bool IsDesktopAudioEnabled { get; set; } = true;
     public string? SelectedAudioInputSourceId { get; set; }
     public AudioCaptureState CaptureState { get; set; }
+    public Task PendingAutoSaves => Task.CompletedTask;
 
     public int StartCallCount { get; private set; }
     public int StopCallCount { get; private set; }

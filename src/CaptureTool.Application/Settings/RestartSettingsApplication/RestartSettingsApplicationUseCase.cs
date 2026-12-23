@@ -25,9 +25,9 @@ internal sealed class RestartSettingsApplicationUseCase : IRestartSettingsApplic
     {
         return _useCaseExecutor.ExecuteAsync(
             activityId: ActivityId,
-            useCase: () =>
+            useCase: async token =>
             {
-                bool succeeded = _shutdownHandler.TryRestart();
+                bool succeeded = await _shutdownHandler.TryRestartAsync(token);
                 return new RestartSettingsApplicationResponse(succeeded);
             },
             cancellationToken: cancellationToken);

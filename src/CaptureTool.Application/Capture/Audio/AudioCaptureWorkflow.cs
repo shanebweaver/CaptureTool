@@ -36,6 +36,7 @@ internal sealed class AudioCaptureWorkflow : IAudioCaptureWorkflow
     public bool IsDesktopAudioEnabled => Snapshot.IsDesktopAudioEnabled;
     public string? SelectedAudioInputSourceId => Snapshot.SelectedAudioInputSourceId;
     public AudioCaptureState CaptureState => Snapshot.CaptureState;
+    public Task PendingAutoSaves => _postProcessor.PendingAutoSaves;
 
     private AudioCaptureStateSnapshot Snapshot => _stateStore.GetSnapshot();
 

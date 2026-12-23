@@ -52,7 +52,13 @@ internal sealed class LocalRecentCaptureCatalog : IRecentCaptureCatalog
         Record(filePath, captureFileType, RecentCaptureOrigin.Opened);
     }
 
-    public void ReplacePath(string oldFilePath, string newFilePath)
+    public void ReplacePath(string oldFilePath, string newFilePath) =>
+        ReplacePath(oldFilePath, newFilePath, autoSave: false);
+
+    public void UpdateAutoSavePath(string retainedPath, string savedPath) =>
+        ReplacePath(retainedPath, savedPath, autoSave: true);
+
+    private void ReplacePath(string oldFilePath, string newFilePath, bool autoSave)
     {
         if (!TryNormalizePath(oldFilePath, out string oldPath) ||
             !TryNormalizePath(newFilePath, out string newPath))
@@ -64,8 +70,14 @@ internal sealed class LocalRecentCaptureCatalog : IRecentCaptureCatalog
         {
             EnsureLoaded();
             int oldIndex = FindEntryIndex(oldPath);
+            // The user may have cleared history while the copy was in flight.
+            if (autoSave && oldIndex < 0) return;
             RecentCaptureCatalogEntry replacement = oldIndex >= 0
-                ? _entries[oldIndex] with { FilePath = newPath, LastActivityUtc = _clock.UtcNow }
+                ? _entries[oldIndex] with
+                {
+                    FilePath = newPath,
+                    LastActivityUtc = autoSave ? _entries[oldIndex].LastActivityUtc : _clock.UtcNow
+                }
                 : new(
                     newPath,
                     CaptureFileTypeDetector.DetectFileType(newPath),
@@ -80,6 +92,8 @@ internal sealed class LocalRecentCaptureCatalog : IRecentCaptureCatalog
             int newIndex = FindEntryIndex(newPath);
             if (newIndex >= 0)
             {
+                if (autoSave && _entries[newIndex].LastActivityUtc > replacement.LastActivityUtc)
+                    replacement = replacement with { LastActivityUtc = _entries[newIndex].LastActivityUtc };
                 _entries.RemoveAt(newIndex);
             }
 

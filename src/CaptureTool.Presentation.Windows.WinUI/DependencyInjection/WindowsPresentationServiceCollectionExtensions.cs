@@ -29,7 +29,8 @@ public static class WindowsPresentationServiceCollectionExtensions
             sp.GetService<ITelemetryService>(),
             sp.GetService<ICaptureMemoryService>(),
             App.Current.Exit,
-            App.Current.PrepareForShutdownAsync));
+            App.Current.PrepareForShutdownAsync,
+            () => sp.GetRequiredService<IAudioCaptureState>().PendingAutoSaves));
         services.AddSingleton<MainWindow>();
         services.AddSingleton<AppNavigationHandler>();
         services.AddSingleton<INavigationHandler>(sp => sp.GetRequiredService<AppNavigationHandler>());
