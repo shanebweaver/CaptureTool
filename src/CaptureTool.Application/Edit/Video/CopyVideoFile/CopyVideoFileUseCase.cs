@@ -73,6 +73,11 @@ internal sealed class CopyVideoFileUseCase : ICopyVideoFileUseCase
                         throw;
                     }
                 }
+                else
+                {
+                    clipboardVideoPath = await _scratchArtifactStore.CreateClipboardCopyAsync(request.VideoPath, cancellationToken)
+                        ?? request.VideoPath;
+                }
 
                 bool ownsScratchArtifact = !string.Equals(
                     clipboardVideoPath,

@@ -33,6 +33,10 @@ internal sealed class CopyAudioFileUseCase(IClipboardService clipboard, IFileSys
                     artifact = scratch.CreateLeasedArtifactPath("clipboard-audio-trim", format.GetExtension());
                     await exporter.ExportAsync(request.AudioPath, null, new(artifact, format), request.Progress, token, trim);
                 }
+                else
+                {
+                    artifact = await scratch.CreateClipboardCopyAsync(request.AudioPath, token);
+                }
 
                 token.ThrowIfCancellationRequested();
                 await clipboard.CopyFileAsync(new ClipboardFile(artifact ?? request.AudioPath));

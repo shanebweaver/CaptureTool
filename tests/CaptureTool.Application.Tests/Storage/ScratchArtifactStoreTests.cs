@@ -10,6 +10,24 @@ namespace CaptureTool.Application.Tests.Storage;
 public sealed class ScratchArtifactStoreTests
 {
     [TestMethod]
+    [DataRow(".wav")]
+    [DataRow(".mp3")]
+    [DataRow(".mp4")]
+    public async Task ClipboardCopySurvivesClosingTheEditor(string extension)
+    {
+        using TestFolders folders = new();
+        var store = CreateStore(folders);
+        var source = store.CreateLeasedArtifactPath("editor", extension);
+        await File.WriteAllTextAsync(source, "recording", TestContext.CancellationToken);
+        string copy = (await store.CreateClipboardCopyAsync(source, TestContext.CancellationToken))!;
+        store.RelinquishArtifact(copy);
+        store.DeleteArtifact(source);
+        Assert.AreEqual(extension, Path.GetExtension(copy));
+        Assert.AreEqual("recording", await File.ReadAllTextAsync(copy, TestContext.CancellationToken));
+        Assert.IsNull(await store.CreateClipboardCopyAsync(Path.Combine(folders.RetainedPath, "saved" + extension), TestContext.CancellationToken));
+    }
+
+    [TestMethod]
     public async Task ClearUnleasedArtifacts_PreservesActiveLeaseAndRetainedCapture()
     {
         using TestFolders folders = new();

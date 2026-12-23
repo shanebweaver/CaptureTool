@@ -107,6 +107,29 @@ public class VideoEditPageViewModelTrimTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CopyCommand_KeepsWorkingFileUntilPublicationFinishes(bool trimmed)
+    {
+        var pending = new TaskCompletionSource<UseCaseResponse<CopyVideoFileResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var copy = new Mock<ICopyVideoFileUseCase>();
+        copy.Setup(c => c.ExecuteAsync(It.IsAny<CopyVideoFileRequest>(), It.IsAny<CancellationToken>())).Returns(pending.Task);
+        var scratch = new Mock<IScratchArtifactStore>();
+        var editor = CreateViewModel(copyAction: copy.Object, scratch: scratch.Object);
+        editor.Load(new VideoFile("working.mp4"));
+        editor.SetVideoDuration(TimeSpan.FromSeconds(10));
+        if (trimmed) editor.UpdateTrimStart(2);
+
+        var publishing = editor.CopyCommand.ExecuteAsync(null);
+        editor.Dispose();
+        scratch.Verify(s => s.DeleteArtifact("working.mp4"), Times.Never);
+
+        pending.SetResult(UseCaseResponse<CopyVideoFileResponse>.Success(new()));
+        await publishing;
+        scratch.Verify(s => s.DeleteArtifact("working.mp4"), Times.Once);
+    }
+
+    [TestMethod]
     public async Task CopyCommand_ShouldIncludeTrimRange_WhenVideoIsTrimmed()
     {
         var trimmer = new Mock<IVideoFileTrimmer>();
@@ -440,7 +463,8 @@ public class VideoEditPageViewModelTrimTests
         ILogService? logService = null,
         IAppNotificationService? notifications = null,
         IExportVideoAudioUseCase? exportAudio = null,
-        ISaveVideoFrameUseCase? saveFrame = null)
+        ISaveVideoFrameUseCase? saveFrame = null,
+        IScratchArtifactStore? scratch = null)
     {
         return new(
             saveAction ?? CreateSaveUseCase(),
@@ -450,7 +474,8 @@ public class VideoEditPageViewModelTrimTests
             openExternalEditorAction ?? Mock.Of<IOpenExternalEditorUseCase>(),
             openVideosFolderAction ?? Mock.Of<IOpenVideosFolderUseCase>(),
             logService ?? Mock.Of<ILogService>(),
-            notificationService: notifications);
+            notificationService: notifications,
+            scratchArtifactStore: scratch);
     }
 
     private static ISaveVideoFileUseCase CreateSaveUseCase(
