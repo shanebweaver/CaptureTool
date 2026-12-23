@@ -168,6 +168,30 @@ public sealed class VideoEditPageViewModelSuperResolutionTests
     }
 
     [TestMethod]
+    public async Task SaveKeepsTheSourceLeasedAndRejectsOverlappingNavigationSaves()
+    {
+        var scratch = new Mock<IScratchArtifactStore>();
+        var save = new Mock<ISaveVideoFileUseCase>();
+        var pending = new TaskCompletionSource<UseCaseResponse<SaveVideoFileResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        save.Setup(s => s.ExecuteAsync(It.IsAny<SaveVideoFileRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(pending.Task);
+        var editor = CreateViewModel(saveAction: save.Object, scratchArtifactStore: scratch.Object);
+        editor.Load(new VideoFile("working.mp4"));
+        await editor.ToggleVideoSuperResolutionCommand.ExecuteAsync(null);
+        var first = editor.SaveCommand.ExecuteAsync(null);
+
+        (await editor.SaveAsync(TestContext.CancellationToken)).Should().BeFalse();
+        save.Verify(s => s.ExecuteAsync(It.IsAny<SaveVideoFileRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+        editor.Dispose();
+        scratch.Verify(s => s.DeleteArtifact(It.IsAny<string>()), Times.Never);
+
+        pending.SetResult(UseCaseResponse<SaveVideoFileResponse>.Success(new()));
+        await first;
+        scratch.Verify(s => s.DeleteArtifact("working.mp4"), Times.Once);
+        scratch.Verify(s => s.DeleteArtifact("enhanced.mp4"), Times.Once);
+    }
+
+    [TestMethod]
     public async Task SaveFrameUsesEnhancedVideoAndDisposalWaitsForBothExports()
     {
         var scratch = new Mock<IScratchArtifactStore>();
