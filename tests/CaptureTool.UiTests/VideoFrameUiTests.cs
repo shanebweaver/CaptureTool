@@ -40,7 +40,7 @@ public sealed partial class ImageEditTextExtractionUiTests
         string png = Path.Combine(folder, "Chosen.png");
         string jpg = Path.Combine(folder, "First.jpg");
 
-        void PickImage(string path, bool cancel = false)
+        void PickImage(string path, bool cancel = false, int expectedSecond = 0)
         {
             var existing = automation.GetDesktop().FindAllDescendants(dialog)
                 .Select(element => element.Properties.NativeWindowHandle.Value).ToHashSet();
@@ -51,7 +51,7 @@ public sealed partial class ImageEditTextExtractionUiTests
                 .FirstOrDefault(element => !existing.Contains(element.Properties.NativeWindowHandle.Value)),
                 InteractionTimeout, "image save dialog");
             var name = WaitForElement(picker, automation, "1001", InteractionTimeout).AsTextBox();
-            StringAssert.StartsWith(name.Text, "Demo.v2 - 00-00-");
+            StringAssert.StartsWith(name.Text, $"Demo.v2 - 00-00-{expectedSecond:00}-");
             // Navigate first so even a delayed file-type change stays in the isolated directory.
             name.Focus();
             name.Text = folder + Path.DirectorySeparatorChar;
@@ -85,14 +85,21 @@ public sealed partial class ImageEditTextExtractionUiTests
         }
 
         WaitForElement(toolbar, automation, "VideoEdit_TrimButton", InteractionTimeout).Patterns.Toggle.Pattern.Toggle();
+        var playhead = WaitForElement(window, automation, "Playhead", InteractionTimeout);
+        playhead.Focus();
+        for (int i = 0; i < 5; i++) Keyboard.Type(VirtualKeyShort.RIGHT);
+
+        // Confirm the playhead reached the middle of the ten-second clip before resizing.
         var start = WaitForElement(window, automation, "StartThumb", InteractionTimeout).BoundingRectangle;
         var end = WaitForElement(window, automation, "EndThumb", InteractionTimeout).BoundingRectangle;
-        Mouse.Click(new Point((start.Left + end.Right) / 2, start.Top + start.Height / 2));
+        int midpoint = (start.Left + end.Right) / 2;
+        WaitFor(() => playhead.BoundingRectangle.Contains(midpoint, start.Top + start.Height / 2) ? playhead : null,
+            InteractionTimeout, "playhead at five seconds");
         window.Patterns.Transform.Pattern.Resize(520, 540);
         WaitFor(() => toolbar.FindFirstDescendant(button) is not { IsOffscreen: false } ? toolbar : null,
             InteractionTimeout, "save frame to move to overflow");
         WaitForElement(toolbar, automation, "MoreButton", InteractionTimeout).Click();
-        PickImage(png);
+        PickImage(png, expectedSecond: 5);
         WaitFor(() => new FileInfo(png).Length > 0 ? toolbar : null, InteractionTimeout, "saved PNG");
         using var frame = new Bitmap(png);
         Assert.AreEqual(ImageFormat.Png.Guid, frame.RawFormat.Guid);
